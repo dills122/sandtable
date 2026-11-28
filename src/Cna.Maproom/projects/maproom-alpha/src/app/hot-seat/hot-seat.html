@@ -74,6 +74,11 @@
         <p class="fa-eyebrow">Private to this seat</p>
         <h1 #heading tabindex="-1">{{ label(session.seat()!) }} seat</h1>
         <p class="fa-muted">Campaign {{ session.campaignId() }}</p>
+        @if (session.seatExpiresAt(); as expires) {
+          <p class="fa-muted">
+            Seat credential expires {{ expires | date: 'medium' }} (local time).
+          </p>
+        }
       </header>
       <form
         class="find"
@@ -94,6 +99,7 @@
           <fa-status
             >No decision is open for the {{ label(session.seat()!) }} seat right now.</fa-status
           >
+          <p class="fa-muted">Wait and find again, or pass the device to the other seat.</p>
         }
       </div>
       <div role="alert" class="notice">
@@ -108,14 +114,49 @@
         found of session.openings();
         track found.opening.stage + ':' + found.opening.actingElementId
       ) {
-        <mr-opening-form
-          [opening]="found.opening"
-          [heading]="found.entry.title"
-          [eyebrow]="label(found.opening.audience) + ' seat'"
-          [busy]="session.busy()"
-          [outcome]="outcomeFor(found)"
-          (chosen)="choose(found, $event)"
-        />
+        @let state = stateOfPlay(found.opening);
+        <div class="decision-with-state">
+          <fa-panel heading="State of play" eyebrow="Read only">
+            <dl class="state-summary">
+              <dt>Game turn</dt>
+              <dd>{{ state.turn ?? 'Not exposed' }}</dd>
+              <dt>Operation stage</dt>
+              <dd>{{ state.operationStage ?? 'Not exposed' }}</dd>
+              <dt>Acting side</dt>
+              <dd>{{ state.actingSide ?? 'Not exposed' }}</dd>
+              <dt>Owner seat</dt>
+              <dd>{{ label(found.opening.audience) }}</dd>
+              <dt>Position ID</dt>
+              <dd>{{ state.positionId ?? 'Not exposed' }}</dd>
+              <dt>Acting element</dt>
+              <dd>{{ state.element }}</dd>
+              <dt>Own element locations</dt>
+              <dd>
+                @for (item of state.locations; track item.element) {
+                  <div>{{ item.element }} — {{ item.location }}</div>
+                } @empty {
+                  Not exposed
+                }
+              </dd>
+              <dt>Decision deadline</dt>
+              <dd>
+                {{ state.deadlineUnixMs ? (state.deadlineUnixMs | date: 'medium') : 'Not exposed' }}
+              </dd>
+            </dl>
+            <p class="fa-muted">
+              Only fields exposed in this seat’s current opening are shown. Refresh after a choice
+              or timeout.
+            </p>
+          </fa-panel>
+          <mr-opening-form
+            [opening]="found.opening"
+            [heading]="found.entry.title"
+            [eyebrow]="label(found.opening.audience) + ' seat'"
+            [busy]="session.busy()"
+            [outcome]="outcomeFor(found)"
+            (chosen)="choose(found, $event)"
+          />
+        </div>
       }
       <div class="actions end">
         <button type="button" (click)="handoff(session.otherSeat())">

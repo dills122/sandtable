@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { STAGE_CATALOG } from '../v2/stage-catalog';
+import { humanize } from '../v2/opening-model';
 import { ActionOutcome, Audience, CampaignV2Error, OpeningView, SeatCredential } from '../v2/types';
 
 export type HotSeatPhase = 'setup' | 'handoff' | 'seat';
@@ -45,6 +46,7 @@ export class HotSeatSession {
     return seat ? OTHER[seat] : null;
   });
   readonly configured = computed(() => this.phase() !== 'setup');
+  readonly seatExpiresAt = computed(() => this.credential()?.expiresUnixMs ?? null);
 
   /** Replaces any prior session. Both credentials must match one campaign and their seats. */
   configure(axis: SeatCredential, commonwealth: SeatCredential): void {
@@ -126,7 +128,7 @@ export class HotSeatSession {
       for (const candidate of discovered) {
         const title =
           STAGE_CATALOG.find((e) => e.openingStage === candidate.openingStage)?.title ??
-          candidate.openingStage;
+          humanize(candidate.openingStage);
         if (candidate.ruleNotImplemented) {
           unsupported.push(title);
           continue;
@@ -161,9 +163,7 @@ export class HotSeatSession {
       this.searched.set(true);
     } catch (cause) {
       if (generation !== this.#generation) return;
-      this.error.set(
-        cause instanceof CampaignV2Error ? cause.message : 'Could not reach the host.',
-      );
+      this.recordError(cause);
     } finally {
       if (generation === this.#generation) this.busy.set(false);
     }
@@ -187,11 +187,23 @@ export class HotSeatSession {
       this.outcome.set({ opening: found.opening, result });
     } catch (cause) {
       if (generation !== this.#generation) return;
+      this.recordError(cause);
+    } finally {
+      if (generation === this.#generation) this.busy.set(false);
+    }
+  }
+  private recordError(cause: unknown): void {
+    if (cause instanceof CampaignV2Error && cause.status === 401) {
+      this.openings.set([]);
+      this.outcome.set(null);
+      this.unsupported.set([]);
+      this.error.set(
+        'Host rejected the seat credential (401). End session and re-issue credentials using the operator setup form.',
+      );
+    } else {
       this.error.set(
         cause instanceof CampaignV2Error ? cause.message : 'Could not reach the host.',
       );
-    } finally {
-      if (generation === this.#generation) this.busy.set(false);
     }
   }
 }

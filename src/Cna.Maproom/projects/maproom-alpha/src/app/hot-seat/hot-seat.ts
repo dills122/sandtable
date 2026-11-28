@@ -11,6 +11,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { stateOfPlay } from './state-of-play';
 import { AtlasPanel, AtlasStatus } from '@sandtable/field-atlas';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { parseSeatCredentialJson } from '../v2/codec';
@@ -26,7 +28,7 @@ import { FoundOpening, HotSeatSession, seatLabel } from './hot-seat.session';
  */
 @Component({
   selector: 'mr-hot-seat',
-  imports: [AtlasPanel, AtlasStatus, OpeningForm],
+  imports: [AtlasPanel, AtlasStatus, OpeningForm, DatePipe],
   providers: [HotSeatSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hot-seat.html',
@@ -38,6 +40,7 @@ export class HotSeat {
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   protected readonly label = seatLabel;
+  protected readonly stateOfPlay = stateOfPlay;
   protected readonly setupError = signal('');
   protected readonly setupBusy = signal(false);
 
