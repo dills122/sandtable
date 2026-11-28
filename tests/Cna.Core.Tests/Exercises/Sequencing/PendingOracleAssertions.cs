@@ -1,0 +1,69 @@
+using Cna.Core.Actions;
+using Cna.Core.Campaigns;
+using Cna.Core.Exercises;
+using Cna.Core.Hosting;
+using Cna.Core.Rules;
+using Cna.Core.Setups;
+
+namespace Cna.Core.Tests.Exercises.Sequencing;
+
+// Test-only bridge for the HTTP proof suite. Keep all access to Core internals in
+// Cna.Core.Tests, the sole permitted friend assembly (AuthorityBoundaryTests).
+public static class PendingOracleAssertions
+{
+    public static void AssertPendingPair(ExerciseSession live, ExerciseSession cold)
+    {
+        var position = CampaignExercises.QueryCheckpoint(live).PositionId;
+        var expected = LegacyPendingOracle.Resolve(live);
+        var coldExpected = LegacyPendingOracle.Resolve(cold);
+        Assert.True(expected == live.Pending,
+            $"live {position}/{live.CurrentHistory.Count}: legacy={expected?.GetType().Name}, derived={live.Pending?.GetType().Name}");
+        Assert.True(coldExpected == cold.Pending,
+            $"cold {position}/{cold.CurrentHistory.Count}: legacy={coldExpected?.GetType().Name}, derived={cold.Pending?.GetType().Name}");
+        Assert.Equal(live.Pending?.GetType(), cold.Pending?.GetType());
+        Assert.Equal(LegacyPendingOracle.Resolve(live, false), live.StagePending);
+        Assert.Equal(LegacyPendingOracle.Resolve(cold, false), cold.StagePending);
+        Assert.Equal(live.CurrentHistory.Count, cold.CurrentHistory.Count);
+        Assert.Equal(position, CampaignExercises.QueryCheckpoint(cold).PositionId);
+    }
+
+    public static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold)
+    {
+        for (ExerciseSession? left = live, right = cold; left is not null && right is not null;)
+        {
+            AssertPendingPair(left, right);
+            left = left.ReconstructionPending?.Predecessor;
+            right = right.ReconstructionPending?.Predecessor;
+            Assert.Equal(left is null, right is null);
+        }
+    }
+
+    public static int HistoryCount(ExerciseSession session) => session.CurrentHistory.Count;
+
+    public static CampaignHostImportResult ResumeOne(ExerciseSession session, CampaignHostAcceptedStep step,
+        IReadOnlyList<byte[]> contacts, CampaignDecisionTimingConfigurationV1? timing) =>
+        CampaignHostAdapter.ImportResumed(session, [step], session.CurrentContacts.Records, [contacts], timing);
+
+    public static CampaignCreationRequest DoubleFreshRequest(ulong seed)
+    {
+        var setup = CampaignSetupSnapshotV6.FromDefinition(Cna1979BreakdownSetupCatalog.Definitions.Single(value =>
+            value.SetupId == "rules-lab.breakdown.reaction.combat-double-fresh.v1"));
+        return new CampaignCreationRequest(1, "campaign-s3-nonlegacy-repeat", Cna1979Ruleset.Manifest.Hash,
+            seed, setup.SetupId, setup.SetupHash, setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId);
+    }
+
+    public static void AssertSecondRoleRepeatRefused(ExerciseSession head, CampaignActionAudience audience)
+    {
+        var release = CampaignExercises.QueryPendingNativeCycleControl(head);
+        Assert.True(release.HasRetainedCombatRandomCursor);
+        var refused = CampaignExercises.SubmitNativeCycleControl(head, audience,
+            CampaignNativeCycleControlChoiceV28.Repeat, "sha256:" + new string('0', 64));
+        Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, refused.RejectionReason);
+    }
+
+    public static void AssertAcceptedRepeat(ExerciseSession session)
+    {
+        var record = Assert.IsType<CampaignNativeCycleControlV28>(session.CurrentHistory[^1]);
+        Assert.Equal(CampaignNativeCycleControlChoiceV28.Repeat, record.Choice);
+    }
+}

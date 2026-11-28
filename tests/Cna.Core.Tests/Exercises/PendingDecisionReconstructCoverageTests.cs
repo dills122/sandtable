@@ -155,6 +155,31 @@ public sealed class PendingDecisionReconstructCoverageTests
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, result.FailureReason);
     }
 
+    [Theory]
+    [InlineData(nameof(SecondAssaultPending), nameof(ExerciseSession.CurrentSecondAssault))]
+    [InlineData(nameof(StageEntryMovePending), nameof(ExerciseSession.CurrentStageEntryMove))]
+    [InlineData(nameof(ThirdStageSecondBreakdownPending), nameof(ExerciseSession.CurrentThirdStageSecondBreakdown))]
+    public void MissingSelectedPayloadDoesNotChangePendingAndReconstructionFailsClosed(string typeName, string slot)
+    {
+        var original = Fixture(typeName);
+        var broken = SessionTamper.Clone(original);
+        SessionTamper.Set(broken, slot, null);
+        Assert.Equal(original.Pending, broken.Pending);
+        Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(broken).FailureReason);
+    }
+
+    [Fact]
+    public void UnknownHistoryCursorReturnsInvalidHistory()
+    {
+        var original = Fixture(nameof(SecondReservePending));
+        var reserve = Assert.IsType<CampaignNativeSecondReserveV43>(original.CurrentHistory[^1]);
+        var broken = SessionTamper.Clone(original);
+        var altered = reserve with { NextPositionId = "land.position.unknown" };
+        SessionTamper.Set(broken, nameof(ExerciseSession.CurrentHistory),
+            original.CurrentHistory.SetItem(original.CurrentHistory.Count - 1, altered));
+        Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(broken).FailureReason);
+    }
+
     internal static string HashLabel(string label) =>
         "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(label)));
 }

@@ -115,5 +115,6 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(verification, fixture.Open(clock).VerifyReadOnly(request.CampaignId));
         Assert.Equal(verification, await VerifyReactionHttp(cold, request.CampaignId));
         Assert.Equal(verification, await VerifyReactionHttp(outward, request.CampaignId));
+        await fixture.AssertEveryPersistedPendingPrefix(request, journal.ReadVerified(request.CampaignId), "seed6-empty-reaction");
     }
 }

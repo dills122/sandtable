@@ -2,6 +2,13 @@
 
 > **2026-11-26 status note:** This is a dated design spike. The synthetic HTTP checkpoint through open Turn 2 Reserve is implemented (#652), but the executor migration proposed here is not complete; Turn 2 acceptance and further progression remain open.
 
+> **2026-11-28 S3 implementation note:** Production pending selection now derives from the accepted
+> history cursor rather than `Current*` field precedence. The recount was 19 guarded arms, not 13.
+> Turn-boundary and successor-turn heads, Reaction overlays, and occurrence-owned runtime heads
+> extend the shadow derivation. The 52 existing subtypes and retained field pairs remain; five
+> NoAttack types have no observable pending cut. S4/S5 remain separate work. No additional later-turn
+> action admission or Repeat continuation is implemented here.
+
 **Status:** spike report. New files only: this doc and
 `tests/Cna.Core.Tests/Exercises/PendingFromCursorSpikeTests.cs`. No production source
 changed, including the three hot files. Executes §3.6 of the synthesis doc (proposal 3's

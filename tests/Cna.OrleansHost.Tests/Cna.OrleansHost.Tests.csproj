@@ -15,6 +15,7 @@
     <PackageReference Include="Microsoft.Testing.Extensions.JUnitReport" />
     <ProjectReference Include="../../src/Cna.OrleansHost/Cna.OrleansHost.csproj" />
     <ProjectReference Include="../../src/Cna.RecommendationConnector/Cna.RecommendationConnector.csproj" />
+    <ProjectReference Include="../Cna.Core.Tests/Cna.Core.Tests.csproj" />
     <ProjectReference Include="../Cna.OrleansHost.FoundationChild/Cna.OrleansHost.FoundationChild.csproj"
                       ReferenceOutputAssembly="false" />
   </ItemGroup>

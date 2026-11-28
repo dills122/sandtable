@@ -22,6 +22,13 @@ Local test selection is also developer tooling: project/class/method filters and
 Core chunks reuse existing tests and CI allocation without changing runtime boundaries. See
 [local testing](docs/runbooks/local-testing.md). Selected local runs are not exhaustive CI proof.
 
+The sequence executor in `Cna.Core/Exercises/Sequencing` derives the exercise's pending decision
+from accepted history and the ordered catalog cursor, including native Reaction and later-turn
+heads. `ExerciseSession.Pending` maps that derivation to the existing in-memory decision types;
+retained event/predecessor slots still provide payloads for checkpoint and reconstruction dispatch.
+This changes no canonical event, snapshot, or Host admission contract. The follow-on executor
+slices will replace payload dispatch and occurrence storage separately.
+
 ## Proposed multi-server campaign hosting
 
 The [architecture record](docs/design/durable-orleans-campaign-hosting.md) and

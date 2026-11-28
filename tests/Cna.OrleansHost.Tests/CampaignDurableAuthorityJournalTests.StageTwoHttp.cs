@@ -1,6 +1,7 @@
 using System.Net;
 using Cna.Core.Actions;
 using Cna.Core.Exercises;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.OrleansHost.Api;
 
 namespace Cna.OrleansHost.Tests;
@@ -9,6 +10,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 {
     [Fact]
     public Task TwoHttpSeatsCompleteStageTwoWithDiscoveryAndColdReplay() => RunStagesHttp(includeStageThree: false);
+
+    // The oracle and all Core-internal access stay in the sole Core friend test assembly.
+    private static void AssertPendingPair(ExerciseSession live, ExerciseSession cold) =>
+        PendingOracleAssertions.AssertPendingPair(live, cold);
+
+    private static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold) =>
+        PendingOracleAssertions.AssertPendingPrefixParity(live, cold);
 
     private static async Task RunStagesHttp(bool includeStageThree, int? boundaryTurn = null,
         Func<OwnerHttpHarness, CampaignSeatCredential, ExerciseCheckpoint, int, Task>? observationCheck = null)
@@ -37,6 +45,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         {
             var live = journal.ReadVerified(request.CampaignId);
             var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
+            AssertPendingPrefixParity(live, cold);
             var liveCheckpoint = CampaignExercises.QueryCheckpoint(live);
             var coldCheckpoint = CampaignExercises.QueryCheckpoint(cold);
             Assert.Equal((liveCheckpoint.PositionId, liveCheckpoint.StateVersion, liveCheckpoint.ContractVersion),
@@ -149,7 +158,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Empty(await Discover(Other(holder)));
         foreach (var seat in new[] { axis, commonwealth })
             Assert.Equal(HttpStatusCode.Conflict, (await outward.OpeningResponse(seat, "land.stage-entry-reserve", "stage-entry-reserve")).Status);
-        if (!includeStageThree) return;
+        if (!includeStageThree)
+        {
+            var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, journal.ReadVerified(request.CampaignId));
+            TestContext.Current.TestOutputHelper?.WriteLine($"Stage 2: {prefixes} persisted prefixes");
+            return;
+        }
 
         // Switch the first role at the next occurrence, so retained side/role aliases cannot pass.
         await Play(holder, "stage-entry-initiative-declaration", "land.stage-entry-initiative-declaration", verify: true);
@@ -177,6 +191,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Replay();
         if (boundaryTurn is null)
         {
+            var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, journal.ReadVerified(request.CampaignId));
+            TestContext.Current.TestOutputHelper?.WriteLine($"Stage 3: {prefixes} persisted prefixes");
             var beforeRefusal = CampaignExercises.QueryCheckpoint(fixture.Open(clock).ReadVerified(request.CampaignId));
             foreach (var seat in new[] { axis, commonwealth })
             {
@@ -218,5 +234,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(CampaignExercises.QueryCheckpoint(actualReserve).StateVersion,
             CampaignExercises.QueryCheckpoint(fixture.Open(clock).ReadVerified(request.CampaignId)).StateVersion);
         Replay();
+        var boundaryPrefixes = await fixture.AssertEveryPersistedPendingPrefix(request, journal.ReadVerified(request.CampaignId));
+        TestContext.Current.TestOutputHelper?.WriteLine($"GT{boundaryTurn}: {boundaryPrefixes} persisted prefixes");
     }
 }

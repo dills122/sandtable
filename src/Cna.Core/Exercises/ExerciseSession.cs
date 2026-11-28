@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Cna.Core.Campaigns;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Randomness;
 using Cna.Core.Visibility;
 
@@ -2238,42 +2239,12 @@ public sealed partial class ExerciseSession
         return successor;
     }
 
-    // Overhaul doc (docs/work/plans/2026-11-23-codebase-overhaul-direction.md),
-    // Section 0.6 step 1: PendingDecision as a computed/derived property,
-    // literally the same cascade CampaignExercises.QueryCheckpoint already
-    // uses (ground truth for ordering), just centralized here instead of
-    // being re-derived independently at every call site. Scoped to the
-    // #394-onward mechanics only; the original pre-#394 Combat/Reserve-
-    // Release/Cycle-Control/Repeat chain (CurrentCombatDecision through
-    // CurrentPostRepeatEvents) is untouched and has no PendingDecision
-    // subtype.
-    //
-    // Correctness requirement, not a style choice: deliberately NOT cached
-    // on a backing field. Every WithXxx successor is built via
-    // MemberwiseClone(), which would copy a cached value straight from the
-    // predecessor into the successor before the successor's own Current*
-    // mutation runs -- silently pinning Pending to the predecessor's stale
-    // answer forever (caught by CampaignCombatExerciseAssaultTests while
-    // building this change). Recomputing on every access is the only safe
-    // option under MemberwiseClone; the cascade itself is cheap.
-    //
-    // One deliberate ordering exception: the whole "Second*" (#394, Stage 1's
-    // own second-acting-side) group below carries the
-    // CurrentInitiativeDeclaration-is-null guard that ReconstructOne's own
-    // cascade already added for CurrentSecondAssault alone (MTS-TASK-003) to
-    // stop a stale, never-reset field from intercepting the chronologically
-    // later preamble chain. Stage 3 scoping verification (2026-11-23) found
-    // the same staleness on CurrentSecondAssault's six siblings
-    // (CurrentSecondNoAttackCompletion/CurrentSecondCombatDecision/
-    // CurrentSecondBreakdown/CurrentSecondMovementCompletion/CurrentSecondMove/
-    // CurrentSecondReserve) -- unguarded, any one of them permanently
-    // shadows Stage 2's own preamble/StageEntry chain in this cascade once a
-    // real session has played through Operation Stage 1's second side, which
-    // no test exercised until Stage 2's own close-out existed to drive to.
-    // The guard is applied to the whole group now, not just the one arm.
+    // The accepted history selects the pending decision. Retained occurrence fields supply
+    // its payload and predecessor only; they cannot shadow a later occurrence. Do not cache
+    // this value on the session: MemberwiseClone copies fields to the next accepted cut.
     internal PendingDecision? Pending => ComputePending(includeReaction: true);
 
-    // E4b: the same cascade without the open-Reaction overlay (stage cut under an open window).
+    // E4b: the same resolver without the open-Reaction overlay (stage cut under an open window).
     internal PendingDecision? StagePending => ComputePending(includeReaction: false);
 
     internal ExerciseSession? TurnBoundaryPredecessor { get; private set; }
@@ -2314,152 +2285,59 @@ public sealed partial class ExerciseSession
         return successor;
     }
 
-    private PendingDecision? ComputePending(bool includeReaction)
-    {
-        if (CurrentHistory is { Count: > 0 } && (CurrentHistory[^1] is CampaignNativeEndOfTurnV55
-                or CampaignNativeTurnInitiativeV56 or CampaignNativeNoObligationTurnPhaseV57
-            || (CurrentHistory[^1] is CampaignNativeInitiativeDeclarationV49 or CampaignNativeWeatherDeterminationV50
-                or CampaignNativeNoObligationOrganizationV51 or CampaignNativeNoObligationNavalConvoyArrivalV52
-                or CampaignNativeNoObligationFleetAssignmentV53 or CampaignNativeNoObligationFleetRepairV54
-                && CurrentHistory.Any(value => value is CampaignNativeEndOfTurnV55))))
-            return new TurnBoundaryPending(TurnBoundaryPredecessor);
-        // Successor-turn play: derived from the latest event, so earlier-turn retained fields cannot shadow it.
-        if (IsTurnSuccessorHead)
-            return new TurnSuccessorPending(TurnBoundaryPredecessor);
-        // E4b: an open Reaction window outranks every retained stage cut; openness is derived
-        // from the last accepted event, never from a never-reset field.
-        if (includeReaction && NativeReaction is { IsOpen: true } reaction)
-            return new NativeReactionPending(reaction.OpenPredecessor);
-        // Stage 3's own second-acting-side cuts (S3-6..S3-9) are chronologically
-        // latest of all, so they come first, most-recent-first.
-        if (CurrentThirdStageSecondAssault is { Events.Count: > 0 })
-            return new ThirdStageSecondAssaultPending(ThirdStageSecondAssaultPredecessor);
-        if (CurrentThirdStageSecondNoAttackCompletion is not null)
-            return new ThirdStageSecondNoAttackPending(ThirdStageSecondNoAttackPredecessor);
-        if (CurrentThirdStageSecondCombatDecision is not null)
-            return new ThirdStageSecondCombatSelectionPending(ThirdStageSecondCombatSelectionPredecessor);
-        if (CurrentThirdStageSecondBreakdown is not null)
-            return new ThirdStageSecondBreakdownPending(ThirdStageSecondBreakdownPredecessor);
-        if (CurrentThirdStageSecondMovementCompletion is not null)
-            return new ThirdStageSecondMovementCompletionPending(ThirdStageSecondMovementCompletionPredecessor);
-        if (CurrentThirdStageSecondMove is not null)
-            return new ThirdStageSecondMovePending(ThirdStageSecondMovePredecessor);
-        if (CurrentThirdStageSecondReserve is not null)
-            return new ThirdStageSecondReservePending(ThirdStageSecondReservePredecessor);
-        // Stage 3's own first-acting-side cuts (S3-1..S3-3) are chronologically
-        // latest, so they come first, most-recent-first.
-        if (CurrentThirdStageAssault is { Events.Count: > 0 })
-            return new ThirdStageAssaultPending(ThirdStageAssaultPredecessor);
-        if (CurrentThirdStageNoAttackCompletion is not null)
-            return new ThirdStageNoAttackPending(ThirdStageNoAttackPredecessor);
-        if (CurrentThirdStageCombatDecision is not null)
-            return new ThirdStageCombatSelectionPending(ThirdStageCombatSelectionPredecessor);
-        if (CurrentThirdStageBreakdown is not null)
-            return new ThirdStageBreakdownPending(ThirdStageBreakdownPredecessor);
-        if (CurrentThirdStageMovementCompletion is not null)
-            return new ThirdStageMovementCompletionPending(ThirdStageMovementCompletionPredecessor);
-        if (CurrentThirdStageMove is not null)
-            return new ThirdStageMovePending(ThirdStageMovePredecessor);
-        if (CurrentThirdStageReserve is not null)
-            return new ThirdStageReservePending(ThirdStageReservePredecessor);
-        // Later-stage preamble cuts take precedence over every retained Stage 2 cut.
-        // Same staleness shape as the Stage 2 preamble group further down:
-        // these fields are never reset, so once Stage 3's own Reserve exists
-        // (that group's first field) they must not shadow it.
-        if (CurrentThirdStageReserve is null && CurrentThirdStageNoObligationFleetRepair is not null)
-            return new ThirdStageNoObligationFleetRepairPending(ThirdStageNoObligationFleetRepairPredecessor);
-        if (CurrentThirdStageReserve is null && CurrentThirdStageNoObligationFleetAssignment is not null)
-            return new ThirdStageNoObligationFleetAssignmentPending(ThirdStageNoObligationFleetAssignmentPredecessor);
-        if (CurrentThirdStageReserve is null && CurrentThirdStageNoObligationNavalConvoyArrival is not null)
-            return new ThirdStageNoObligationNavalConvoyArrivalPending(ThirdStageNoObligationNavalConvoyArrivalPredecessor);
-        if (CurrentThirdStageReserve is null && CurrentThirdStageNoObligationOrganization is not null)
-            return new ThirdStageNoObligationOrganizationPending(ThirdStageNoObligationOrganizationPredecessor);
-        if (CurrentThirdStageReserve is null && CurrentThirdStageWeather is not null)
-            return new ThirdStageWeatherPending(ThirdStageWeatherPredecessor);
-        if (CurrentThirdStageReserve is null && CurrentThirdStageInitiativeDeclaration is not null)
-            return new ThirdStageInitiativeDeclarationPending(ThirdStageInitiativeDeclarationPredecessor);
-        if (CurrentStageEntrySecondAssault is { Events.Count: > 0 })
-            return new StageEntrySecondAssaultPending(StageEntrySecondAssaultPredecessor);
-        if (CurrentStageEntrySecondNoAttackCompletion is not null)
-            return new StageEntrySecondNoAttackPending(StageEntrySecondNoAttackPredecessor);
-        if (CurrentStageEntrySecondCombatDecision is not null)
-            return new StageEntrySecondCombatSelectionPending(StageEntrySecondCombatSelectionPredecessor);
-        if (CurrentStageEntrySecondBreakdown is not null)
-            return new StageEntrySecondBreakdownPending(StageEntrySecondBreakdownPredecessor);
-        if (CurrentStageEntrySecondMovementCompletion is not null)
-            return new StageEntrySecondMovementCompletionPending(StageEntrySecondMovementCompletionPredecessor);
-        if (CurrentStageEntrySecondMove is not null)
-            return new StageEntrySecondMovePending(StageEntrySecondMovePredecessor);
-        if (CurrentStageEntrySecondReserve is not null)
-            return new StageEntrySecondReservePending(StageEntrySecondReservePredecessor);
-        if (CurrentStageEntryAssault is { Events.Count: > 0 })
-            return new StageEntryAssaultPending(StageEntryAssaultPredecessor);
-        if (CurrentStageEntryNoAttackCompletion is not null)
-            return new StageEntryNoAttackPending(StageEntryNoAttackPredecessor);
-        // See this property's remarks: guarded so a stale, never-reset
-        // CurrentSecondAssault cannot intercept the chronologically later
-        // preamble chain below (mirrors ReconstructOne's MTS-TASK-003 fix).
-        // Stage 3 scoping verification (2026-11-23,
-        // docs/work/plans/2026-11-23-stage-3-scoping-verification.md): the
-        // same staleness applies to every one of this field's siblings below
-        // (SecondNoAttack/SecondCombatSelection/SecondBreakdown/
-        // SecondMovementCompletion/SecondMove/SecondReserve) -- the
-        // 2026-11-23 Reconstruct cascade ordering audit assumed this whole
-        // cascade was already fully correct (its own "Method" section took
-        // QueryCheckpoint as ground truth without re-checking it) and so
-        // never looked for this; it only ever surfaces once a real session
-        // reaches Stage 2's own second-acting-side close-out, which no test
-        // drove until this one.
-        if (CurrentInitiativeDeclaration is null && CurrentSecondAssault is { Events.Count: > 0 })
-            return new SecondAssaultPending(SecondAssaultPredecessor);
-        if (CurrentInitiativeDeclaration is null && CurrentSecondNoAttackCompletion is not null)
-            return new SecondNoAttackPending(SecondNoAttackPredecessor);
-        if (CurrentInitiativeDeclaration is null && CurrentSecondCombatDecision is not null)
-            return new SecondCombatSelectionPending(SecondCombatSelectionPredecessor);
-        if (CurrentInitiativeDeclaration is null && CurrentSecondBreakdown is not null)
-            return new SecondBreakdownPending(SecondBreakdownPredecessor);
-        if (CurrentInitiativeDeclaration is null && CurrentSecondMovementCompletion is not null)
-            return new SecondMovementCompletionPending(SecondMovementCompletionPredecessor);
-        if (CurrentInitiativeDeclaration is null && CurrentSecondMove is not null)
-            return new SecondMovePending(SecondMovePredecessor);
-        if (CurrentInitiativeDeclaration is null && CurrentSecondReserve is not null)
-            return new SecondReservePending(SecondReservePredecessor);
-        // Same staleness shape one more time: the six-event preamble chain's
-        // own fields (through CurrentInitiativeDeclaration) are never reset
-        // either, so once Stage 2's own StageEntry chain (Reserve onward)
-        // has actually started, these would otherwise permanently shadow it
-        // the same way the "Second*" group above would shadow this preamble
-        // chain. CurrentStageEntryReserve is this next group's own first
-        // field, the same role CurrentInitiativeDeclaration itself plays as
-        // guard for the group above.
-        if (CurrentStageEntryReserve is null && CurrentNoObligationFleetRepair is not null)
-            return new NoObligationFleetRepairPending(NoObligationFleetRepairPredecessor);
-        if (CurrentStageEntryReserve is null && CurrentNoObligationFleetAssignment is not null)
-            return new NoObligationFleetAssignmentPending(NoObligationFleetAssignmentPredecessor);
-        if (CurrentStageEntryReserve is null && CurrentNoObligationNavalConvoyArrival is not null)
-            return new NoObligationNavalConvoyArrivalPending(NoObligationNavalConvoyArrivalPredecessor);
-        if (CurrentStageEntryReserve is null && CurrentNoObligationOrganization is not null)
-            return new NoObligationOrganizationPending(NoObligationOrganizationPredecessor);
-        if (CurrentStageEntryReserve is null && CurrentStageEntryWeather is not null)
-            return new StageEntryWeatherPending(StageEntryWeatherPredecessor);
-        if (CurrentStageEntryReserve is null && CurrentInitiativeDeclaration is not null)
-            return new InitiativeDeclarationPending(InitiativeDeclarationPredecessor);
-        if (CurrentStageEntryCombatDecision is not null)
-            return new StageEntryCombatSelectionPending(StageEntryCombatSelectionPredecessor);
-        if (CurrentStageEntryBreakdown is not null)
-            return new StageEntryBreakdownPending(StageEntryBreakdownPredecessor);
-        if (CurrentStageEntryMovementCompletion is not null)
-            return new StageEntryMovementCompletionPending(StageEntryMovementCompletionPredecessor);
-        if (CurrentStageEntryMove is not null)
-            return new StageEntryMovePending(StageEntryMovePredecessor);
-        if (CurrentStageEntryReserve is not null)
-            return new StageEntryReservePending(StageEntryReservePredecessor);
-        if (CurrentPostCombatPass is not null)
-            return new PostCombatPassPending(PostCombatPassPredecessor);
-        if (CurrentTruckConvoyPass is not null)
-            return new TruckConvoyPassPending(TruckConvoyPassPredecessor);
-        return null;
-    }
+    private PendingDecision? ComputePending(bool includeReaction) =>
+        PendingFromCursor.Derive(this, includeReaction) switch
+        {
+            nameof(TurnBoundaryPending) => new TurnBoundaryPending(TurnBoundaryPredecessor),
+            nameof(TurnSuccessorPending) => new TurnSuccessorPending(TurnBoundaryPredecessor),
+            nameof(NativeReactionPending) => new NativeReactionPending(NativeReaction?.OpenPredecessor),
+            nameof(ThirdStageSecondAssaultPending) => new ThirdStageSecondAssaultPending(ThirdStageSecondAssaultPredecessor),
+            nameof(ThirdStageSecondCombatSelectionPending) => new ThirdStageSecondCombatSelectionPending(ThirdStageSecondCombatSelectionPredecessor),
+            nameof(ThirdStageSecondBreakdownPending) => new ThirdStageSecondBreakdownPending(ThirdStageSecondBreakdownPredecessor),
+            nameof(ThirdStageSecondMovementCompletionPending) => new ThirdStageSecondMovementCompletionPending(ThirdStageSecondMovementCompletionPredecessor),
+            nameof(ThirdStageSecondMovePending) => new ThirdStageSecondMovePending(ThirdStageSecondMovePredecessor),
+            nameof(ThirdStageSecondReservePending) => new ThirdStageSecondReservePending(ThirdStageSecondReservePredecessor),
+            nameof(ThirdStageAssaultPending) => new ThirdStageAssaultPending(ThirdStageAssaultPredecessor),
+            nameof(ThirdStageCombatSelectionPending) => new ThirdStageCombatSelectionPending(ThirdStageCombatSelectionPredecessor),
+            nameof(ThirdStageBreakdownPending) => new ThirdStageBreakdownPending(ThirdStageBreakdownPredecessor),
+            nameof(ThirdStageMovementCompletionPending) => new ThirdStageMovementCompletionPending(ThirdStageMovementCompletionPredecessor),
+            nameof(ThirdStageMovePending) => new ThirdStageMovePending(ThirdStageMovePredecessor),
+            nameof(ThirdStageReservePending) => new ThirdStageReservePending(ThirdStageReservePredecessor),
+            nameof(ThirdStageNoObligationFleetRepairPending) => new ThirdStageNoObligationFleetRepairPending(ThirdStageNoObligationFleetRepairPredecessor),
+            nameof(ThirdStageNoObligationFleetAssignmentPending) => new ThirdStageNoObligationFleetAssignmentPending(ThirdStageNoObligationFleetAssignmentPredecessor),
+            nameof(ThirdStageNoObligationNavalConvoyArrivalPending) => new ThirdStageNoObligationNavalConvoyArrivalPending(ThirdStageNoObligationNavalConvoyArrivalPredecessor),
+            nameof(ThirdStageNoObligationOrganizationPending) => new ThirdStageNoObligationOrganizationPending(ThirdStageNoObligationOrganizationPredecessor),
+            nameof(ThirdStageWeatherPending) => new ThirdStageWeatherPending(ThirdStageWeatherPredecessor),
+            nameof(ThirdStageInitiativeDeclarationPending) => new ThirdStageInitiativeDeclarationPending(ThirdStageInitiativeDeclarationPredecessor),
+            nameof(StageEntrySecondAssaultPending) => new StageEntrySecondAssaultPending(StageEntrySecondAssaultPredecessor),
+            nameof(StageEntrySecondCombatSelectionPending) => new StageEntrySecondCombatSelectionPending(StageEntrySecondCombatSelectionPredecessor),
+            nameof(StageEntrySecondBreakdownPending) => new StageEntrySecondBreakdownPending(StageEntrySecondBreakdownPredecessor),
+            nameof(StageEntrySecondMovementCompletionPending) => new StageEntrySecondMovementCompletionPending(StageEntrySecondMovementCompletionPredecessor),
+            nameof(StageEntrySecondMovePending) => new StageEntrySecondMovePending(StageEntrySecondMovePredecessor),
+            nameof(StageEntrySecondReservePending) => new StageEntrySecondReservePending(StageEntrySecondReservePredecessor),
+            nameof(StageEntryAssaultPending) => new StageEntryAssaultPending(StageEntryAssaultPredecessor),
+            nameof(SecondAssaultPending) => new SecondAssaultPending(SecondAssaultPredecessor),
+            nameof(SecondCombatSelectionPending) => new SecondCombatSelectionPending(SecondCombatSelectionPredecessor),
+            nameof(SecondBreakdownPending) => new SecondBreakdownPending(SecondBreakdownPredecessor),
+            nameof(SecondMovementCompletionPending) => new SecondMovementCompletionPending(SecondMovementCompletionPredecessor),
+            nameof(SecondMovePending) => new SecondMovePending(SecondMovePredecessor),
+            nameof(SecondReservePending) => new SecondReservePending(SecondReservePredecessor),
+            nameof(NoObligationFleetRepairPending) => new NoObligationFleetRepairPending(NoObligationFleetRepairPredecessor),
+            nameof(NoObligationFleetAssignmentPending) => new NoObligationFleetAssignmentPending(NoObligationFleetAssignmentPredecessor),
+            nameof(NoObligationNavalConvoyArrivalPending) => new NoObligationNavalConvoyArrivalPending(NoObligationNavalConvoyArrivalPredecessor),
+            nameof(NoObligationOrganizationPending) => new NoObligationOrganizationPending(NoObligationOrganizationPredecessor),
+            nameof(StageEntryWeatherPending) => new StageEntryWeatherPending(StageEntryWeatherPredecessor),
+            nameof(InitiativeDeclarationPending) => new InitiativeDeclarationPending(InitiativeDeclarationPredecessor),
+            nameof(StageEntryCombatSelectionPending) => new StageEntryCombatSelectionPending(StageEntryCombatSelectionPredecessor),
+            nameof(StageEntryBreakdownPending) => new StageEntryBreakdownPending(StageEntryBreakdownPredecessor),
+            nameof(StageEntryMovementCompletionPending) => new StageEntryMovementCompletionPending(StageEntryMovementCompletionPredecessor),
+            nameof(StageEntryMovePending) => new StageEntryMovePending(StageEntryMovePredecessor),
+            nameof(StageEntryReservePending) => new StageEntryReservePending(StageEntryReservePredecessor),
+            nameof(PostCombatPassPending) => new PostCombatPassPending(PostCombatPassPredecessor),
+            nameof(TruckConvoyPassPending) => new TruckConvoyPassPending(TruckConvoyPassPredecessor),
+            null => null,
+            var unknown => throw new InvalidOperationException($"Unknown derived pending decision: {unknown}."),
+        };
 
     public override string ToString() => nameof(ExerciseSession);
 }

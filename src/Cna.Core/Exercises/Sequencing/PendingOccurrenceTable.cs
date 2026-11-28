@@ -23,7 +23,8 @@ internal enum PendingTailOwner
 internal sealed record PendingOccurrence(string? Prefix, PendingTailOwner Tail, bool CombatArms);
 
 /// <summary>
-/// DATA, not branches. To cover a new occurrence, add one row. Later-turn side blocks are not yet admitted.
+/// DATA, not branches. To cover a new occurrence, add one row. Later-turn play heads are handled
+/// by the history resolver; the full later-turn occurrence rows are not yet admitted.
 /// </summary>
 internal static class PendingOccurrenceTable
 {

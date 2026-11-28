@@ -66,6 +66,11 @@ public sealed class PendingFromCursorShadowTests
             .Where(x => x is not null).Select(x => x!).ToHashSet(StringComparer.Ordinal);
         var subtypes = Subtypes();
         Assert.Empty(derived.Except(subtypes));
+        // These two overlays are history-derived, not functions of a bare catalog position.
+        Assert.Equal(nameof(NativeReactionPending), PendingFromCursor.Derive(NativeReactionPendingTests.OpenWindowFixture()));
+        Assert.Equal(nameof(TurnSuccessorPending), PendingFromCursor.Derive(PendingFixtures.All[typeof(TurnSuccessorPending)]()));
+        derived.Add(nameof(NativeReactionPending));
+        derived.Add(nameof(TurnSuccessorPending));
         var underived = subtypes.Except(derived).Order(StringComparer.Ordinal).ToArray();
         Assert.True(underived.SequenceEqual(PendingExceptionTable.Unobservable.Order(StringComparer.Ordinal)),
             "Subtype(s) with no derivation row and no exception entry: " + string.Join(", ",
