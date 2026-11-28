@@ -403,3 +403,90 @@ Preserve EVT-001, evidence caps, source auxiliary verification, and original ful
 Targeted after both caches: `TurnBoundaryIntegrationTests` 21/21 (including pre-rollover byte
 pin), `NativeReactionPendingTests` 26/26, Host `*OpenForSeat*` 3/3 and
 `*FreshHttpCampaignReachesTurnTwoCheckpoint*` 1/1 passed. No full local solution gate.
+
+## Fix 3 — index cold content validation scans
+
+After static caches, the residual trace still attributed 1.836 GB to terrain lookups and
+0.646 GB to their enumerator, primarily cold generation/serialization. A validation-local
+`ContentTerrainMobilityIndex` now checks each distinct terrain/mobility pair once, caches
+unsupported locations for each mobility ID, and returns those locations in original order.
+Both the predecessor compatibility check and v6 check continue to emit their original
+per-element diagnostic messages, paths and codes (including rejected duplicate locations);
+result sorting/deduplication is unchanged. v6 also indexes formation children by parent ID
+once instead of scanning all elements per formation. No rules or serialization were changed.
+
+The deterministic 100-element/1,000-location supported-pair allocation test observed
+33,067,872 thread allocated bytes before the fix (failed the generous 2 MB budget), then
+passed after it. A separate rejected-terrain test pins all per-element diagnostic values and
+ordering across repeated and differing mobility classes. Existing breakdown rejection matrix
+38/38, mobility tests 7/7, frozen identities 1/1 and new index tests 2/2 passed. Final
+`TurnBoundaryIntegrationTests` 21/21, `NativeReactionPendingTests` 26/26, Host
+`*OpenForSeat*` 3/3 and `*FreshHttpCampaignReachesTurnTwoCheckpoint*` 1/1 passed.
+
+| Operation | 60 after fix 2 | 60 after fix 3 | 250 after fix 2 | 250 after fix 3 |
+|---|---:|---:|---:|---:|
+| Generate content (outside Host) | 0.034 / 0.123 | 0.011 / 0.065 | 1.336 / 1.040 | 0.165 / 0.394 |
+| Creation | 0.024 / 0.141 | 0.016 / 0.137 | 0.478 / 8.243 | 0.130 / 6.060 |
+| Seat issue + redeem | 0.025 / 0.140 | 0.025 / 0.145 | 0.128 / 14.189 | 0.131 / 9.520 |
+| First discovery | 0.123 / 0.298 | 0.123 / 0.315 | 4.123 / 10.886 | 4.107 / 9.204 |
+| Warm discovery | 0.117 / 0.186 | 0.117 / 0.174 | 4.064 / 10.589 | 4.066 / 8.366 |
+| Cold open + load | 0.012 / 0.055 | 0.012 / 0.044 | 0.063 / 6.776 | 0.065 / 4.486 |
+| Reconstruct | 0.022 / 0.072 | 0.022 / 0.057 | 0.107 / 6.841 | 0.109 / 4.677 |
+| Cold load slope (GB / CPU s per retained event) | 0.0110 / 0.0096 | 0.0110 / 0.0109 | 0.0426 / -0.0043* | 0.0416 / 0.0432** |
+| Reconstruct slope (GB / CPU s per retained event) | 0.0077 / 0.0071 | 0.0077 / 0.0021 | 0.0296 / -0.0596* | 0.0304 / 0.0074** |
+
+*Fix 2 medium two-point differences are noisy, not negative replay cost. **Fix 3 medium
+three measured prefixes (0, 4, 10 retained events) after two accepted owner submissions,
+median pairwise slope. The run completed (unlike the first two attempts). 60 warm discovery
+p95 0.248 s, cold load 0.062 s, reconstruct 0.125 s. Medium first/warm discovery elapsed
+7.334/6.955 s: still RED. CPU measurements on single medium samples vary with machine/JIT/GC
+conditions; cold index reduces measured generation bytes 87.6%, but do not attribute the
+entire steady-state CPU variation to a cold-path change. The remaining steady-state allocation
+and positive prefix slope are essentially unchanged.
+
+**Identity evidence:** all matched 60 rows versus fix 2 (pack digest, six complete journal
+prefixes, 31 discovery replies, five opening visible digests, 26 reconstruction proof hashes)
+match exactly. All matched medium rows (pack, genesis and first accepted prefix evidence,
+first/warm and three driven discovery calls, first opening, three reconstructions) match.
+The second medium accepted prefix is newly reachable; verified reconstruction succeeded but
+there is no corresponding original baseline prefix to compare.
+
+1,000 genesis after fix 3 completed at 0.453 GB / 106.801 CPU seconds, 108.159 s elapsed;
+all genesis evidence fingerprints still match fix 1 and fix 2. Generation allocation fell from
+4.485 GB to 0.183 GB (CPU 2.249 to 0.455 s). At fixed 7,000 hexes, 250→1,000 final genesis
+allocation growth is 3.48x and CPU growth 17.62x for 4x elements (1.87x and 4.20x per doubling).
+Allocation scaling GREEN, CPU scaling RED. Do not interpret the single-sample CPU ratio as a
+fitted complexity class.
+
+### Directed 60-element game-path verification after fix 3
+
+The existing `sample` probe mode completed eight accepted owner steps with three positive
+moves and a positive selection, verified on every replay. This is a traced run, not a latency
+percentile. First movement opening/submission allocated 0.123/0.134 GB, CPU 0.239/0.239 s;
+positive selection opening/submission 0.812/0.824 GB, CPU 1.143/1.174 s. Compare T2's measured
+movement opening/submission 5.387/5.685 GB and positive selection opening/submission
+29.046/29.313 GB. The samples demonstrate the same game-path types, not a promise of
+full-size or later-turn acceptance. The directed trace recorded `CampaignObservationV7ActionDerivation.DerivePlayer`
+115 calls / 0.028 GB and `DeriveSystem` 93 calls / 0.001 GB, versus 9.684 GB inclusive in
+64 `Journal.Load` calls. Observation edge/occupancy scans are not the measured dominant
+path; do not change them speculatively while the measured authoritative contact-index seam
+above remains unimplemented. This directs the adjacency/occupancy fix to the correct Core
+owner, rather than arguing that improving a different method solves the capacity RED.
+
+## Final T9 guard status
+
+| Guard | 60 elements | 250 / 1,000 elements | Overall |
+|---|---|---|---|
+| Same-state call p95 ≤ 2 s | GREEN for measured genesis repeat series: discovery 0.248 s, cold load 0.062 s, reconstruction 0.125 s | RED: individual medium discovery 7.334/6.955 s; full-size genesis 108.159 s. No medium/full p95 inferred from single observations. | **RED** |
+| ≤ 2.5x growth per element doubling (fixed topology) | 60→250 changes tile count; not an isolated element scaling test | GREEN allocation: 1.87x; RED CPU: 4.20x | **RED** |
+| Bounded replay cost over retained prefix | RED: 0.011 GB / 0.0109 CPU s per additional retained event (formerly 0.503 GB / 0.371 s) | RED: medium 0.0416 GB / 0.0432 CPU s per retained event over three short prefixes; large unmeasured | **RED** |
+
+Largest measured improvement: medium discovery 339.603 → 4.107 GB (98.79% reduction),
+232.152 → 9.204 process CPU seconds (96.04% reduction); warm 339.592 → 4.066 GB,
+227.696 → 8.366 CPU seconds. Medium cold load 32.522 → 0.065 GB, 29.104 → 4.486 CPU s.
+Latency remains non-interactive on the medium/full shape despite the allocation reductions.
+The two static caches and cold validation index retain exact canonical content and event/cut
+fingerprints on all comparable synthetic runs, and the targeted existing byte/replay pins pass.
+Do not treat success at genesis or the short driven prefixes as full campaign capacity.
+The next Core-owned changes are the measured contact index and lightweight discovery seam,
+followed by L10b verified working-set design once fixed reconstruction cost is reduced.
