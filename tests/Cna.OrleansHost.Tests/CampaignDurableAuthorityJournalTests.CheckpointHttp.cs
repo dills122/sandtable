@@ -136,6 +136,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                                 Assert.NotNull(completedFingerprint);
                                 Assert.True(completedFingerprint.IsVerified);
                                 Assert.Equal(completedFingerprint, await VerifyReactionHttp(outward, request.CampaignId));
+                                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, journal.ReadVerified(request.CampaignId));
+                                TestContext.Current.TestOutputHelper?.WriteLine($"Reaction {reactionPosition}: {prefixes} persisted prefixes");
                                 return (reactionReplay.EventStreamHash,
                                     Convert.ToHexStringLower(SHA256.HashData(reactionRecords.SelectMany(value => value).ToArray())));
                             }
@@ -180,7 +182,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal([2, 3], stagesWithMovementOffers.Order());
                 AssertCheckpointTamper(checkpoint, records[^1]);
                 var canonicalHash = Convert.ToHexStringLower(SHA256.HashData(records.SelectMany(value => value).ToArray()));
-                TestContext.Current.TestOutputHelper?.WriteLine($"GT{initialTurn}: {step} owner submissions, {records.Length} events, {records.Sum(value => value.Length)} canonical bytes, {duration.Elapsed}; {canonicalHash}");
+                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, checkpoint);
+                TestContext.Current.TestOutputHelper?.WriteLine($"GT{initialTurn}: {step} owner submissions, {records.Length} events, {records.Sum(value => value.Length)} canonical bytes, {duration.Elapsed}; {canonicalHash}; pending prefixes={prefixes}");
                 return (reconstruction.EventStreamHash, canonicalHash);
             }
             var reference = opening.Refs[^1];
@@ -204,6 +207,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var timer = Stopwatch.StartNew();
             var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
             var loadMs = timer.Elapsed.TotalMilliseconds;
+            AssertPendingPrefixParity(liveSession, cold);
             timer.Restart();
             var replay = CampaignExercises.Reconstruct(cold);
             Assert.True(replay.IsVerified, replay.FailureReason.ToString());

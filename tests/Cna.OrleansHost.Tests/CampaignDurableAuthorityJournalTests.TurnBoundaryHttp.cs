@@ -59,6 +59,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             live = result.SuccessorSession!;
             var replay = CampaignHostAdapter.ImportResumed(seed, steps);
             Assert.True(replay.IsVerified, replay.RejectionReason.ToString());
+            AssertPendingPrefixParity(live, replay.Session!);
             Assert.Equal(CampaignExercises.QueryCheckpoint(live).PositionId,
                 CampaignExercises.QueryCheckpoint(replay.Session!).PositionId);
             var reconstructed = CampaignExercises.Reconstruct(replay.Session!);

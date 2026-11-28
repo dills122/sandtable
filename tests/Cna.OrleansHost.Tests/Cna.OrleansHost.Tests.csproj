@@ -9,6 +9,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Orleans.Server" />
     <Compile Include="../Shared/GrazianiSourceExcerpt.cs" Link="Shared/GrazianiSourceExcerpt.cs" />
+    <Compile Include="../Cna.Core.Tests/Exercises/Sequencing/LegacyPendingOracle.cs" Link="Shared/LegacyPendingOracle.cs" />
     <Using Include="Xunit" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3.mtp-v2" />

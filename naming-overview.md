@@ -4,6 +4,9 @@ Sandtable draws on historical staff work, Kriegsspiel and campaign administratio
 for major products and domains, and plain technical names inside modules. A name reserves a
 responsibility; it does not imply a deployed service or implemented mechanic.
 
+`PendingFromCursor` names the internal exercise sequence resolver. `PendingDecision` names an
+in-memory pending cut and its predecessor, not a new Chronicle event or transport contract.
+
 **OpenCodeReview (OCR)** names optional external PR-review tooling, not a Sandtable product,
 Intelligence provider or authoritative game component. Its proposed
 [pilot](docs/runbooks/optional-code-review.md) is opt-in and has no merge authority.

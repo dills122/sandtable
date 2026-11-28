@@ -268,14 +268,14 @@ public sealed class CampaignStageThreeSecondSideTests
         Set(session, "CurrentThirdStageBreakdown", Record<CampaignNativeSecondBreakdownV46>());
         Set(session, "CurrentThirdStageNoAttackCompletion", Record<CampaignNativeCombatNoAttackCompletionV13>());
         Set(session, "CurrentStageEntrySecondBreakdown", Record<CampaignNativeSecondBreakdownV46>());
-        Assert.IsType<ThirdStageNoAttackPending>(session.Pending);
+        Assert.IsType<ThirdStageNoAttackPending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageSecondReserve", Record<CampaignNativeSecondReserveV43>());
-        Assert.IsType<ThirdStageSecondReservePending>(session.Pending);
+        Assert.IsType<ThirdStageSecondReservePending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageSecondMove", Record<CampaignNativeSecondMoveV44>());
-        Assert.IsType<ThirdStageSecondMovePending>(session.Pending);
+        Assert.IsType<ThirdStageSecondMovePending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageSecondMovementCompletion", Record<CampaignNativeSecondMovementCompletedV45>());
-        Assert.IsType<ThirdStageSecondMovementCompletionPending>(session.Pending);
+        Assert.IsType<ThirdStageSecondMovementCompletionPending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageSecondBreakdown", Record<CampaignNativeSecondBreakdownV46>());
-        Assert.IsType<ThirdStageSecondBreakdownPending>(session.Pending);
+        Assert.IsType<ThirdStageSecondBreakdownPending>(LegacyPendingOracle.Resolve(session));
     }
 }

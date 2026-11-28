@@ -2469,6 +2469,84 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             ? (marten ?? throw new InvalidOperationException("Journal is missing.")).Journal(OperatorSecret, clock)
             : CampaignDurableAuthorityJournal.OpenExisting(Path, clock);
 
+        // S3: the durable journal may commit several System events in one owner
+        // operation. Replay each persisted step, including those intermediate cuts,
+        // both incrementally and independently from genesis. Use the exact accepted
+        // command/event/receipt/checkpoint bytes (the journal separately validates
+        // its chain and contact records when ReadVerified opens the terminal head).
+        internal async Task<int> AssertEveryPersistedPendingPrefix(CampaignCreationRequest request, ExerciseSession terminal)
+        {
+            byte[] creation;
+            byte[] initial;
+            var steps = new List<CampaignHostAcceptedStep>();
+            if (UsesMarten)
+            {
+                using var query = (marten ?? throw new InvalidOperationException("Journal is missing.")).Store.QuerySession();
+                var events = await query.Events.FetchStreamAsync(request.CampaignId, token: TestContext.Current.CancellationToken);
+                var genesis = Assert.IsType<Cna.OrleansHost.Persistence.CampaignGenesisEvent>(events[0].Data);
+                creation = genesis.CreationEvent;
+                initial = genesis.InitialSnapshot;
+                foreach (var envelope in events.Skip(1))
+                {
+                    var step = Assert.IsType<Cna.OrleansHost.Persistence.CampaignAcceptedStepEvent>(envelope.Data);
+                    steps.Add(new CampaignHostAcceptedStep(step.CanonicalCommand, [step.CanonicalEvent], step.CanonicalReceipt,
+                        step.SnapshotCheckpoint, step.ActionKind, step.ActingElementId));
+                }
+            }
+            else
+            {
+                using var connection = new SqliteConnection($"Data Source={Path};Mode=ReadOnly;Pooling=False");
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT creation_event, initial_snapshot FROM campaigns WHERE campaign_id=$id";
+                command.Parameters.AddWithValue("$id", request.CampaignId);
+                using (var reader = command.ExecuteReader())
+                {
+                    Assert.True(reader.Read());
+                    creation = reader.GetFieldValue<byte[]>(0);
+                    initial = reader.GetFieldValue<byte[]>(1);
+                }
+                command.CommandText = """
+                    SELECT canonical_command,canonical_event,canonical_receipt,snapshot_checkpoint,action_kind,acting_element_id
+                    FROM accepted_steps WHERE campaign_id=$id ORDER BY sequence
+                    """;
+                using var rows = command.ExecuteReader();
+                while (rows.Read())
+                    steps.Add(new CampaignHostAcceptedStep(rows.GetFieldValue<byte[]>(0), [rows.GetFieldValue<byte[]>(1)],
+                        rows.GetFieldValue<byte[]>(2), rows.GetFieldValue<byte[]>(3), rows.GetString(4), rows.IsDBNull(5) ? null : rows.GetString(5)));
+            }
+            var timing = Timing(request);
+            var started = CampaignHostAdapter.Import(request, creation, initial, [], timing: timing);
+            Assert.True(started.IsVerified, started.RejectionReason.ToString());
+            var live = started.Session!;
+            for (var prefix = 0; prefix <= steps.Count; prefix++)
+            {
+                if (prefix > 0)
+                {
+                    var next = CampaignHostAdapter.ImportResumed(live, [steps[prefix - 1]], timing: timing);
+                    Assert.True(next.IsVerified, $"incremental prefix {prefix}: {next.RejectionReason}");
+                    live = next.Session!;
+                }
+                var replay = CampaignHostAdapter.Import(request, creation, initial, steps.Take(prefix).ToArray(), timing: timing);
+                Assert.True(replay.IsVerified, $"cold prefix {prefix}: {replay.RejectionReason}");
+                var cold = replay.Session!;
+                Assert.Equal(prefix + 1, live.CurrentHistory.Count);
+                AssertPendingPair(live, cold);
+                var reconstruction = CampaignExercises.Reconstruct(cold);
+                Assert.True(reconstruction.IsVerified, $"cold prefix {prefix}: {reconstruction.FailureReason}");
+            }
+            Assert.Equal(terminal.CurrentHistory.Count, live.CurrentHistory.Count);
+            Assert.Equal(CampaignExercises.Reconstruct(terminal).EventStreamHash, CampaignExercises.Reconstruct(live).EventStreamHash);
+            var prefixes = steps.Count + 1;
+            if (Environment.GetEnvironmentVariable("SEQUENCING_DUMP") is { Length: > 0 } dump)
+            {
+                var checkpoint = CampaignExercises.QueryCheckpoint(terminal);
+                File.WriteAllText($"{dump}.host.{request.CampaignId}.{request.Seed}.{checkpoint.PositionId}.{prefixes}",
+                    $"{request.SetupId} seed={request.Seed} terminal={checkpoint.PositionId} prefixes={prefixes}");
+            }
+            return prefixes;
+        }
+
         internal async Task<byte[][]> ReadCanonicalCheckpointEvents(string campaignId)
         {
             if (UsesMarten)

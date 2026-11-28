@@ -7,6 +7,7 @@ using Cna.Core.Exercises;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
+using Cna.Core.Tests.Exercises.Sequencing;
 
 namespace Cna.Core.Tests.Exercises;
 
@@ -86,25 +87,25 @@ public sealed class CampaignStageThreeFirstSideTests
         Set(session, "CurrentThirdStageNoObligationFleetRepair", Record<CampaignNativeNoObligationFleetRepairV54>());
         Set(session, "CurrentThirdStageReserve", Record<CampaignNativeSecondReserveV43>());
         // The never-reset preamble fields must not shadow Stage 3's own Reserve.
-        Assert.IsType<ThirdStageReservePending>(session.Pending);
+        Assert.IsType<ThirdStageReservePending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageMove", Record<CampaignNativeSecondMoveV44>());
-        Assert.IsType<ThirdStageMovePending>(session.Pending);
+        Assert.IsType<ThirdStageMovePending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageMovementCompletion", Record<CampaignNativeSecondMovementCompletedV45>());
-        Assert.IsType<ThirdStageMovementCompletionPending>(session.Pending);
+        Assert.IsType<ThirdStageMovementCompletionPending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageBreakdown", Record<CampaignNativeSecondBreakdownV46>());
-        Assert.IsType<ThirdStageBreakdownPending>(session.Pending);
+        Assert.IsType<ThirdStageBreakdownPending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageCombatDecision", Record<CampaignNativeSecondCombatDecisionStateV47>());
-        Assert.IsType<ThirdStageCombatSelectionPending>(session.Pending);
+        Assert.IsType<ThirdStageCombatSelectionPending>(LegacyPendingOracle.Resolve(session));
         // Stale Stage 2 fields (never reset) must not shadow Stage 3's cuts either.
         Set(session, "CurrentStageEntrySecondBreakdown", Record<CampaignNativeSecondBreakdownV46>());
         Set(session, "CurrentStageEntrySecondCombatDecision", Record<CampaignNativeSecondCombatDecisionStateV47>());
-        Assert.IsType<ThirdStageCombatSelectionPending>(session.Pending);
+        Assert.IsType<ThirdStageCombatSelectionPending>(LegacyPendingOracle.Resolve(session));
         // S3-5: Stage 3's own no-attack completion and assault runtime take precedence over its Decision
         // and over every stale Stage 2 assault/no-attack slot.
         Set(session, "CurrentStageEntrySecondNoAttackCompletion", Record<CampaignNativeCombatNoAttackCompletionV13>());
-        Assert.IsType<ThirdStageCombatSelectionPending>(session.Pending);
+        Assert.IsType<ThirdStageCombatSelectionPending>(LegacyPendingOracle.Resolve(session));
         Set(session, "CurrentThirdStageNoAttackCompletion", Record<CampaignNativeCombatNoAttackCompletionV13>());
-        Assert.IsType<ThirdStageNoAttackPending>(session.Pending);
+        Assert.IsType<ThirdStageNoAttackPending>(LegacyPendingOracle.Resolve(session));
     }
 
     [Theory]

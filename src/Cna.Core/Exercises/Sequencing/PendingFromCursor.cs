@@ -98,9 +98,9 @@ internal static class PendingFromCursor
             return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Prefix: { } movePrefix }
                 ? movePrefix + "MovePending" : null;
 
-        // Repeat returns the cursor to Movement while the cycle's Assault runtime is retained; the
-        // occurrence's Assault arm owns it. UNVERIFIED for non-legacy occurrences: S0 can only drive
-        // a Repeat on the legacy first side (Pending null), so the non-legacy answer is a hypothesis.
+        // A Repeat cursor returns to Movement while the existing runtime owns the occurrence.
+        // This catalog-only overload classifies the cursor, not whether Repeat is admissible.
+        // The history overload uses the accepted selection to preserve that ownership.
         if (last == PendingLastEvent.CycleRepeat)
             return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Prefix: { } repeatPrefix, CombatArms: true }
                 ? repeatPrefix + "AssaultPending" : null;

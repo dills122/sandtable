@@ -68,7 +68,9 @@ open.
 runs on Orleans grains. The durable campaign journal is stored in PostgreSQL through Marten, and
 round deadlines are enforced by per-campaign Orleans grain timers with a reminder backstop. The
 rules engine (`Cna.Core`) has no dependency on any of that: it is pure, in-process C# so it can be
-tested and replayed in isolation. An Intelligence Gateway speaks gRPC, keeping any future
+tested and replayed in isolation. Exercise pending decisions derive their occurrence from the accepted
+history cursor; retained event slots still supply checkpoint and reconstruction payloads.
+An Intelligence Gateway speaks gRPC, keeping any future
 model-backed opponent on the other side of a firm boundary from authoritative game state.
 
 **Maproom (the UI).** Angular 22 with Angular Material and the CDK, Tailwind for styling, NgRx

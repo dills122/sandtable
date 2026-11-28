@@ -25,6 +25,8 @@ public sealed class NativeReactionPendingTests
     private static CampaignActionAudience Audience(LandSide side) =>
         side == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
 
+    internal static ExerciseSession OpenWindowFixture() => Open(1, true).Window;
+
     private static Opened Open(int stage, bool second)
     {
         var session = Samples.Value.Single(sample => sample.Label == $"op{stage}.{(second ? "second" : "first")}.reserve").Session;
@@ -164,6 +166,7 @@ public sealed class NativeReactionPendingTests
         Assert.Equal(150, native.ContractVersion);
         var replayed = CampaignHostAdapter.ImportResumed(opened.Window, [native]);
         Assert.True(replayed.IsVerified, replayed.RejectionReason.ToString());
+        PendingEquivalenceOracleTests.AssertMatchesLegacy(replayed.Session!, "cold-reaction-import");
         Assert.Equal(CampaignExercises.Reconstruct(result.SuccessorSession!).EventStreamHash,
             CampaignExercises.Reconstruct(replayed.Session!).EventStreamHash);
         var legacy = Step(CampaignHostAcceptedStep.ContactReactionKind);
@@ -217,6 +220,7 @@ public sealed class NativeReactionPendingTests
         Assert.Equal(v59.ResultWorldHash, CampaignNativeCombatPaidWorldV22.Hash(MovementWorld(moved, stage, second)));
         Assert.NotEqual(v59.PriorWorldHash, v59.ResultWorldHash);
         Assert.IsType<NativeReactionPending>(moved.Pending);
+        PendingEquivalenceOracleTests.AssertMatchesLegacy(moved, "native-reaction-moved");
         Assert.True(CampaignExercises.Reconstruct(moved).IsVerified);
         Assert.Throws<InvalidOperationException>(() => opened.Window.WithNativeReactionMove(v59,
             MovementWorld(moved, stage, second), opened.Window.CurrentContacts));
@@ -261,6 +265,7 @@ public sealed class NativeReactionPendingTests
             var action = Candidates(opened.Window, CampaignActionAudience.System).Single(value => value.GetType() == kind);
             var closedSession = Accept(opened.Window, CampaignActionAudience.System, action);
             Assert.IsNotType<NativeReactionPending>(closedSession.Pending);
+            PendingEquivalenceOracleTests.AssertMatchesLegacy(closedSession, "native-reaction-closed");
             Assert.True(CampaignExercises.Reconstruct(closedSession).IsVerified);
         }
         var decline = Candidates(opened.Window, opened.Reactor).OfType<DeclineReactionWindowAction>().Single();
@@ -286,6 +291,7 @@ public sealed class NativeReactionPendingTests
         var stalled = committed.SuccessorSession!;
         Assert.IsType<NativeReactionPending>(stalled.Pending);
         Assert.Equal(committed.Evidence!.EventRecords.Single(), CampaignCurrentEventSerializer.Serialize(stalled.CurrentHistory[^1], stalled.Context));
+        PendingEquivalenceOracleTests.AssertMatchesLegacy(stalled, "native-reaction-stalled");
         Assert.True(CampaignExercises.Reconstruct(stalled).IsVerified);
         var decline = Candidates(stalled, opened.Reactor).OfType<DeclineReactionWindowAction>().Single();
         var resumed = Accept(stalled, opened.Reactor, decline);

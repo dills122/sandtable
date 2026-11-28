@@ -1,6 +1,9 @@
 using System.Net;
 using Cna.Core.Actions;
+using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Rules;
+using Cna.Core.Setups;
 using Cna.OrleansHost.Api;
 
 namespace Cna.OrleansHost.Tests;
@@ -25,12 +28,30 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Contains("post-assault-retreat", alternate.Visited);
     }
 
-    private static async Task<(byte[] CanonicalBytes, string[] Visited)> DriveLaterStageCombatHttp(int stage, string role, ulong seed)
+    [Theory]
+    [InlineData(2, 66ul)]
+    [InlineData(3, 83ul)]
+    public async Task LaterStageFirstSideRepeatHeadRetainsOccurrence(int stage, ulong seed)
+    {
+        var result = await DriveLaterStageCombatHttp(stage, "first-player", seed, repeatAtCycleControl: true);
+        Assert.Contains("cycle-repeat", result.Visited);
+    }
+
+    private static async Task<(byte[] CanonicalBytes, string[] Visited)> DriveLaterStageCombatHttp(int stage, string role, ulong seed, bool repeatAtCycleControl = false)
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
         var journal = fixture.Create(clock);
         var request = PositiveCombatRequest(seed);
+        if (repeatAtCycleControl)
+        {
+            // Use the existing synthetic fixture that proves the legacy Repeat path; keep
+            // a distinct reserve element available for the later occurrence as in that proof.
+            var setup = CampaignSetupSnapshotV6.FromDefinition(Cna1979BreakdownSetupCatalog.Definitions.Single(value =>
+                value.SetupId == "rules-lab.breakdown.reaction.combat-double-fresh.v1"));
+            request = new CampaignCreationRequest(1, "campaign-s3-nonlegacy-repeat", Cna1979Ruleset.Manifest.Hash,
+                seed, setup.SetupId, setup.SetupHash, setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId);
+        }
         await using var outward = await OwnerHttpHarness.Start(journal, request.CampaignId);
         await outward.CreateCampaign(request, Timing(request), OperatorSecret);
         CampaignSeatCredential[] seats =
@@ -40,6 +61,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         ];
         var target = $"land.position.operation-{stage}.{role}.";
         var selected = false;
+        var designated = false;
         var visited = new HashSet<string>();
         for (var step = 0; step < 112; step++)
         {
@@ -54,6 +76,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Contains("post-combat-pass", visited);
                 VerifyReplay(live, position);
                 var canonical = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, live);
+                TestContext.Current.TestOutputHelper?.WriteLine($"{target} seed {seed}: {prefixes} persisted prefixes");
                 return (canonical.SelectMany(value => value).ToArray(), visited.Order().ToArray());
             }
 
@@ -76,17 +100,61 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.NotEmpty(opening.Refs);
             var reference = candidate.Opening is "force-assignment" or "post-assault-retreat" or "custody"
                 ? opening.Refs[0] : opening.Refs[^1];
+            if (repeatAtCycleControl && candidate.Opening == "stage-entry-initiative-declaration"
+                && position.StartsWith($"land.position.operation-{stage}.", StringComparison.Ordinal))
+                reference = opening.Refs[0];
             if (candidate.Opening is "reserve-designation" or "second-reserve" or "stage-entry-reserve")
             {
                 var choices = opening.Visible.GetProperty("choices").EnumerateArray()
                     .Select(choice => choice.GetProperty("kind").GetString()).ToArray();
                 reference = opening.Refs[Array.IndexOf(choices, "complete")];
+                if (repeatAtCycleControl && !designated && candidate.Opening == "stage-entry-reserve"
+                    && CampaignExercises.QueryCheckpoint(journal.ReadVerified(request.CampaignId)).PositionId.StartsWith(target, StringComparison.Ordinal))
+                {
+                    var options = opening.Visible.GetProperty("choices").EnumerateArray().ToArray();
+                    var index = Array.FindIndex(options, choice => choice.GetProperty("kind").GetString() == "designate"
+                        && choice.GetProperty("elementId").GetString()!.EndsWith("-second", StringComparison.Ordinal));
+                    Assert.True(index >= 0, $"{target}: no separate reserve element was offered.");
+                    reference = opening.Refs[index];
+                    designated = true;
+                }
             }
             if (candidate.Opening == "combat-selection" && inTarget && !selected)
             {
                 Assert.True(opening.Refs.Length > 1, $"No attack offer at {position} for {candidate.Element}.");
                 reference = opening.Refs[0];
                 selected = true;
+            }
+            if (selected && role == "second-player" && candidate.Opening == "cycle-control")
+            {
+                var head = journal.ReadVerified(request.CampaignId);
+                var release = CampaignExercises.QueryPendingNativeCycleControl(head);
+                Assert.True(release.HasRetainedCombatRandomCursor);
+                var refused = CampaignExercises.SubmitNativeCycleControl(head, candidate.Seat.Audience,
+                    CampaignNativeCycleControlChoiceV28.Repeat, "sha256:" + new string('0', 64));
+                Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, refused.RejectionReason);
+                AssertPendingPair(head, fixture.Open(clock).ReadVerified(request.CampaignId));
+            }
+            if (repeatAtCycleControl && selected && candidate.Opening == "reserve-release") reference = opening.Refs[0];
+            if (repeatAtCycleControl && selected && candidate.Opening == "cycle-control")
+            {
+                var choices = opening.Visible.GetProperty("choices").EnumerateArray()
+                    .Select(choice => choice.GetString()).ToArray();
+                var repeat = Array.FindIndex(choices, choice => string.Equals(choice, "Repeat", StringComparison.OrdinalIgnoreCase));
+                Assert.True(repeat >= 0, $"{target} seed {seed}: no legal Repeat at {position}; choices={string.Join(',', choices)}");
+                var (status, body) = await outward.SubmitResponse(candidate.Seat, candidate.Element,
+                    candidate.Action, opening.Revision, opening.Refs[repeat]);
+                Assert.True(status == HttpStatusCode.OK, $"{target} seed {seed}: {status}: {body}");
+                var repeated = journal.ReadVerified(request.CampaignId);
+                Assert.IsType<CampaignNativeCycleControlV28>(repeated.CurrentHistory[^1]);
+                Assert.Equal(CampaignNativeCycleControlChoiceV28.Repeat, ((CampaignNativeCycleControlV28)repeated.CurrentHistory[^1]).Choice);
+                Assert.EndsWith("movement-and-combat.movement", CampaignExercises.QueryCheckpoint(repeated).PositionId);
+                VerifyReplay(repeated, CampaignExercises.QueryCheckpoint(repeated).PositionId);
+                var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, repeated);
+                TestContext.Current.TestOutputHelper?.WriteLine($"{target} seed {seed} Repeat: {prefixes} persisted prefixes");
+                visited.Add("cycle-repeat");
+                return (records.SelectMany(value => value).ToArray(), visited.Order().ToArray());
             }
             if (selected)
             {
@@ -109,6 +177,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         void VerifyReplay(ExerciseSession live, string position)
         {
             var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
+            AssertPendingPrefixParity(live, cold);
             var replay = CampaignExercises.Reconstruct(cold);
             var authoritative = CampaignExercises.Reconstruct(live);
             Assert.True(replay.IsVerified, $"{position}: {replay.FailureReason}");

@@ -81,6 +81,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (stopAfterCombat && selected && stage == "cycle-control")
             {
                 VerifyReplay(journal.ReadVerified(request.CampaignId));
+                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, journal.ReadVerified(request.CampaignId));
+                TestContext.Current.TestOutputHelper?.WriteLine($"Combat seed {seed}: {prefixes} persisted prefixes");
                 var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                 return (records.SelectMany(value => value).ToArray(), visited.Order().ToArray());
             }
@@ -90,6 +92,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal("land.position.operation-1.first-player.reserve-designation", CampaignExercises.QueryCheckpoint(checkpoint).PositionId);
                 VerifyReplay(checkpoint);
                 TestContext.Current.TestOutputHelper?.WriteLine($"Seed {seed}: {string.Join(',', visited.Order())}");
+                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, journal.ReadVerified(request.CampaignId));
+                TestContext.Current.TestOutputHelper?.WriteLine($"Combat seed {seed}: {prefixes} persisted prefixes");
                 var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                 return (records.SelectMany(value => value).ToArray(), visited.Order().ToArray());
             }
@@ -117,14 +121,14 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.True(accepted == HttpStatusCode.OK, $"{string.Join(',', trace)}/{stage}: {accepted} {response}");
             visited.Add(stage);
             if (stage == "force-assignment") visited.Add($"{stage}:{candidate.Seat.Audience}");
-            if (stage is "force-assignment" or "post-assault-retreat" or "custody")
-                VerifyReplay(journal.ReadVerified(request.CampaignId));
+            if (stage is "force-assignment" or "post-assault-retreat" or "custody") VerifyReplay(journal.ReadVerified(request.CampaignId));
         }
         throw new InvalidOperationException("Turn 2 Reserve not reached: " + string.Join(',', trace));
 
         void VerifyReplay(ExerciseSession live)
         {
             var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
+            AssertPendingPrefixParity(live, cold);
             var replay = CampaignExercises.Reconstruct(cold);
             var authoritative = CampaignExercises.Reconstruct(live);
             Assert.True(replay.IsVerified, replay.FailureReason.ToString());

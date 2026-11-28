@@ -4186,13 +4186,8 @@ public static partial class CampaignExercises
         if (session.SourceTurn is { } sourceTurn) return new ExerciseCheckpoint(sourceTurn);
         if (session.SourceAuthority is { } sourceAuthority) return new ExerciseCheckpoint(sourceAuthority);
         if (session.Pregame is { } pregame) return new ExerciseCheckpoint(pregame);
-        // Overhaul doc (docs/work/plans/2026-11-23-codebase-overhaul-direction.md),
-        // Section 0.6 step 2: dispatch off session.Pending's runtime type
-        // instead of an ordered null-check cascade. session.Pending
-        // is computed once, in the exact order this cascade used to check
-        // directly (see ExerciseSession.Pending's remarks) -- this switch is
-        // a mechanical transcription, not a reordering: "stop reading the
-        // fields directly, read the derived value."
+        // S3: the accepted history cursor selects Pending. The selected arm still reads its
+        // retained payload; S4 migrates this dispatch separately.
         // Exhaustiveness: every PendingDecision subtype (PendingDecision.cs) has a case
         // below -- one case per sealed record there, no wildcard/default arm.
         // This stays a switch STATEMENT rather than a switch EXPRESSION on purpose: converting
@@ -8832,7 +8827,17 @@ public static partial class CampaignExercises
             // a single property read: cursor.Pending is already computed in
             // the correct order and already carries Predecessor, so there is
             // no separate cascade left to keep in sync here.
-            var pending = cursor.ReconstructionPending;
+            PendingDecision? pending;
+            try
+            {
+                pending = cursor.ReconstructionPending;
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+            {
+                // A malformed history cursor cannot select an occurrence. Preserve the
+                // reconstruction failure contract rather than letting catalog lookup escape.
+                return InvalidNativeHistory(completedSession);
+            }
             if (pending is null) break;
             if (pending.Predecessor is null) return InvalidNativeHistory(completedSession);
             chain.Add(cursor);
@@ -9913,16 +9918,9 @@ public static partial class CampaignExercises
         bool predecessorVerified)
     {
         ArgumentNullException.ThrowIfNull(completedSession);
-        // Overhaul doc (docs/work/plans/2026-11-23-codebase-overhaul-direction.md),
-        // Section 0.6 step 2: dispatch off completedSession.Pending's runtime type
-        // instead of an ordered null-check cascade. completedSession.Pending
-        // is the SAME derived value QueryCheckpoint dispatches off (ExerciseSession.Pending,
-        // computed once, in QueryCheckpoint's own already-correct most-recent-first order)
-        // -- so this cascade can no longer drift out of sync with QueryCheckpoint's ordering
-        // the way it had (2026-11-23 Reconstruct cascade ordering audit, Findings 2/3: the
-        // StageEntrySecond group's internal order, and the six-mechanic preamble chain's
-        // earliest-first order). There is no manual order left to get wrong: dispatch is by
-        // the matched decision's runtime type, not by null-check sequence.
+        // S3: dispatch by history-derived pending type, with the same ownership as QueryCheckpoint.
+        // A corrupt retained payload must fail reconstruction rather than redirect pending selection
+        // to an earlier occurrence. Validate the selected payload inside its own arm.
         // Exhaustiveness: every PendingDecision subtype (PendingDecision.cs) has a case
         // below -- one case per sealed record there, no wildcard/default arm.
         // See QueryCheckpoint's own switch above it for why this stays a switch STATEMENT
@@ -9946,7 +9944,8 @@ public static partial class CampaignExercises
                 return ReconstructTurnSuccessor(completedSession, includeStreamHash, predecessorVerified);
             case StageEntrySecondBreakdownPending:
                 {
-                    var stageEntrySecondBreakdown = completedSession.CurrentStageEntrySecondBreakdown!;
+                    if (completedSession.CurrentStageEntrySecondBreakdown is not { } stageEntrySecondBreakdown)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntrySecondBreakdown.SerializeCanonical();
                     var stageEntrySecondBreakdownHash = Hash(expected);
                     try
@@ -9974,7 +9973,8 @@ public static partial class CampaignExercises
                 }
             case StageEntrySecondMovementCompletionPending:
                 {
-                    var stageEntrySecondMovementCompletion = completedSession.CurrentStageEntrySecondMovementCompletion!;
+                    if (completedSession.CurrentStageEntrySecondMovementCompletion is not { } stageEntrySecondMovementCompletion)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntrySecondMovementCompletion.SerializeCanonical();
                     var secondCompletionExpectedHash = Hash(expected);
                     try
@@ -10009,7 +10009,8 @@ public static partial class CampaignExercises
                 }
             case StageEntrySecondMovePending:
                 {
-                    var stageEntrySecondMove = completedSession.CurrentStageEntrySecondMove!;
+                    if (completedSession.CurrentStageEntrySecondMove is not { } stageEntrySecondMove)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntrySecondMove.SerializeCanonical();
                     var secondMoveExpectedHash = Hash(expected);
                     try
@@ -10045,7 +10046,8 @@ public static partial class CampaignExercises
                 }
             case StageEntrySecondReservePending:
                 {
-                    var stageEntrySecondReserve = completedSession.CurrentStageEntrySecondReserve!;
+                    if (completedSession.CurrentStageEntrySecondReserve is not { } stageEntrySecondReserve)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntrySecondReserve.SerializeCanonical();
                     var secondReserveExpectedHash = Hash(expected);
                     try
@@ -10081,7 +10083,8 @@ public static partial class CampaignExercises
                 }
             case StageEntrySecondAssaultPending:
                 {
-                    var stageEntrySecondAssault = completedSession.CurrentStageEntrySecondAssault!;
+                    if (completedSession.CurrentStageEntrySecondAssault is not { Events.Count: > 0 } stageEntrySecondAssault)
+                        return InvalidNativeHistory(completedSession);
                     var expected = CampaignCurrentEventSerializer.Serialize(stageEntrySecondAssault.Events[^1],
                         completedSession.Context);
                     var stageEntrySecondAssaultHash = Hash(expected);
@@ -10112,7 +10115,8 @@ public static partial class CampaignExercises
                 }
             case StageEntrySecondNoAttackPending:
                 {
-                    var stageEntrySecondNoAttack = completedSession.CurrentStageEntrySecondNoAttackCompletion!;
+                    if (completedSession.CurrentStageEntrySecondNoAttackCompletion is not { } stageEntrySecondNoAttack)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntrySecondNoAttack.SerializeCanonical();
                     var stageEntrySecondNoAttackHash = Hash(expected);
                     try
@@ -10140,7 +10144,8 @@ public static partial class CampaignExercises
                 }
             case StageEntrySecondCombatSelectionPending:
                 {
-                    var stageEntrySecondDecision = completedSession.CurrentStageEntrySecondCombatDecision!;
+                    if (completedSession.CurrentStageEntrySecondCombatDecision is not { } stageEntrySecondDecision)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntrySecondDecision.Decision.SerializeCanonical();
                     var stageEntrySecondDecisionHash = Hash(expected);
                     try
@@ -10179,7 +10184,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryAssaultPending:
                 {
-                    var stageEntryAssault = completedSession.CurrentStageEntryAssault!;
+                    if (completedSession.CurrentStageEntryAssault is not { Events.Count: > 0 } stageEntryAssault)
+                        return InvalidNativeHistory(completedSession);
                     var expected = CampaignCurrentEventSerializer.Serialize(stageEntryAssault.Events[^1],
                         completedSession.Context);
                     var stageEntryAssaultHash = Hash(expected);
@@ -10210,7 +10216,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryNoAttackPending:
                 {
-                    var stageEntryNoAttack = completedSession.CurrentStageEntryNoAttackCompletion!;
+                    if (completedSession.CurrentStageEntryNoAttackCompletion is not { } stageEntryNoAttack)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntryNoAttack.SerializeCanonical();
                     var stageEntryNoAttackHash = Hash(expected);
                     try
@@ -10238,7 +10245,8 @@ public static partial class CampaignExercises
                 }
             case SecondAssaultPending:
                 {
-                    var secondAssault = completedSession.CurrentSecondAssault!;
+                    if (completedSession.CurrentSecondAssault is not { Events.Count: > 0 } secondAssault)
+                        return InvalidNativeHistory(completedSession);
                     var expected = CampaignCurrentEventSerializer.Serialize(secondAssault.Events[^1],
                         completedSession.Context);
                     var secondAssaultHash = Hash(expected);
@@ -10269,7 +10277,8 @@ public static partial class CampaignExercises
                 }
             case SecondNoAttackPending:
                 {
-                    var secondNoAttack = completedSession.CurrentSecondNoAttackCompletion!;
+                    if (completedSession.CurrentSecondNoAttackCompletion is not { } secondNoAttack)
+                        return InvalidNativeHistory(completedSession);
                     var expected = secondNoAttack.SerializeCanonical();
                     var secondNoAttackHash = Hash(expected);
                     try
@@ -10297,7 +10306,8 @@ public static partial class CampaignExercises
                 }
             case SecondCombatSelectionPending:
                 {
-                    var secondDecision = completedSession.CurrentSecondCombatDecision!;
+                    if (completedSession.CurrentSecondCombatDecision is not { } secondDecision)
+                        return InvalidNativeHistory(completedSession);
                     var expected = secondDecision.Decision.SerializeCanonical();
                     var secondDecisionHash = Hash(expected);
                     try
@@ -10336,7 +10346,8 @@ public static partial class CampaignExercises
                 }
             case SecondBreakdownPending:
                 {
-                    var secondBreakdown = completedSession.CurrentSecondBreakdown!;
+                    if (completedSession.CurrentSecondBreakdown is not { } secondBreakdown)
+                        return InvalidNativeHistory(completedSession);
                     var expected = secondBreakdown.SerializeCanonical();
                     var secondBreakdownHash = Hash(expected);
                     try
@@ -10364,7 +10375,8 @@ public static partial class CampaignExercises
                 }
             case SecondMovementCompletionPending:
                 {
-                    var movementCompletion = completedSession.CurrentSecondMovementCompletion!;
+                    if (completedSession.CurrentSecondMovementCompletion is not { } movementCompletion)
+                        return InvalidNativeHistory(completedSession);
                     var expected = movementCompletion.SerializeCanonical();
                     var completionExpectedHash = Hash(expected);
                     try
@@ -10399,7 +10411,8 @@ public static partial class CampaignExercises
                 }
             case SecondMovePending:
                 {
-                    var secondMove = completedSession.CurrentSecondMove!;
+                    if (completedSession.CurrentSecondMove is not { } secondMove)
+                        return InvalidNativeHistory(completedSession);
                     var expected = secondMove.SerializeCanonical();
                     var moveExpectedHash = Hash(expected);
                     try
@@ -10435,7 +10448,8 @@ public static partial class CampaignExercises
                 }
             case SecondReservePending:
                 {
-                    var secondReserve = completedSession.CurrentSecondReserve!;
+                    if (completedSession.CurrentSecondReserve is not { } secondReserve)
+                        return InvalidNativeHistory(completedSession);
                     var expected = secondReserve.SerializeCanonical();
                     var reserveExpectedHash = Hash(expected);
                     try
@@ -10471,7 +10485,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryCombatSelectionPending:
                 {
-                    var stageEntryDecision = completedSession.CurrentStageEntryCombatDecision!;
+                    if (completedSession.CurrentStageEntryCombatDecision is not { } stageEntryDecision)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntryDecision.Decision.SerializeCanonical();
                     var stageEntryDecisionHash = Hash(expected);
                     try
@@ -10510,7 +10525,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryBreakdownPending:
                 {
-                    var stageEntryBreakdown = completedSession.CurrentStageEntryBreakdown!;
+                    if (completedSession.CurrentStageEntryBreakdown is not { } stageEntryBreakdown)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntryBreakdown.SerializeCanonical();
                     var stageEntryBreakdownHash = Hash(expected);
                     try
@@ -10538,7 +10554,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryMovementCompletionPending:
                 {
-                    var stageEntryMovementCompletion = completedSession.CurrentStageEntryMovementCompletion!;
+                    if (completedSession.CurrentStageEntryMovementCompletion is not { } stageEntryMovementCompletion)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntryMovementCompletion.SerializeCanonical();
                     var completionExpectedHash = Hash(expected);
                     try
@@ -10573,7 +10590,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryMovePending:
                 {
-                    var stageEntryMove = completedSession.CurrentStageEntryMove!;
+                    if (completedSession.CurrentStageEntryMove is not { } stageEntryMove)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntryMove.SerializeCanonical();
                     var moveExpectedHash = Hash(expected);
                     try
@@ -10609,7 +10627,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryReservePending:
                 {
-                    var stageEntryReserve = completedSession.CurrentStageEntryReserve!;
+                    if (completedSession.CurrentStageEntryReserve is not { } stageEntryReserve)
+                        return InvalidNativeHistory(completedSession);
                     var expected = stageEntryReserve.SerializeCanonical();
                     var reserveExpectedHash = Hash(expected);
                     try
@@ -10645,7 +10664,8 @@ public static partial class CampaignExercises
                 }
             case PostCombatPassPending:
                 {
-                    var phasePassed = completedSession.CurrentPostCombatPass!;
+                    if (completedSession.CurrentPostCombatPass is not { } phasePassed)
+                        return InvalidNativeHistory(completedSession);
                     var expected = phasePassed.SerializeCanonical();
                     var passExpectedHash = Hash(expected);
                     try
@@ -10678,7 +10698,8 @@ public static partial class CampaignExercises
                 }
             case TruckConvoyPassPending:
                 {
-                    var passed = completedSession.CurrentTruckConvoyPass!;
+                    if (completedSession.CurrentTruckConvoyPass is not { } passed)
+                        return InvalidNativeHistory(completedSession);
                     var expected = passed.SerializeCanonical();
                     var passExpectedHash = Hash(expected);
                     try
@@ -10711,7 +10732,8 @@ public static partial class CampaignExercises
                 }
             case InitiativeDeclarationPending:
                 {
-                    var declared = completedSession.CurrentInitiativeDeclaration!;
+                    if (completedSession.CurrentInitiativeDeclaration is not { } declared)
+                        return InvalidNativeHistory(completedSession);
                     var expected = declared.SerializeCanonical();
                     var declaredExpectedHash = Hash(expected);
                     try
@@ -10742,7 +10764,8 @@ public static partial class CampaignExercises
                 }
             case StageEntryWeatherPending:
                 {
-                    var determined = completedSession.CurrentStageEntryWeather!;
+                    if (completedSession.CurrentStageEntryWeather is not { } determined)
+                        return InvalidNativeHistory(completedSession);
                     var expected = determined.SerializeCanonical();
                     var determinedExpectedHash = Hash(expected);
                     try
@@ -10779,7 +10802,8 @@ public static partial class CampaignExercises
                 }
             case NoObligationOrganizationPending:
                 {
-                    var organizationResolved = completedSession.CurrentNoObligationOrganization!;
+                    if (completedSession.CurrentNoObligationOrganization is not { } organizationResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = organizationResolved.SerializeCanonical();
                     var organizationExpectedHash = Hash(expected);
                     try
@@ -10811,7 +10835,8 @@ public static partial class CampaignExercises
                 }
             case NoObligationNavalConvoyArrivalPending:
                 {
-                    var convoyArrivalResolved = completedSession.CurrentNoObligationNavalConvoyArrival!;
+                    if (completedSession.CurrentNoObligationNavalConvoyArrival is not { } convoyArrivalResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = convoyArrivalResolved.SerializeCanonical();
                     var convoyArrivalExpectedHash = Hash(expected);
                     try
@@ -10844,7 +10869,8 @@ public static partial class CampaignExercises
                 }
             case NoObligationFleetAssignmentPending:
                 {
-                    var fleetAssignmentResolved = completedSession.CurrentNoObligationFleetAssignment!;
+                    if (completedSession.CurrentNoObligationFleetAssignment is not { } fleetAssignmentResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = fleetAssignmentResolved.SerializeCanonical();
                     var fleetAssignmentExpectedHash = Hash(expected);
                     try
@@ -10877,7 +10903,8 @@ public static partial class CampaignExercises
                 }
             case NoObligationFleetRepairPending:
                 {
-                    var fleetRepairResolved = completedSession.CurrentNoObligationFleetRepair!;
+                    if (completedSession.CurrentNoObligationFleetRepair is not { } fleetRepairResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = fleetRepairResolved.SerializeCanonical();
                     var fleetRepairExpectedHash = Hash(expected);
                     try
@@ -10910,7 +10937,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageSecondAssaultPending:
                 {
-                    var thirdStageSecondAssault = completedSession.CurrentThirdStageSecondAssault!;
+                    if (completedSession.CurrentThirdStageSecondAssault is not { Events.Count: > 0 } thirdStageSecondAssault)
+                        return InvalidNativeHistory(completedSession);
                     var expected = CampaignCurrentEventSerializer.Serialize(thirdStageSecondAssault.Events[^1],
                         completedSession.Context);
                     var thirdStageSecondAssaultHash = Hash(expected);
@@ -10941,7 +10969,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageSecondNoAttackPending:
                 {
-                    var thirdStageSecondNoAttack = completedSession.CurrentThirdStageSecondNoAttackCompletion!;
+                    if (completedSession.CurrentThirdStageSecondNoAttackCompletion is not { } thirdStageSecondNoAttack)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageSecondNoAttack.SerializeCanonical();
                     var thirdStageSecondNoAttackHash = Hash(expected);
                     try
@@ -10969,7 +10998,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageSecondCombatSelectionPending:
                 {
-                    var thirdStageSecondDecision = completedSession.CurrentThirdStageSecondCombatDecision!;
+                    if (completedSession.CurrentThirdStageSecondCombatDecision is not { } thirdStageSecondDecision)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageSecondDecision.Decision.SerializeCanonical();
                     var thirdStageSecondDecisionHash = Hash(expected);
                     try
@@ -11008,7 +11038,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageAssaultPending:
                 {
-                    var thirdStageAssault = completedSession.CurrentThirdStageAssault!;
+                    if (completedSession.CurrentThirdStageAssault is not { Events.Count: > 0 } thirdStageAssault)
+                        return InvalidNativeHistory(completedSession);
                     var expected = CampaignCurrentEventSerializer.Serialize(thirdStageAssault.Events[^1],
                         completedSession.Context);
                     var thirdStageAssaultHash = Hash(expected);
@@ -11039,7 +11070,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageNoAttackPending:
                 {
-                    var thirdStageNoAttack = completedSession.CurrentThirdStageNoAttackCompletion!;
+                    if (completedSession.CurrentThirdStageNoAttackCompletion is not { } thirdStageNoAttack)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageNoAttack.SerializeCanonical();
                     var thirdStageNoAttackHash = Hash(expected);
                     try
@@ -11067,7 +11099,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageCombatSelectionPending:
                 {
-                    var thirdStageDecision = completedSession.CurrentThirdStageCombatDecision!;
+                    if (completedSession.CurrentThirdStageCombatDecision is not { } thirdStageDecision)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageDecision.Decision.SerializeCanonical();
                     var thirdStageDecisionHash = Hash(expected);
                     try
@@ -11106,7 +11139,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageSecondBreakdownPending:
                 {
-                    var thirdStageSecondBreakdown = completedSession.CurrentThirdStageSecondBreakdown!;
+                    if (completedSession.CurrentThirdStageSecondBreakdown is not { } thirdStageSecondBreakdown)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageSecondBreakdown.SerializeCanonical();
                     var thirdStageSecondBreakdownHash = Hash(expected);
                     try
@@ -11134,7 +11168,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageSecondMovementCompletionPending:
                 {
-                    var thirdStageSecondMovementCompletion = completedSession.CurrentThirdStageSecondMovementCompletion!;
+                    if (completedSession.CurrentThirdStageSecondMovementCompletion is not { } thirdStageSecondMovementCompletion)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageSecondMovementCompletion.SerializeCanonical();
                     var completionExpectedHash = Hash(expected);
                     try
@@ -11169,7 +11204,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageSecondMovePending:
                 {
-                    var thirdStageSecondMove = completedSession.CurrentThirdStageSecondMove!;
+                    if (completedSession.CurrentThirdStageSecondMove is not { } thirdStageSecondMove)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageSecondMove.SerializeCanonical();
                     var moveExpectedHash = Hash(expected);
                     try
@@ -11205,7 +11241,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageSecondReservePending:
                 {
-                    var thirdStageSecondReserve = completedSession.CurrentThirdStageSecondReserve!;
+                    if (completedSession.CurrentThirdStageSecondReserve is not { } thirdStageSecondReserve)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageSecondReserve.SerializeCanonical();
                     var reserveExpectedHash = Hash(expected);
                     try
@@ -11241,7 +11278,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageBreakdownPending:
                 {
-                    var thirdStageBreakdown = completedSession.CurrentThirdStageBreakdown!;
+                    if (completedSession.CurrentThirdStageBreakdown is not { } thirdStageBreakdown)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageBreakdown.SerializeCanonical();
                     var thirdStageBreakdownHash = Hash(expected);
                     try
@@ -11269,7 +11307,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageMovementCompletionPending:
                 {
-                    var thirdStageMovementCompletion = completedSession.CurrentThirdStageMovementCompletion!;
+                    if (completedSession.CurrentThirdStageMovementCompletion is not { } thirdStageMovementCompletion)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageMovementCompletion.SerializeCanonical();
                     var completionExpectedHash = Hash(expected);
                     try
@@ -11304,7 +11343,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageMovePending:
                 {
-                    var thirdStageMove = completedSession.CurrentThirdStageMove!;
+                    if (completedSession.CurrentThirdStageMove is not { } thirdStageMove)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageMove.SerializeCanonical();
                     var moveExpectedHash = Hash(expected);
                     try
@@ -11340,7 +11380,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageReservePending:
                 {
-                    var thirdStageReserve = completedSession.CurrentThirdStageReserve!;
+                    if (completedSession.CurrentThirdStageReserve is not { } thirdStageReserve)
+                        return InvalidNativeHistory(completedSession);
                     var expected = thirdStageReserve.SerializeCanonical();
                     var reserveExpectedHash = Hash(expected);
                     try
@@ -11376,7 +11417,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageInitiativeDeclarationPending:
                 {
-                    var declared = completedSession.CurrentThirdStageInitiativeDeclaration!;
+                    if (completedSession.CurrentThirdStageInitiativeDeclaration is not { } declared)
+                        return InvalidNativeHistory(completedSession);
                     var expected = declared.SerializeCanonical();
                     var declaredExpectedHash = Hash(expected);
                     try
@@ -11407,7 +11449,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageWeatherPending:
                 {
-                    var determined = completedSession.CurrentThirdStageWeather!;
+                    if (completedSession.CurrentThirdStageWeather is not { } determined)
+                        return InvalidNativeHistory(completedSession);
                     var expected = determined.SerializeCanonical();
                     var determinedExpectedHash = Hash(expected);
                     try
@@ -11444,7 +11487,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageNoObligationOrganizationPending:
                 {
-                    var organizationResolved = completedSession.CurrentThirdStageNoObligationOrganization!;
+                    if (completedSession.CurrentThirdStageNoObligationOrganization is not { } organizationResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = organizationResolved.SerializeCanonical();
                     var organizationExpectedHash = Hash(expected);
                     try
@@ -11476,7 +11520,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageNoObligationNavalConvoyArrivalPending:
                 {
-                    var convoyArrivalResolved = completedSession.CurrentThirdStageNoObligationNavalConvoyArrival!;
+                    if (completedSession.CurrentThirdStageNoObligationNavalConvoyArrival is not { } convoyArrivalResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = convoyArrivalResolved.SerializeCanonical();
                     var convoyArrivalExpectedHash = Hash(expected);
                     try
@@ -11509,7 +11554,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageNoObligationFleetAssignmentPending:
                 {
-                    var fleetAssignmentResolved = completedSession.CurrentThirdStageNoObligationFleetAssignment!;
+                    if (completedSession.CurrentThirdStageNoObligationFleetAssignment is not { } fleetAssignmentResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = fleetAssignmentResolved.SerializeCanonical();
                     var fleetAssignmentExpectedHash = Hash(expected);
                     try
@@ -11542,7 +11588,8 @@ public static partial class CampaignExercises
                 }
             case ThirdStageNoObligationFleetRepairPending:
                 {
-                    var fleetRepairResolved = completedSession.CurrentThirdStageNoObligationFleetRepair!;
+                    if (completedSession.CurrentThirdStageNoObligationFleetRepair is not { } fleetRepairResolved)
+                        return InvalidNativeHistory(completedSession);
                     var expected = fleetRepairResolved.SerializeCanonical();
                     var fleetRepairExpectedHash = Hash(expected);
                     try
