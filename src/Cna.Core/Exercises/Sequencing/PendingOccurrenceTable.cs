@@ -13,14 +13,13 @@ internal enum PendingTailOwner
 }
 
 /// <summary>
-/// One row per (initial/later turn, operation stage, acting role) occurrence. <paramref name="Prefix"/> is the
-/// PendingDecision type-name prefix ("Second", "StageEntry", ...); null means the pre-#394 legacy
-/// chain, which has no PendingDecision for Reserve/Move/Breakdown/Combat.
-/// <paramref name="CombatArms"/> says whether the occurrence's own
-/// CombatSelection/Assault/Truck/Post-Combat subtypes exist yet (Stage 3's first side flipped it with S3-5;
-/// the Stage 3 second side stays false until S3-9). While false, positions after Breakdown derive to null.
+/// One row per (initial/later turn, operation stage, acting role) occurrence.
+/// <paramref name="Slot"/> identifies the occurrence; Legacy means the pre-#394 chain,
+/// which has no PendingDecision for Reserve/Move/Breakdown/Combat.
+/// <paramref name="CombatArms"/> says whether the occurrence owns CombatSelection and Assault
+/// (including the tail). When false, positions after Breakdown derive to the legacy fallback.
 /// </summary>
-internal sealed record PendingOccurrence(string? Prefix, PendingTailOwner Tail, bool CombatArms);
+internal sealed record PendingOccurrence(CheckpointOccurrence Slot, PendingTailOwner Tail, bool CombatArms);
 
 /// <summary>
 /// DATA, not branches. To cover a new occurrence, add one row. Later-turn play heads are handled
@@ -30,14 +29,14 @@ internal static class PendingOccurrenceTable
 {
     private static readonly Dictionary<(bool IsFirstTurn, int Stage, LandActorRole Role), PendingOccurrence> Rows = new()
     {
-        [(true, 1, LandActorRole.FirstActingSide)] = new(null, PendingTailOwner.Standalone, true),
-        [(true, 1, LandActorRole.SecondActingSide)] = new("Second", PendingTailOwner.InsideAssault, true),
-        [(true, 2, LandActorRole.FirstActingSide)] = new("StageEntry", PendingTailOwner.InsideAssault, true),
-        [(true, 2, LandActorRole.SecondActingSide)] = new("StageEntrySecond", PendingTailOwner.InsideAssault, true),
+        [(true, 1, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.Legacy, PendingTailOwner.Standalone, true),
+        [(true, 1, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.Second, PendingTailOwner.InsideAssault, true),
+        [(true, 2, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.StageEntry, PendingTailOwner.InsideAssault, true),
+        [(true, 2, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.StageEntrySecond, PendingTailOwner.InsideAssault, true),
         // S3-1..S3-5: Reserve/Move/MovementCompletion/Breakdown/CombatSelection/Assault/NoAttack (CombatArms flipped by S3-5).
-        [(true, 3, LandActorRole.FirstActingSide)] = new("ThirdStage", PendingTailOwner.InsideAssault, true),
+        [(true, 3, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.ThirdStage, PendingTailOwner.InsideAssault, true),
         // S3-6..S3-9: second-side Reserve through Combat and its tail.
-        [(true, 3, LandActorRole.SecondActingSide)] = new("ThirdStageSecond", PendingTailOwner.InsideAssault, true),
+        [(true, 3, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.ThirdStageSecond, PendingTailOwner.InsideAssault, true),
     };
 
     internal static PendingOccurrence? Find(int operationStage, LandActorRole role, bool isFirstTurn) =>

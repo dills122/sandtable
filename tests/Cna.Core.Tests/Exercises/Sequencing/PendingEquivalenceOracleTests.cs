@@ -57,6 +57,7 @@ public sealed class PendingEquivalenceOracleTests
         {
             Assert.Equal(LegacyPendingOracle.Resolve(row.Session), row.Session.Pending);
             Assert.Equal(LegacyPendingOracle.Resolve(row.Session, false), row.Session.StagePending);
+            CheckpointArmEquivalenceTests.AssertEquivalent(row.Session, $"{row.Fixture}/{row.Label}");
             Assert.True(CampaignExercises.Reconstruct(row.Session).IsVerified, Describe(row, row.Actual));
         }
     }
@@ -133,6 +134,7 @@ public sealed class PendingEquivalenceOracleTests
             + $"history={session.CurrentHistory.Count}, legacy={expected?.GetType().Name ?? "<null>"}, derived={actual ?? "<null>"}");
         Assert.Equal(expected, session.Pending);
         Assert.Equal(LegacyPendingOracle.Resolve(session, false), session.StagePending);
+        CheckpointArmEquivalenceTests.AssertEquivalent(session, label);
     }
 
     [Theory]

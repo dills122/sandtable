@@ -7,6 +7,7 @@ public sealed class NativeTurnAuthorityTests
     [Theory]
     [InlineData("Exercises/CampaignExercises.cs")]
     [InlineData("Exercises/Sequencing/PendingFromCursor.cs")]
+    [InlineData("Exercises/Sequencing/CheckpointDispatch.cs")]
     [InlineData("Exercises/CampaignExercises.TurnBoundary.cs")]
     [InlineData("Exercises/CampaignStageThreePreambleAuthority.cs")]
     [InlineData("Campaigns/CampaignNativeSecondBreakdownV46.cs")]

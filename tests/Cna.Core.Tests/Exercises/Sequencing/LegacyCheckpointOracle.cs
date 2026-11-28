@@ -1,0 +1,358 @@
+using Cna.Core.Campaigns;
+using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
+
+namespace Cna.Core.Tests.Exercises.Sequencing;
+
+// Frozen S4 baseline from 4378b4ad. Query payload and dispatch are unchanged.
+// Reconstruction dispatch preserves the old subtype arms; those call the unchanged
+// production payload routines so we compare outcomes without duplicating replay rules.
+internal static class LegacyCheckpointOracle
+{
+    internal static ExerciseCheckpoint QueryCheckpoint(ExerciseSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (session.SourceTurn is { } sourceTurn) return new ExerciseCheckpoint(sourceTurn);
+        if (session.SourceAuthority is { } sourceAuthority) return new ExerciseCheckpoint(sourceAuthority);
+        if (session.Pregame is { } pregame) return new ExerciseCheckpoint(pregame);
+        // S3: the accepted history cursor selects Pending. The selected arm still reads its
+        // retained payload; S4 migrates this dispatch separately.
+        // Exhaustiveness: every PendingDecision subtype (PendingDecision.cs) has a case
+        // below -- one case per sealed record there, no wildcard/default arm.
+        // This stays a switch STATEMENT rather than a switch EXPRESSION on purpose: converting
+        // it to `session.Pending switch { ... }` so the compiler could flag a future missing
+        // case via CS8509 was tried and reverted, because Roslyn's switch-expression
+        // completeness check does not recognize sealed-record/class hierarchies as closed --
+        // CS8509 ("not exhaustive") fires on a bare type-pattern switch over such a hierarchy
+        // even when every subtype is already covered (confirmed with a minimal repro: 3
+        // sealed records under one abstract record, all 3 matched, still CS8509). Since
+        // Directory.Build.props already sets <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        // repo-wide, that conversion simply fails to build; the only way to silence it is a wildcard arm,
+        // which is exactly the runtime-only safety net this hardening was meant to remove.
+        // So: no case here is missing today, and a future missing case for a new subtype
+        // still needs a human (or a test) to catch, not the compiler -- there is currently no
+        // C# construct that enforces this at compile time without reintroducing a wildcard.
+        // E4b: the head of an open or just-closed Reaction cut owns the checkpoint.
+        if (session.NativeReaction is { } nativeReaction)
+            return nativeReaction.Checkpoint(session.CurrentSnapshot);
+        switch (LegacyPendingOracle.Resolve(session))
+        {
+            case NativeReactionPending:
+                throw new InvalidOperationException("An open native Reaction window must retain its cut.");
+            case TurnBoundaryPending:
+                return new ExerciseCheckpoint(CampaignGameTurn.BoundaryInfo(session.CurrentHistory[^1]), session.CurrentSnapshot);
+            case TurnSuccessorPending:
+                return session.CurrentHistory[^1] switch
+                {
+                    CampaignNativeSecondReserveV43 reserve => new ExerciseCheckpoint(reserve, session.CurrentSnapshot),
+                    CampaignNativeSecondMoveV44 move => new ExerciseCheckpoint(move, session.CurrentSnapshot),
+                    CampaignNativeSecondMovementCompletedV45 done => new ExerciseCheckpoint(done, session.CurrentSnapshot),
+                    _ => throw new InvalidOperationException("Unsupported successor-turn head."),
+                };
+            case StageEntrySecondAssaultPending:
+                return ExerciseCheckpoint.ForSecondAssault(session.CurrentStageEntrySecondAssault!,
+                    session.CurrentStageEntrySecondCombatDecision!);
+            case StageEntrySecondNoAttackPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntrySecondNoAttackCompletion!,
+                    session.CurrentStageEntrySecondCombatDecision!);
+            case StageEntrySecondCombatSelectionPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntrySecondCombatDecision!);
+            case StageEntrySecondBreakdownPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntrySecondBreakdown!, session.CurrentSnapshot);
+            case StageEntrySecondMovementCompletionPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntrySecondMovementCompletion!, session.CurrentSnapshot);
+            case StageEntrySecondMovePending:
+                return new ExerciseCheckpoint(session.CurrentStageEntrySecondMove!, session.CurrentSnapshot);
+            case StageEntrySecondReservePending:
+                return new ExerciseCheckpoint(session.CurrentStageEntrySecondReserve!, session.CurrentSnapshot);
+            case StageEntryAssaultPending:
+                return ExerciseCheckpoint.ForSecondAssault(session.CurrentStageEntryAssault!,
+                    session.CurrentStageEntryCombatDecision!);
+            case StageEntryNoAttackPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntryNoAttackCompletion!,
+                    session.CurrentStageEntryCombatDecision!);
+            case SecondAssaultPending:
+                return ExerciseCheckpoint.ForSecondAssault(session.CurrentSecondAssault!, session.CurrentSecondCombatDecision!);
+            case SecondNoAttackPending:
+                return new ExerciseCheckpoint(session.CurrentSecondNoAttackCompletion!, session.CurrentSecondCombatDecision!);
+            case SecondCombatSelectionPending:
+                return new ExerciseCheckpoint(session.CurrentSecondCombatDecision!);
+            case SecondBreakdownPending:
+                return new ExerciseCheckpoint(session.CurrentSecondBreakdown!, session.CurrentSnapshot);
+            case SecondMovementCompletionPending:
+                return new ExerciseCheckpoint(session.CurrentSecondMovementCompletion!, session.CurrentSnapshot);
+            case SecondMovePending:
+                return new ExerciseCheckpoint(session.CurrentSecondMove!, session.CurrentSnapshot);
+            case SecondReservePending:
+                return new ExerciseCheckpoint(session.CurrentSecondReserve!, session.CurrentSnapshot);
+            case ThirdStageSecondBreakdownPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageSecondBreakdown!, session.CurrentSnapshot);
+            case ThirdStageSecondMovementCompletionPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageSecondMovementCompletion!, session.CurrentSnapshot);
+            case ThirdStageSecondMovePending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageSecondMove!, session.CurrentSnapshot);
+            case ThirdStageSecondReservePending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageSecondReserve!, session.CurrentSnapshot);
+            case ThirdStageSecondAssaultPending:
+                return ExerciseCheckpoint.ForSecondAssault(session.CurrentThirdStageSecondAssault!,
+                    session.CurrentThirdStageSecondCombatDecision!);
+            case ThirdStageSecondNoAttackPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageSecondNoAttackCompletion!,
+                    session.CurrentThirdStageSecondCombatDecision!);
+            case ThirdStageSecondCombatSelectionPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageSecondCombatDecision!);
+            case ThirdStageAssaultPending:
+                return ExerciseCheckpoint.ForSecondAssault(session.CurrentThirdStageAssault!,
+                    session.CurrentThirdStageCombatDecision!);
+            case ThirdStageNoAttackPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageNoAttackCompletion!,
+                    session.CurrentThirdStageCombatDecision!);
+            case ThirdStageCombatSelectionPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageCombatDecision!);
+            case ThirdStageBreakdownPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageBreakdown!, session.CurrentSnapshot);
+            case ThirdStageMovementCompletionPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageMovementCompletion!, session.CurrentSnapshot);
+            case ThirdStageMovePending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageMove!, session.CurrentSnapshot);
+            case ThirdStageReservePending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageReserve!, session.CurrentSnapshot);
+            case ThirdStageNoObligationFleetRepairPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationFleetRepair!, session.CurrentSnapshot);
+            case ThirdStageNoObligationFleetAssignmentPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationFleetAssignment!, session.CurrentSnapshot);
+            case ThirdStageNoObligationNavalConvoyArrivalPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationNavalConvoyArrival!, session.CurrentSnapshot);
+            case ThirdStageNoObligationOrganizationPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationOrganization!, session.CurrentSnapshot);
+            case ThirdStageWeatherPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageWeather!, session.CurrentSnapshot);
+            case ThirdStageInitiativeDeclarationPending:
+                return new ExerciseCheckpoint(session.CurrentThirdStageInitiativeDeclaration!, session.CurrentSnapshot);
+            case NoObligationFleetRepairPending:
+                return new ExerciseCheckpoint(session.CurrentNoObligationFleetRepair!, session.CurrentSnapshot);
+            case NoObligationFleetAssignmentPending:
+                return new ExerciseCheckpoint(session.CurrentNoObligationFleetAssignment!, session.CurrentSnapshot);
+            case NoObligationNavalConvoyArrivalPending:
+                return new ExerciseCheckpoint(session.CurrentNoObligationNavalConvoyArrival!, session.CurrentSnapshot);
+            case NoObligationOrganizationPending:
+                return new ExerciseCheckpoint(session.CurrentNoObligationOrganization!, session.CurrentSnapshot);
+            case StageEntryWeatherPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntryWeather!, session.CurrentSnapshot);
+            case InitiativeDeclarationPending:
+                return new ExerciseCheckpoint(session.CurrentInitiativeDeclaration!, session.CurrentSnapshot);
+            case StageEntryCombatSelectionPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntryCombatDecision!);
+            case StageEntryBreakdownPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntryBreakdown!, session.CurrentSnapshot);
+            case StageEntryMovementCompletionPending:
+                return new ExerciseCheckpoint(session.CurrentStageEntryMovementCompletion!, session.CurrentSnapshot);
+            case StageEntryMovePending:
+                return new ExerciseCheckpoint(session.CurrentStageEntryMove!, session.CurrentSnapshot);
+            case StageEntryReservePending:
+                return new ExerciseCheckpoint(session.CurrentStageEntryReserve!, session.CurrentSnapshot);
+            case PostCombatPassPending:
+                return new ExerciseCheckpoint(session.CurrentPostCombatPass!, session.CurrentSnapshot);
+            case TruckConvoyPassPending:
+                return new ExerciseCheckpoint(session.CurrentTruckConvoyPass!, session.CurrentSnapshot);
+        }
+        if (session.CurrentPostRepeatEvents.Count > 0
+            && session.CurrentPostRepeat?.ActiveAssault is null)
+        {
+            var decision = session.CurrentCombatDecision!;
+            var later = session.CurrentPostRepeat!;
+            return session.CurrentPostRepeatEvents[^1] switch
+            {
+                CampaignNativeReserveReleaseEventV27 =>
+                    new ExerciseCheckpoint(later.Release, decision),
+                CampaignNativeCycleControlV28 control =>
+                    new ExerciseCheckpoint(control, decision),
+                CampaignNativeRepeatMovementV29 movement =>
+                    new ExerciseCheckpoint(movement, decision),
+                CampaignNativeRepeatBreakdownV30 breakdown =>
+                    new ExerciseCheckpoint(breakdown, decision),
+                CampaignNativeRepeatCombatDecisionV31 selection =>
+                    new ExerciseCheckpoint(selection, decision),
+                CampaignNativeRepeatCombatNoAttackV32 laterCompletion =>
+                    new ExerciseCheckpoint(laterCompletion, decision),
+                _ => throw new InvalidCampaignHistoryException(
+                    "Later cycle checkpoint has an unsupported event."),
+            };
+        }
+        if (session.CurrentRepeatAssault is { Release: { } repeatedRelease }
+            && (session.CurrentRepeatAssaultEvents is [.., CampaignNativeReserveReleaseEventV27]
+                || session.CurrentPostRepeatEvents is [.., CampaignNativeReserveReleaseEventV27]))
+            return new ExerciseCheckpoint(
+                session.CurrentPostRepeat?.Release ?? repeatedRelease,
+                session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Control is { } repeatedControl)
+            return new ExerciseCheckpoint(repeatedControl, session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.RbaCancellation is { } repeatedRbaCancellation)
+            return new ExerciseCheckpoint(repeatedRbaCancellation,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.CancelledAssault is { } repeatedCancelled)
+            return new ExerciseCheckpoint(repeatedCancelled,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Successor is { } repeatedSuccessor)
+            return new ExerciseCheckpoint(repeatedSuccessor,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Custody is { } repeatedCustody)
+            return new ExerciseCheckpoint(repeatedCustody,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Settlement is { } repeatedSettlement)
+            return new ExerciseCheckpoint(repeatedSettlement,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.PostResultRetreat is { } repeatedPostResult)
+            return new ExerciseCheckpoint(repeatedPostResult,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Result is { } repeatedResult)
+            return new ExerciseCheckpoint(repeatedResult,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.AntiArmor is { } repeatedAntiArmor)
+            return new ExerciseCheckpoint(repeatedAntiArmor,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.ForceCancellation is { } repeatedCancellation)
+            return new ExerciseCheckpoint(repeatedCancellation,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.ForceCompletion is { } repeatedForceCompletion)
+            return new ExerciseCheckpoint(repeatedForceCompletion,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Seals is { Count: > 0 } repeatedSeals)
+            return new ExerciseCheckpoint(repeatedSeals[^1],
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Decline is { } repeatedDecline)
+            return new ExerciseCheckpoint(repeatedDecline,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.RetreatMoves is { Count: > 0 } repeatedMoves)
+            return new ExerciseCheckpoint(repeatedMoves[^1],
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatAssault?.Barrage is { } repeatedBarrage)
+            return new ExerciseCheckpoint(repeatedBarrage,
+                (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection!), session.CurrentSnapshot);
+        if (session.CurrentRepeatNoAttack is { } repeatNoAttack)
+            return new ExerciseCheckpoint(repeatNoAttack,
+                session.CurrentCombatDecision!);
+        if (session.CurrentRepeatCombatSelection is { } repeatSelection)
+            return new ExerciseCheckpoint(repeatSelection,
+                session.CurrentCombatDecision!);
+        if (session.CurrentRepeatBreakdown is { } repeatBreakdown)
+            return new ExerciseCheckpoint(repeatBreakdown, session.CurrentCombatDecision!);
+        if (session.CurrentRepeatMove is { } repeatedMove)
+            return new ExerciseCheckpoint(repeatedMove, session.CurrentCombatDecision!);
+        if (session.CurrentCycleControl is { } cycleControl)
+            return new ExerciseCheckpoint(cycleControl, session.CurrentCombatDecision!);
+        if (session.CurrentReserveRelease is { } reserveRelease)
+            return new ExerciseCheckpoint(reserveRelease, session.CurrentCombatDecision!);
+        if (session.CurrentCombatSuccessor is { } successor)
+            return new ExerciseCheckpoint(successor, session.CurrentCombatDecision!);
+        if (session.CurrentCombatCustodyDisposition is { } custody)
+            return new ExerciseCheckpoint(custody, session.CurrentCombatDecision!);
+        if (session.CurrentCombatSettlement is { } settlement)
+            return new ExerciseCheckpoint(settlement, session.CurrentCombatDecision!);
+        if (session.CurrentCombatPostResultRetreat is { } postResultRetreat)
+            return new ExerciseCheckpoint(postResultRetreat, session.CurrentCombatDecision!);
+        if (session.CurrentCombatAssaultResult is { } result)
+            return new ExerciseCheckpoint(result, session.CurrentCombatDecision!);
+        if (session.CurrentCombatCancelledAssault is { } cancelledAssault)
+            return new ExerciseCheckpoint(cancelledAssault, session.CurrentCombatDecision!);
+        if (session.CurrentCombatAntiArmor is { } antiArmor)
+            return new ExerciseCheckpoint(antiArmor, session.CurrentCombatDecision!);
+        if (session.CurrentCombatForceCancellation is { } forceCancellation)
+            return new ExerciseCheckpoint(forceCancellation, session.CurrentCombatDecision!);
+        if (session.CurrentCombatForceCompletion is { } forceCompletion)
+            return new ExerciseCheckpoint(forceCompletion, session.CurrentCombatDecision!);
+        if (session.CurrentCombatForceSeals.Count > 0)
+            return new ExerciseCheckpoint(session.CurrentCombatForceSeals[^1],
+                session.CurrentCombatDecision!);
+        if (session.CurrentCombatRbaCancellation is { } rbaCancellation)
+            return new ExerciseCheckpoint(rbaCancellation, session.CurrentCombatDecision!);
+        if (session.CurrentCombatRetreatDecline is { } decline)
+            return new ExerciseCheckpoint(decline, session.CurrentCombatDecision!);
+        if (session.CurrentCombatRetreatMove is { } retreatMove)
+            return new ExerciseCheckpoint(retreatMove, session.CurrentCombatDecision!);
+        if (session.CurrentNoAttackCompletion is { } completion)
+            return new ExerciseCheckpoint(completion, session.CurrentCombatDecision!);
+        if (session.CurrentCombatBarrage is { } barrage)
+            return new ExerciseCheckpoint(barrage, session.CurrentCombatDecision!);
+        return session.CurrentCombatDecision is { } selected
+            ? new ExerciseCheckpoint(selected)
+            : new ExerciseCheckpoint(session.CurrentSnapshot);
+    }
+
+    internal static (CheckpointKey Key, string Arm) ReconstructionSelection(ExerciseSession session)
+    {
+        var pending = session.NativeReaction is { Last: CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 }
+            ? new NativeReactionPending(session.NativeReactionPredecessor) : LegacyPendingOracle.Resolve(session, false);
+        return pending switch
+        {
+            NativeReactionPending => (new CheckpointKey(ReactionOccurrence(session), CheckpointMechanic.NativeReaction), nameof(NativeReactionPending)),
+            TurnBoundaryPending => (new CheckpointKey(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary), nameof(TurnBoundaryPending)),
+            TurnSuccessorPending => (new CheckpointKey(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor), nameof(TurnSuccessorPending)),
+            StageEntrySecondAssaultPending => (new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), nameof(StageEntrySecondAssaultPending)),
+            StageEntrySecondNoAttackPending => (new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack), nameof(StageEntrySecondNoAttackPending)),
+            StageEntrySecondCombatSelectionPending => (new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection), nameof(StageEntrySecondCombatSelectionPending)),
+            StageEntrySecondBreakdownPending => (new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown), nameof(StageEntrySecondBreakdownPending)),
+            StageEntrySecondMovementCompletionPending => (new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion), nameof(StageEntrySecondMovementCompletionPending)),
+            StageEntrySecondMovePending => (new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move), nameof(StageEntrySecondMovePending)),
+            StageEntrySecondReservePending => (new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve), nameof(StageEntrySecondReservePending)),
+            StageEntryAssaultPending => (new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault), nameof(StageEntryAssaultPending)),
+            StageEntryNoAttackPending => (new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack), nameof(StageEntryNoAttackPending)),
+            SecondAssaultPending => (new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Assault), nameof(SecondAssaultPending)),
+            SecondNoAttackPending => (new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack), nameof(SecondNoAttackPending)),
+            SecondCombatSelectionPending => (new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection), nameof(SecondCombatSelectionPending)),
+            SecondBreakdownPending => (new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown), nameof(SecondBreakdownPending)),
+            SecondMovementCompletionPending => (new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion), nameof(SecondMovementCompletionPending)),
+            SecondMovePending => (new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Move), nameof(SecondMovePending)),
+            SecondReservePending => (new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Reserve), nameof(SecondReservePending)),
+            ThirdStageSecondBreakdownPending => (new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown), nameof(ThirdStageSecondBreakdownPending)),
+            ThirdStageSecondMovementCompletionPending => (new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.MovementCompletion), nameof(ThirdStageSecondMovementCompletionPending)),
+            ThirdStageSecondMovePending => (new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move), nameof(ThirdStageSecondMovePending)),
+            ThirdStageSecondReservePending => (new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve), nameof(ThirdStageSecondReservePending)),
+            ThirdStageSecondAssaultPending => (new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault), nameof(ThirdStageSecondAssaultPending)),
+            ThirdStageSecondNoAttackPending => (new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.NoAttack), nameof(ThirdStageSecondNoAttackPending)),
+            ThirdStageSecondCombatSelectionPending => (new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection), nameof(ThirdStageSecondCombatSelectionPending)),
+            ThirdStageAssaultPending => (new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault), nameof(ThirdStageAssaultPending)),
+            ThirdStageNoAttackPending => (new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.NoAttack), nameof(ThirdStageNoAttackPending)),
+            ThirdStageCombatSelectionPending => (new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection), nameof(ThirdStageCombatSelectionPending)),
+            ThirdStageBreakdownPending => (new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown), nameof(ThirdStageBreakdownPending)),
+            ThirdStageMovementCompletionPending => (new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.MovementCompletion), nameof(ThirdStageMovementCompletionPending)),
+            ThirdStageMovePending => (new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move), nameof(ThirdStageMovePending)),
+            ThirdStageReservePending => (new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve), nameof(ThirdStageReservePending)),
+            ThirdStageNoObligationFleetRepairPending => (new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair), nameof(ThirdStageNoObligationFleetRepairPending)),
+            ThirdStageNoObligationFleetAssignmentPending => (new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment), nameof(ThirdStageNoObligationFleetAssignmentPending)),
+            ThirdStageNoObligationNavalConvoyArrivalPending => (new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival), nameof(ThirdStageNoObligationNavalConvoyArrivalPending)),
+            ThirdStageNoObligationOrganizationPending => (new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization), nameof(ThirdStageNoObligationOrganizationPending)),
+            ThirdStageWeatherPending => (new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather), nameof(ThirdStageWeatherPending)),
+            ThirdStageInitiativeDeclarationPending => (new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration), nameof(ThirdStageInitiativeDeclarationPending)),
+            NoObligationFleetRepairPending => (new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair), nameof(NoObligationFleetRepairPending)),
+            NoObligationFleetAssignmentPending => (new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment), nameof(NoObligationFleetAssignmentPending)),
+            NoObligationNavalConvoyArrivalPending => (new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival), nameof(NoObligationNavalConvoyArrivalPending)),
+            NoObligationOrganizationPending => (new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization), nameof(NoObligationOrganizationPending)),
+            StageEntryWeatherPending => (new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather), nameof(StageEntryWeatherPending)),
+            InitiativeDeclarationPending => (new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration), nameof(InitiativeDeclarationPending)),
+            StageEntryCombatSelectionPending => (new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection), nameof(StageEntryCombatSelectionPending)),
+            StageEntryBreakdownPending => (new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown), nameof(StageEntryBreakdownPending)),
+            StageEntryMovementCompletionPending => (new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion), nameof(StageEntryMovementCompletionPending)),
+            StageEntryMovePending => (new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move), nameof(StageEntryMovePending)),
+            StageEntryReservePending => (new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve), nameof(StageEntryReservePending)),
+            PostCombatPassPending => (new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass), nameof(PostCombatPassPending)),
+            TruckConvoyPassPending => (new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass), nameof(TruckConvoyPassPending)),
+            null => (CheckpointKey.Legacy, "Legacy"),
+            _ => throw new InvalidOperationException("Unmapped legacy reconstruction arm."),
+        };
+    }
+
+    private static CheckpointOccurrence ReactionOccurrence(ExerciseSession session) => session.NativeReaction!.Slot switch
+    {
+        NativeReactionSlot.Second => CheckpointOccurrence.Second,
+        NativeReactionSlot.StageEntry => CheckpointOccurrence.StageEntry,
+        NativeReactionSlot.StageEntrySecond => CheckpointOccurrence.StageEntrySecond,
+        NativeReactionSlot.ThirdStage => CheckpointOccurrence.ThirdStage,
+        NativeReactionSlot.ThirdStageSecond => CheckpointOccurrence.ThirdStageSecond,
+        _ => throw new InvalidOperationException("Unmapped legacy Reaction slot."),
+    };
+
+    internal static ExerciseReconstructionResult ReconstructOne(ExerciseSession session) =>
+        CampaignExercises.ReconstructCheckpointPayload(session, ReconstructionSelection(session).Key,
+            includeStreamHash: true, predecessorVerified: true);
+}

@@ -27,6 +27,18 @@ public sealed class NativeReactionPendingTests
 
     internal static ExerciseSession OpenWindowFixture() => Open(1, true).Window;
 
+    internal static ExerciseSession ReactionHeadFixture(string headKind)
+    {
+        var opened = Open(1, true);
+        if (headKind == "trigger") return opened.Window;
+        var move = Candidates(opened.Window, opened.Reactor).OfType<MoveReactingElementAction>().First();
+        var moved = Accept(opened.Window, opened.Reactor, move);
+        if (headKind == "move") return moved;
+        return Accept(moved, opened.Reactor,
+            Candidates(moved, opened.Reactor).OfType<CompleteReactionParticipantAction>().Single());
+    }
+
+
     private static Opened Open(int stage, bool second)
     {
         var session = Samples.Value.Single(sample => sample.Label == $"op{stage}.{(second ? "second" : "first")}.reserve").Session;

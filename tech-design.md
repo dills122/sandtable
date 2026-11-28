@@ -24,10 +24,14 @@ Core chunks reuse existing tests and CI allocation without changing runtime boun
 
 The sequence executor in `Cna.Core/Exercises/Sequencing` derives the exercise's pending decision
 from accepted history and the ordered catalog cursor, including native Reaction and later-turn
-heads. `ExerciseSession.Pending` maps that derivation to the existing in-memory decision types;
-retained event/predecessor slots still provide payloads for checkpoint and reconstruction dispatch.
-This changes no canonical event, snapshot, or Host admission contract. The follow-on executor
-slices will replace payload dispatch and occurrence storage separately.
+heads. `PendingFromCursor.DeriveKey` yields a typed occurrence/mechanic key, and
+`ExerciseSession.Pending` projects that key onto the existing in-memory decision types.
+`QueryCheckpoint` and `ReconstructOne` select the same key; retained event/predecessor slots
+supply payloads and must bind the selected history. An open native Reaction cut owns the
+transition; its V44 trigger still replays the Movement payload, and a closed V60 resumes the
+Movement key while replaying the retained closure. This changes no canonical event, snapshot,
+or Host admission contract. The follow-on executor slices replace occurrence storage and its
+direct consumers before removing the in-memory pending types.
 
 ## Proposed multi-server campaign hosting
 
