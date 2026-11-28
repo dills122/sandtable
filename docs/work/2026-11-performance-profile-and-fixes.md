@@ -490,3 +490,30 @@ fingerprints on all comparable synthetic runs, and the targeted existing byte/re
 Do not treat success at genesis or the short driven prefixes as full campaign capacity.
 The next Core-owned changes are the measured contact index and lightweight discovery seam,
 followed by L10b verified working-set design once fixed reconstruction cost is reduced.
+
+### Integrated-main repeat before final PR
+
+After rebasing the final cold index on main `a4a0118f` (includes T3 #682 and Maproom #688),
+repeat the same opt-in synthetic probes. Exact-head index tests 2/2, frozen identity 1/1,
+turn boundary 21/21 and Host open-seat 3/3 passed; Release probe build zero warnings/errors.
+All matched fingerprints again agree with fix 3, including 60 five-step full evidence/visible
+cuts/discovery/reconstructions and medium/full genesis. Medium first opening hit the existing
+30.869 s timeout, so the earlier successful 0/4/10 retained-event series is still the only
+medium slope spanning those prefixes. No gate changed.
+
+| Operation | Integrated 60 GB / CPU s | Integrated 250 GB / CPU s |
+|---|---:|---:|
+| Generate | 0.011 / 0.083 | 0.165 / 0.414 |
+| Creation | 0.016 / 0.152 | 0.130 / 8.592 |
+| Issue seats | 0.025 / 0.151 | 0.132 / 13.451 |
+| First discovery | 0.123 / 0.338 | 4.100 / 11.072 |
+| Warm discovery | 0.119 / 0.209 (n=20) | 4.066 / 10.686 |
+| Cold load | 0.012 / 0.058 (n=21) | 0.065 / 6.385 (n=2) |
+| Reconstruct | 0.022 / 0.065 (n=21) | 0.109 / 6.722 (n=2) |
+
+Integrated 60 warm discovery p95 0.282 s, cold load 0.061 s, reconstruction 0.084 s;
+60 cold-load slope 0.0110 GB / 0.0105 CPU s per retained event. Medium first/warm discovery
+9.328/9.189 s elapsed, so RED independently of the previous run. 1,000 genesis 0.453 GB /
+110.885 CPU s / 112.900 elapsed s, byte-identical; fixed-map growth is 1.87x allocation /
+3.59x CPU per doubling. These measurements confirm the previous GREEN/RED classifications
+while illustrating CPU and latency variation. No Postgres or full local solution gate run.
