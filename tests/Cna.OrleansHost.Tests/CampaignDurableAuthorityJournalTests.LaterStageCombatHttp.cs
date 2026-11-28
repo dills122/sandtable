@@ -1,9 +1,7 @@
 using System.Net;
 using Cna.Core.Actions;
-using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
-using Cna.Core.Rules;
-using Cna.Core.Setups;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.OrleansHost.Api;
 
 namespace Cna.OrleansHost.Tests;
@@ -44,14 +42,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var journal = fixture.Create(clock);
         var request = PositiveCombatRequest(seed);
         if (repeatAtCycleControl)
-        {
-            // Use the existing synthetic fixture that proves the legacy Repeat path; keep
-            // a distinct reserve element available for the later occurrence as in that proof.
-            var setup = CampaignSetupSnapshotV6.FromDefinition(Cna1979BreakdownSetupCatalog.Definitions.Single(value =>
-                value.SetupId == "rules-lab.breakdown.reaction.combat-double-fresh.v1"));
-            request = new CampaignCreationRequest(1, "campaign-s3-nonlegacy-repeat", Cna1979Ruleset.Manifest.Hash,
-                seed, setup.SetupId, setup.SetupHash, setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId);
-        }
+            request = PendingOracleAssertions.DoubleFreshRequest(seed);
         await using var outward = await OwnerHttpHarness.Start(journal, request.CampaignId);
         await outward.CreateCampaign(request, Timing(request), OperatorSecret);
         CampaignSeatCredential[] seats =
@@ -128,11 +119,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (selected && role == "second-player" && candidate.Opening == "cycle-control")
             {
                 var head = journal.ReadVerified(request.CampaignId);
-                var release = CampaignExercises.QueryPendingNativeCycleControl(head);
-                Assert.True(release.HasRetainedCombatRandomCursor);
-                var refused = CampaignExercises.SubmitNativeCycleControl(head, candidate.Seat.Audience,
-                    CampaignNativeCycleControlChoiceV28.Repeat, "sha256:" + new string('0', 64));
-                Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, refused.RejectionReason);
+                PendingOracleAssertions.AssertSecondRoleRepeatRefused(head, candidate.Seat.Audience);
                 AssertPendingPair(head, fixture.Open(clock).ReadVerified(request.CampaignId));
             }
             if (repeatAtCycleControl && selected && candidate.Opening == "reserve-release") reference = opening.Refs[0];
@@ -146,8 +133,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     candidate.Action, opening.Revision, opening.Refs[repeat]);
                 Assert.True(status == HttpStatusCode.OK, $"{target} seed {seed}: {status}: {body}");
                 var repeated = journal.ReadVerified(request.CampaignId);
-                Assert.IsType<CampaignNativeCycleControlV28>(repeated.CurrentHistory[^1]);
-                Assert.Equal(CampaignNativeCycleControlChoiceV28.Repeat, ((CampaignNativeCycleControlV28)repeated.CurrentHistory[^1]).Choice);
+                PendingOracleAssertions.AssertAcceptedRepeat(repeated);
                 Assert.EndsWith("movement-and-combat.movement", CampaignExercises.QueryCheckpoint(repeated).PositionId);
                 VerifyReplay(repeated, CampaignExercises.QueryCheckpoint(repeated).PositionId);
                 var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);

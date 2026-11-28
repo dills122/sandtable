@@ -11,35 +11,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     [Fact]
     public Task TwoHttpSeatsCompleteStageTwoWithDiscoveryAndColdReplay() => RunStagesHttp(includeStageThree: false);
 
-    // The same frozen Core oracle is compiled into the Host test assembly. Follow the
-    // accepted predecessor chain as well as the head because HTTP may commit multiple
-    // system events in one transaction (e.g. a five-event preamble).
-    private static void AssertPendingPair(ExerciseSession live, ExerciseSession cold)
-    {
-        var position = CampaignExercises.QueryCheckpoint(live).PositionId;
-        var expected = LegacyPendingOracle.Resolve(live);
-        var coldExpected = LegacyPendingOracle.Resolve(cold);
-        Assert.True(expected == live.Pending,
-            $"live {position}/{live.CurrentHistory.Count}: legacy={expected?.GetType().Name}, derived={live.Pending?.GetType().Name}");
-        Assert.True(coldExpected == cold.Pending,
-            $"cold {position}/{cold.CurrentHistory.Count}: legacy={coldExpected?.GetType().Name}, derived={cold.Pending?.GetType().Name}");
-        Assert.Equal(live.Pending?.GetType(), cold.Pending?.GetType());
-        Assert.Equal(LegacyPendingOracle.Resolve(live, false), live.StagePending);
-        Assert.Equal(LegacyPendingOracle.Resolve(cold, false), cold.StagePending);
-        Assert.Equal(live.CurrentHistory.Count, cold.CurrentHistory.Count);
-        Assert.Equal(position, CampaignExercises.QueryCheckpoint(cold).PositionId);
-    }
+    // The oracle and all Core-internal access stay in the sole Core friend test assembly.
+    private static void AssertPendingPair(ExerciseSession live, ExerciseSession cold) =>
+        PendingOracleAssertions.AssertPendingPair(live, cold);
 
-    private static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold)
-    {
-        for (ExerciseSession? left = live, right = cold; left is not null && right is not null;)
-        {
-            AssertPendingPair(left, right);
-            left = left.ReconstructionPending?.Predecessor;
-            right = right.ReconstructionPending?.Predecessor;
-            Assert.Equal(left is null, right is null);
-        }
-    }
+    private static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold) =>
+        PendingOracleAssertions.AssertPendingPrefixParity(live, cold);
 
     private static async Task RunStagesHttp(bool includeStageThree, int? boundaryTurn = null,
         Func<OwnerHttpHarness, CampaignSeatCredential, ExerciseCheckpoint, int, Task>? observationCheck = null)

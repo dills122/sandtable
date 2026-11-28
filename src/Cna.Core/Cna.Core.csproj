@@ -14,7 +14,6 @@
          follow-up once this has run clean in CI for a while. -->
     <ProjectReference Include="../Cna.Analyzers/Cna.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <InternalsVisibleTo Include="Cna.Core.Tests" />
-    <InternalsVisibleTo Include="Cna.OrleansHost.Tests" />
     <EmbeddedResource Include="Content/HistoricalMap/*.json" />
     <EmbeddedResource Include="Content/Fixtures/rules-lab.content.breakdown-truck.v1.json" />
     <EmbeddedResource Include="Content/Fixtures/rules-lab.content.breakdown-turn-boundary.*.v1.json" />

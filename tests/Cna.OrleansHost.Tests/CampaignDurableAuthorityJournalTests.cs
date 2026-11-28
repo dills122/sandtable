@@ -7,6 +7,7 @@ using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.OrleansHost.Api;
 using Cna.OrleansHost.Timeouts;
 using Microsoft.AspNetCore.Builder;
@@ -2534,19 +2535,19 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             {
                 if (prefix > 0)
                 {
-                    var next = CampaignHostAdapter.ImportResumed(live, [steps[prefix - 1]], live.CurrentContacts.Records, [stepContacts[prefix - 1]], timing);
+                    var next = PendingOracleAssertions.ResumeOne(live, steps[prefix - 1], stepContacts[prefix - 1], timing);
                     Assert.True(next.IsVerified, $"incremental prefix {prefix}: {next.RejectionReason}");
                     live = next.Session!;
                 }
                 var replay = CampaignHostAdapter.Import(request, creation, initial, steps.Take(prefix).ToArray(), initialContacts, stepContacts.Take(prefix).ToArray(), timing);
                 Assert.True(replay.IsVerified, $"cold prefix {prefix}: {replay.RejectionReason}");
                 var cold = replay.Session!;
-                Assert.Equal(prefix + 1, live.CurrentHistory.Count);
+                Assert.Equal(prefix + 1, PendingOracleAssertions.HistoryCount(live));
                 AssertPendingPair(live, cold);
                 var reconstruction = CampaignExercises.Reconstruct(cold);
                 Assert.True(reconstruction.IsVerified, $"cold prefix {prefix}: {reconstruction.FailureReason}");
             }
-            Assert.Equal(terminal.CurrentHistory.Count, live.CurrentHistory.Count);
+            Assert.Equal(PendingOracleAssertions.HistoryCount(terminal), PendingOracleAssertions.HistoryCount(live));
             Assert.Equal(CampaignExercises.Reconstruct(terminal).EventStreamHash, CampaignExercises.Reconstruct(live).EventStreamHash);
             var prefixes = steps.Count + 1;
             if (Environment.GetEnvironmentVariable("SEQUENCING_DUMP") is { Length: > 0 } dump)
