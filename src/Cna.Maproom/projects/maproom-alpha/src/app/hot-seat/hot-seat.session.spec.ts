@@ -105,7 +105,7 @@ describe('HotSeatSession', () => {
     session.configure(cred('axis'), cred('commonwealth'));
     session.reveal();
     await session.findDecisions();
-    expect(session.unsupported()).toEqual(['future-opening']);
+    expect(session.unsupported()).toEqual(['Future opening']);
     expect(client.queries).toEqual([]);
     session.handoffTo('commonwealth');
     expect(session.unsupported()).toEqual([]);
@@ -195,6 +195,24 @@ describe('HotSeatSession', () => {
     expect(session.phase()).toBe('setup');
     expect(session.campaignId()).toBeNull();
     expect(session.seat()).toBeNull();
+  });
+
+  it('shows expiry only for the confirmed seat and clears state on unauthorized submission', async () => {
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
+    session.configure(cred('axis'), cred('commonwealth'));
+    expect(session.seatExpiresAt()).toBeNull();
+    session.reveal();
+    expect(session.seatExpiresAt()).toBe(1);
+    await session.findDecisions();
+    client.submitAction = async () => {
+      throw new CampaignV2Error('unauthorized', 401);
+    };
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order');
+    expect(session.openings()).toEqual([]);
+    expect(session.outcome()).toBeNull();
+    expect(session.error()).toContain('re-issue credentials');
+    session.handoffTo('commonwealth');
+    expect(session.seatExpiresAt()).toBeNull();
   });
 
   it('turns a host failure into a short audience-safe error', async () => {

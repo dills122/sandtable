@@ -15,6 +15,7 @@
     "storybook": "ng run field-atlas:storybook",
     "build-storybook": "ng run field-atlas:build-storybook",
     "test:e2e": "playwright test",
+    "test:e2e:demo": "playwright test --config playwright.demo.config.ts",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run build-storybook"
   },
   "private": true,

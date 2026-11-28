@@ -55,9 +55,57 @@ only the advertised openings and acting elements. No unit ID guessing is require
 An unsupported discovery is shown as a warning, not mistaken for an empty seat.
 Recheck discovery after a choice or pass the device if there is no opening for
 this seat. The generic forms are not a complete custom game interface, and
-Stage 1 has been exercised through the live Stage 2 opening; full-turn completion
-has not yet been verified in the browser. The fixture
+A continuous connected Playwright run against the actual Development
+Host reached the open Turn 2 Reserve checkpoint after 60 owner submissions.
+Automatic system positions are resolved by the Host, not by the browser.
+This checks one supported synthetic path; other legal branches may still
+be unsupported. The fixture
 workspace and the v1 connected read mode remain separate from this lane.
+
+### Real demo verification (opt-in)
+
+In terminal 1, from the repository root:
+
+```sh
+scripts/demo.sh --credentials-file /tmp/maproom-demo-seat-credentials.jsonl
+```
+
+In terminal 2, once the launcher reports readiness:
+
+```sh
+cd src/Cna.Maproom
+npx playwright install chromium
+MAPROOM_DEMO_CREDENTIAL_FILE=/tmp/maproom-demo-seat-credentials.jsonl npm run test:e2e:demo
+```
+
+Use a new absolute path per launch. The private file is mode 0600, contains both
+fresh seat credentials, and is removed when the launcher stops. The connected
+test is separate from ordinary PR Playwright runs and executes nightly/on demand
+in the Maproom live demo workflow. It drives owner choices through the UI and
+stops before submitting the open next-turn Reserve choice. Video is collected in
+`test-results/demo`; credential setup is masked and traces disabled (request
+bodies contain bearer credentials). Do not record the setup terminal.
+
+Interactive launch prints the one-run operator secret privately. To renew
+expired or rejected seats, end the browser session, enter the same campaign ID
+and operator secret in operator setup, then issue both seats again. The seat
+expiry and any exposed decision deadline are displayed in local time; the Host
+still determines actual expiry/timeout. Refresh discovery after a choice or timeout.
+
+### State-of-play scope
+
+The read-only panel derives fields solely from the current owner-visible cut.
+It shows the owner seat, acting element, position and operation stage when
+present, turn/acting side/current location/deadline if explicitly exposed, and
+"Not exposed" otherwise. Proposed movement destinations are never treated as
+current locations. A complete durable campaign map cannot be constructed from
+these opening-specific cuts. The missing endpoint is an authenticated,
+side-scoped read (e.g. `POST /api/v2/campaigns/{campaignId}/observation` using the
+existing credential envelope) returning current turn, operation stage, acting
+side, position ID, decision deadline, own element IDs and authoritative current
+locations, plus audience-safe visible topology/contacts. This is not the v1
+initial view or the source-counter contacts endpoint. No new Host route or
+hidden-state projection is included here.
 
 ## Project boundaries
 
