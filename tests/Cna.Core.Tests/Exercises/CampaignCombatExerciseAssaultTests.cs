@@ -1,6 +1,7 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -118,7 +119,7 @@ public sealed class CampaignCombatExerciseAssaultTests
         var weatherResult = CampaignExercises.CompleteStageEntryWeather(session);
         Assert.True(weatherResult.IsAccepted, weatherResult.RejectionReason.ToString());
         session = weatherResult.SuccessorSession!;
-        var weather = session.CurrentStageEntryWeather!;
+        var weather = session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)!;
         Assert.Equal(result.AfterRandomState.NextByteCursor, weather.PriorRandomCursor);
         var next = ExerciseSession.LatestCursor(initial, session.CurrentHistory);
         Assert.Equal(weather.ResultRandomCursor, next.NextByteCursor);

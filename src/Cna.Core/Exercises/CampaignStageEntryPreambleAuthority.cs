@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
+using Cna.Core.Exercises.Sequencing;
 
 namespace Cna.Core.Exercises;
 
@@ -12,9 +13,9 @@ internal static class CampaignStageEntryPreambleAuthority
         Complete<StageEntryWeatherPending>(session, static current =>
         {
             var resolved = CampaignNativeNoObligationOrganizationV51.Create(
-                current.CurrentStageEntryWeather!, current.CurrentContacts.AuthorityVersion);
+                current.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)!, current.CurrentContacts.AuthorityVersion);
             var contacts = current.CurrentContacts.AdvanceNoObligationOrganization(resolved);
-            var next = current.WithNoObligationOrganization(resolved, contacts);
+            var next = current.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, resolved, contacts);
             return Accepted(next, resolved.CampaignId, resolved.PriorStateVersion, resolved.StateVersion,
                 resolved.NextPositionId, resolved.SerializeCanonical());
         });
@@ -23,9 +24,9 @@ internal static class CampaignStageEntryPreambleAuthority
         Complete<NoObligationOrganizationPending>(session, static current =>
         {
             var resolved = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(
-                current.CurrentNoObligationOrganization!, current.Context, current.CurrentContacts.AuthorityVersion);
+                current.RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)!, current.Context, current.CurrentContacts.AuthorityVersion);
             var contacts = current.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(resolved);
-            var next = current.WithNoObligationNavalConvoyArrival(resolved, contacts);
+            var next = current.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, resolved, contacts);
             return Accepted(next, resolved.CampaignId, resolved.PriorStateVersion, resolved.StateVersion,
                 resolved.NextPositionId, resolved.SerializeCanonical());
         });
@@ -34,9 +35,9 @@ internal static class CampaignStageEntryPreambleAuthority
         Complete<NoObligationNavalConvoyArrivalPending>(session, static current =>
         {
             var resolved = CampaignNativeNoObligationFleetAssignmentV53.Create(
-                current.CurrentNoObligationNavalConvoyArrival!, current.CurrentContacts.AuthorityVersion);
+                current.RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival)!, current.CurrentContacts.AuthorityVersion);
             var contacts = current.CurrentContacts.AdvanceNoObligationFleetAssignment(resolved);
-            var next = current.WithNoObligationFleetAssignment(resolved, contacts);
+            var next = current.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, resolved, contacts);
             return Accepted(next, resolved.CampaignId, resolved.PriorStateVersion, resolved.StateVersion,
                 resolved.NextPositionId, resolved.SerializeCanonical());
         });
@@ -45,9 +46,9 @@ internal static class CampaignStageEntryPreambleAuthority
         Complete<NoObligationFleetAssignmentPending>(session, static current =>
         {
             var resolved = CampaignNativeNoObligationFleetRepairV54.Create(
-                current.CurrentNoObligationFleetAssignment!, current.CurrentContacts.AuthorityVersion);
+                current.RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment)!, current.CurrentContacts.AuthorityVersion);
             var contacts = current.CurrentContacts.AdvanceNoObligationFleetRepair(resolved);
-            var next = current.WithNoObligationFleetRepair(resolved, contacts);
+            var next = current.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, resolved, contacts);
             return Accepted(next, resolved.CampaignId, resolved.PriorStateVersion, resolved.StateVersion,
                 resolved.NextPositionId, resolved.SerializeCanonical());
         });

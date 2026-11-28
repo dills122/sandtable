@@ -82,7 +82,7 @@ public static partial class CampaignExercises
                 var (moved, result) = CampaignNativeReactionMoveV59.Create(cut.Last, cut.World, session.Context, gameTurn,
                     ruleset, weather, new(move.WindowId), new(move.OpportunityId), move.DestinationLocationId);
                 var contacts = session.CurrentContacts.AppendNativeReactionMove(cut.World, result, moved, session.Context);
-                next = session.WithNativeReactionMove(moved, result, contacts);
+                next = session.WithNativeReactionEvent(moved, contacts, result);
                 (bytes, prior, version) = (moved.SerializeCanonical(), moved.PriorStateVersion, moved.StateVersion);
             }
             else
@@ -100,7 +100,7 @@ public static partial class CampaignExercises
                 var opportunity = candidate is CompleteReactionParticipantAction complete ? new CampaignReactionOpportunityId(complete.OpportunityId) : null;
                 var closed = CampaignNativeReactionClosedV60.Create(cut.Last, cut.World, session.Context, gameTurn,
                     ruleset, weather, window, kind, opportunity);
-                next = session.WithNativeReactionClose(closed, session.CurrentContacts.AdvanceNativeReactionClosed(closed));
+                next = session.WithNativeReactionEvent(closed, session.CurrentContacts.AdvanceNativeReactionClosed(closed));
                 (bytes, prior, version) = (closed.SerializeCanonical(), closed.PriorStateVersion, closed.StateVersion);
             }
             var receipt = new CampaignActionAcceptanceReceipt(session.CurrentSnapshot.CampaignId, prior, version,
@@ -130,7 +130,7 @@ public static partial class CampaignExercises
         {
             var expected = CampaignCurrentEventSerializer.Serialize(last, completedSession.Context);
             expectedHash = Hash(expected);
-            var predecessor = completedSession.NativeReactionPredecessor
+            var predecessor = completedSession.NativeReaction?.OpenPredecessor
                 ?? throw new InvalidCampaignHistoryException("Native Reaction event has no predecessor.");
             if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                 throw new InvalidCampaignHistoryException("Native Reaction predecessor did not replay.");

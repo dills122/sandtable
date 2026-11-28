@@ -234,8 +234,8 @@ public sealed class NativeReactionPendingTests
         Assert.IsType<NativeReactionPending>(moved.Pending);
         PendingEquivalenceOracleTests.AssertMatchesLegacy(moved, "native-reaction-moved");
         Assert.True(CampaignExercises.Reconstruct(moved).IsVerified);
-        Assert.Throws<InvalidOperationException>(() => opened.Window.WithNativeReactionMove(v59,
-            MovementWorld(moved, stage, second), opened.Window.CurrentContacts));
+        Assert.Throws<InvalidOperationException>(() => opened.Window.WithNativeReactionEvent(v59,
+            opened.Window.CurrentContacts, MovementWorld(moved, stage, second)));
         // Only the active participant may continue: complete it, others stay frozen.
         var active = Candidates(moved, opened.Reactor);
         Assert.Contains(active, value => value is CompleteReactionParticipantAction);
@@ -288,7 +288,10 @@ public sealed class NativeReactionPendingTests
             declined.CurrentHistory.SetItem(declined.CurrentHistory.Count - 1, v60 with { ResumePositionId = "land.position.wrong" }));
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(tampered).FailureReason);
         var reordered = SessionTamper.Clone(declined);
-        SessionTamper.Set(reordered, nameof(ExerciseSession.NativeReactionPredecessor), null);
+        var reactionKey = PendingFromCursor.DeriveKey(reordered) with { Mechanic = CheckpointMechanic.NativeReaction };
+        var retained = reordered.RetainedEvents.Find(reactionKey)!;
+        SessionTamper.Set(reordered, nameof(ExerciseSession.RetainedEvents),
+            reordered.RetainedEvents.Set(reactionKey, retained with { Predecessor = null }));
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(reordered).FailureReason);
     }
 

@@ -118,29 +118,29 @@ internal static class LegacyCheckpointOracle
             case ThirdStageReservePending:
                 return new ExerciseCheckpoint(session.CurrentThirdStageReserve!, session.CurrentSnapshot);
             case ThirdStageNoObligationFleetRepairPending:
-                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationFleetRepair!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair)!, session.CurrentSnapshot);
             case ThirdStageNoObligationFleetAssignmentPending:
-                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationFleetAssignment!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment)!, session.CurrentSnapshot);
             case ThirdStageNoObligationNavalConvoyArrivalPending:
-                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationNavalConvoyArrival!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival)!, session.CurrentSnapshot);
             case ThirdStageNoObligationOrganizationPending:
-                return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationOrganization!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization)!, session.CurrentSnapshot);
             case ThirdStageWeatherPending:
-                return new ExerciseCheckpoint(session.CurrentThirdStageWeather!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)!, session.CurrentSnapshot);
             case ThirdStageInitiativeDeclarationPending:
-                return new ExerciseCheckpoint(session.CurrentThirdStageInitiativeDeclaration!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration)!, session.CurrentSnapshot);
             case NoObligationFleetRepairPending:
-                return new ExerciseCheckpoint(session.CurrentNoObligationFleetRepair!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair)!, session.CurrentSnapshot);
             case NoObligationFleetAssignmentPending:
-                return new ExerciseCheckpoint(session.CurrentNoObligationFleetAssignment!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment)!, session.CurrentSnapshot);
             case NoObligationNavalConvoyArrivalPending:
-                return new ExerciseCheckpoint(session.CurrentNoObligationNavalConvoyArrival!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival)!, session.CurrentSnapshot);
             case NoObligationOrganizationPending:
-                return new ExerciseCheckpoint(session.CurrentNoObligationOrganization!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)!, session.CurrentSnapshot);
             case StageEntryWeatherPending:
-                return new ExerciseCheckpoint(session.CurrentStageEntryWeather!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)!, session.CurrentSnapshot);
             case InitiativeDeclarationPending:
-                return new ExerciseCheckpoint(session.CurrentInitiativeDeclaration!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!, session.CurrentSnapshot);
             case StageEntryCombatSelectionPending:
                 return new ExerciseCheckpoint(session.CurrentStageEntryCombatDecision!);
             case StageEntryBreakdownPending:
@@ -282,7 +282,7 @@ internal static class LegacyCheckpointOracle
     internal static (CheckpointKey Key, string Arm) ReconstructionSelection(ExerciseSession session)
     {
         var pending = session.NativeReaction is { Last: CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 }
-            ? new NativeReactionPending(session.NativeReactionPredecessor) : LegacyPendingOracle.Resolve(session, false);
+            ? new NativeReactionPending(session.NativeReaction?.OpenPredecessor) : LegacyPendingOracle.Resolve(session, false);
         return pending switch
         {
             NativeReactionPending => (new CheckpointKey(ReactionOccurrence(session), CheckpointMechanic.NativeReaction), nameof(NativeReactionPending)),
@@ -344,11 +344,11 @@ internal static class LegacyCheckpointOracle
 
     private static CheckpointOccurrence ReactionOccurrence(ExerciseSession session) => session.NativeReaction!.Slot switch
     {
-        NativeReactionSlot.Second => CheckpointOccurrence.Second,
-        NativeReactionSlot.StageEntry => CheckpointOccurrence.StageEntry,
-        NativeReactionSlot.StageEntrySecond => CheckpointOccurrence.StageEntrySecond,
-        NativeReactionSlot.ThirdStage => CheckpointOccurrence.ThirdStage,
-        NativeReactionSlot.ThirdStageSecond => CheckpointOccurrence.ThirdStageSecond,
+        CheckpointOccurrence.Second => CheckpointOccurrence.Second,
+        CheckpointOccurrence.StageEntry => CheckpointOccurrence.StageEntry,
+        CheckpointOccurrence.StageEntrySecond => CheckpointOccurrence.StageEntrySecond,
+        CheckpointOccurrence.ThirdStage => CheckpointOccurrence.ThirdStage,
+        CheckpointOccurrence.ThirdStageSecond => CheckpointOccurrence.ThirdStageSecond,
         _ => throw new InvalidOperationException("Unmapped legacy Reaction slot."),
     };
 

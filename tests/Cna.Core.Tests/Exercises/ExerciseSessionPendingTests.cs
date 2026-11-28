@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
@@ -17,13 +16,8 @@ public sealed class ExerciseSessionPendingTests
     private static T NewBareRecord<T>() where T : class =>
         (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 
-    private static void SetCurrent(ExerciseSession session, string propertyName, object? value)
-    {
-        var property = typeof(ExerciseSession).GetProperty(propertyName,
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            ?? throw new MissingMemberException(nameof(ExerciseSession), propertyName);
-        property.SetValue(session, value);
-    }
+    private static void SetCurrent(ExerciseSession session, string propertyName, object? value) =>
+        SessionTamper.Set(session, propertyName, value);
 
     // Finding 2: "StageEntrySecond group internally misordered" --
     // CurrentStageEntrySecondBreakdown was checked before the chronologically

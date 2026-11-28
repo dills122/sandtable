@@ -93,8 +93,7 @@ public sealed class CampaignStageThreeSecondSideTests
         {
             var clone = (ExerciseSession)typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(chain[index], null)!;
-            typeof(ExerciseSession).GetProperty(chain[index].Pending!.GetType().Name[..^"Pending".Length] + "Predecessor",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.SetValue(clone, rebuilt);
+            SessionTamper.Set(clone, chain[index].Pending!.GetType().Name[..^"Pending".Length] + "Predecessor", rebuilt);
             rebuilt = clone;
         }
         var result = CampaignExercises.Reconstruct(rebuilt);
@@ -263,7 +262,7 @@ public sealed class CampaignStageThreeSecondSideTests
     {
         static T Record<T>() where T : class => (T)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(T));
         static void Set(ExerciseSession s, string name, object value) =>
-            typeof(ExerciseSession).GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.SetValue(s, value);
+            SessionTamper.Set(s, name, value);
         var session = (ExerciseSession)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ExerciseSession));
         Set(session, "CurrentThirdStageBreakdown", Record<CampaignNativeSecondBreakdownV46>());
         Set(session, "CurrentThirdStageNoAttackCompletion", Record<CampaignNativeCombatNoAttackCompletionV13>());

@@ -4,6 +4,7 @@ using System.Text;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -78,8 +79,7 @@ public sealed class CampaignStageThreeFirstSideTests
         static ExerciseSession Bare() =>
             (ExerciseSession)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ExerciseSession));
         static void Set(ExerciseSession session, string name, object value) =>
-            typeof(ExerciseSession).GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
-                .SetValue(session, value);
+            SessionTamper.Set(session, name, value);
         static T Record<T>() where T : class =>
             (T)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(T));
 
@@ -169,8 +169,8 @@ public sealed class CampaignStageThreeFirstSideTests
     public void ReserveMovementAndBreakdownRetainTheirNativeEventsInOrder()
     {
         var f = Fixture.Value;
-        Assert.Same(f.PreambleTerminal.CurrentThirdStageNoObligationFleetRepair, f.AfterReserve.ThirdStageReservePredecessor!
-            .CurrentThirdStageNoObligationFleetRepair);
+        Assert.Same(f.PreambleTerminal.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair), f.AfterReserve.ThirdStageReservePredecessor!
+            .RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair));
         Assert.True(f.AfterReserve.CurrentThirdStageReserve!.Completed);
         Assert.IsType<CampaignNativeSecondReserveV43>(f.AfterReserve.CurrentHistory[^1]);
         Assert.IsType<CampaignNativeSecondMovementCompletedV45>(f.AfterMovementCompletion.CurrentHistory[^1]);
@@ -561,10 +561,8 @@ public sealed class CampaignStageThreeFirstSideTests
     private static ExerciseSession Repoint(ExerciseSession successor, ExerciseSession newPredecessor)
     {
         var name = successor.Pending!.GetType().Name;
-        var property = typeof(ExerciseSession).GetProperty(name[..^"Pending".Length] + "Predecessor",
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
         var clone = Clone(successor);
-        property.SetValue(clone, newPredecessor);
+        SessionTamper.Set(clone, name[..^"Pending".Length] + "Predecessor", newPredecessor);
         return clone;
     }
 
@@ -606,20 +604,20 @@ public sealed class CampaignStageThreeFirstSideTests
                 Hash("stage2-initiative-declaration"), actFirst: true);
             Assert.True(declared.IsAccepted, declared.RejectionReason.ToString());
             session = declared.SuccessorSession!;
-            var weather = CampaignNativeWeatherDeterminationV50.Create(session.CurrentInitiativeDeclaration!,
+            var weather = CampaignNativeWeatherDeterminationV50.Create(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!,
                 session.CurrentSnapshot.RandomState, gameTurn, session.CurrentContacts.AuthorityVersion);
-            session = session.WithStageEntryWeather(weather, session.CurrentContacts.AdvanceWeatherDetermination(weather));
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, weather, session.CurrentContacts.AdvanceWeatherDetermination(weather));
             var organization = CampaignNativeNoObligationOrganizationV51.Create(weather, weather.StateVersion);
-            session = session.WithNoObligationOrganization(organization,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, organization,
                 session.CurrentContacts.AdvanceNoObligationOrganization(organization));
             var convoy = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(organization, session.Context, organization.StateVersion);
-            session = session.WithNoObligationNavalConvoyArrival(convoy,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, convoy,
                 session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoy));
             var assignment = CampaignNativeNoObligationFleetAssignmentV53.Create(convoy, convoy.StateVersion);
-            session = session.WithNoObligationFleetAssignment(assignment,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, assignment,
                 session.CurrentContacts.AdvanceNoObligationFleetAssignment(assignment));
             var repair = CampaignNativeNoObligationFleetRepairV54.Create(assignment, assignment.StateVersion);
-            session = session.WithNoObligationFleetRepair(repair, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair));
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, repair, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair));
             session = CloseOutStageEntrySide(session, holderAudience, Element(holderAudience), isSecondSide: false);
             session = CloseOutStageEntrySide(session, otherAudience, Element(otherAudience), isSecondSide: true);
             var stageTwoTerminal = session;
@@ -627,26 +625,26 @@ public sealed class CampaignStageThreeFirstSideTests
             var predecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
             var thirdDeclared = CampaignNativeInitiativeDeclarationV49.Create(predecessor, holder, actFirst: true,
                 gameTurn, predecessor.StateVersion);
-            session = session.WithThirdStageInitiativeDeclaration(thirdDeclared,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdDeclared,
                 session.CurrentContacts.AdvanceInitiativeDeclaration(thirdDeclared));
             var initialRandom = session.CurrentSnapshot.RandomState;
             var random = new RandomStreamState(initialRandom.ContractVersion, initialRandom.AlgorithmId,
                 initialRandom.Seed, weather.ResultRandomCursor);
             var thirdWeather = CampaignNativeWeatherDeterminationV50.Create(thirdDeclared, random, gameTurn,
                 session.CurrentContacts.AuthorityVersion);
-            session = session.WithThirdStageWeather(thirdWeather, session.CurrentContacts.AdvanceWeatherDetermination(thirdWeather));
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdWeather, session.CurrentContacts.AdvanceWeatherDetermination(thirdWeather));
             var thirdOrganization = CampaignNativeNoObligationOrganizationV51.Create(thirdWeather, thirdWeather.StateVersion);
-            session = session.WithThirdStageNoObligationOrganization(thirdOrganization,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdOrganization,
                 session.CurrentContacts.AdvanceNoObligationOrganization(thirdOrganization));
             var thirdArrival = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(thirdOrganization,
                 session.Context, thirdOrganization.StateVersion);
-            session = session.WithThirdStageNoObligationNavalConvoyArrival(thirdArrival,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdArrival,
                 session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(thirdArrival));
             var thirdAssignment = CampaignNativeNoObligationFleetAssignmentV53.Create(thirdArrival, thirdArrival.StateVersion);
-            session = session.WithThirdStageNoObligationFleetAssignment(thirdAssignment,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdAssignment,
                 session.CurrentContacts.AdvanceNoObligationFleetAssignment(thirdAssignment));
             var thirdRepair = CampaignNativeNoObligationFleetRepairV54.Create(thirdAssignment, thirdAssignment.StateVersion);
-            session = session.WithThirdStageNoObligationFleetRepair(thirdRepair,
+            session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdRepair,
                 session.CurrentContacts.AdvanceNoObligationFleetRepair(thirdRepair));
             var preambleTerminal = session;
 

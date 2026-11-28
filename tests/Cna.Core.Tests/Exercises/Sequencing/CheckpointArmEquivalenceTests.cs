@@ -10,7 +10,7 @@ public sealed class CheckpointArmEquivalenceTests
     public void NativeReactionOpeningUsesSameArmAsDerivedPending() =>
         AssertEquivalent(NativeReactionPendingTests.OpenWindowFixture(), "reaction-opening");
 
-    internal static void AssertEquivalent(ExerciseSession session, string label)
+    internal static (ExerciseCheckpoint Checkpoint, CheckpointKey Key, ExerciseReconstructionResult? Replay) AssertEquivalent(ExerciseSession session, string label)
     {
         var oldCheckpoint = LegacyCheckpointOracle.QueryCheckpoint(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session, out var queryKey);
@@ -19,7 +19,7 @@ public sealed class CheckpointArmEquivalenceTests
                 oldCheckpoint.RulesetHash, oldCheckpoint.PositionId),
             (checkpoint.ContractVersion, checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.RulesetHash, checkpoint.PositionId));
         Assert.Equal(PendingFromCursor.DeriveKey(session), queryKey);
-        if (session.Pregame is not null) return;
+        if (session.Pregame is not null) return (checkpoint, queryKey, null);
         var expected = LegacyCheckpointOracle.ReconstructOne(session);
         var actual = CampaignExercises.ReconstructOne(session, includeStreamHash: true, predecessorVerified: true, out var replayKey);
         Assert.True(queryKey == replayKey, $"{detail}: query={queryKey}, replay={replayKey}");
@@ -56,6 +56,7 @@ public sealed class CheckpointArmEquivalenceTests
         }
         else
             Assert.True(oldSelection.Key == queryKey, $"{detail}: legacy={oldSelection.Arm}, derived={queryKey}");
+        return (checkpoint, queryKey, actual);
     }
 
     [Theory]

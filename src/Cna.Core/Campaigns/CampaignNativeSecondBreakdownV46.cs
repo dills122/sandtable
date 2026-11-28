@@ -146,7 +146,7 @@ internal sealed record CampaignNativeSecondBreakdownV46(
             {
                 if (cursor.CurrentHistory[^1] is CampaignNativeReactionClosedV60 { WindowAfter: null } closure)
                     closedWindows.Add(closure.WindowId.Value);
-                cursor = cursor.NativeReactionPredecessor
+                cursor = cursor.NativeReaction?.OpenPredecessor
                     ?? throw new InvalidOperationException($"{slot.Context}Reaction predecessor is missing.");
                 continue;
             }
