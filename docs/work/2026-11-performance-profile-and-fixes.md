@@ -244,3 +244,162 @@ round-trip bytes. The full focused `BreakdownContentTests` rejection/round-trip 
 same-genesis warm p95 GREEN. Allocations scale within guard for fixed topology genesis, but CPU
 scaling RED. Prefix slope is reduced but still positive (RED); next eliminate repeated legacy
 artifact construction, which the managed baseline traced through `CampaignWorldV6Validator.IsValidCore`.
+
+## Fix 2 — stop rebuilding the legacy artifact
+
+`ContentPackArtifact.Create` now reuses a weakly held canonical artifact per immutable legacy
+content definition instance. The artifact's canonical bytes and exact SHA-256 identity were
+computed by unchanged serializer/validator on first creation; `GetCanonicalBytes()` still
+copies. Different instances (even with the same pack ID) are independently validated. This
+catches all of the repeated legacy reconstruction calls, including the one in
+`CampaignWorldV6Validator.IsValidCore`, without changing that method or the protected
+snapshot validator. `CampaignContentContext.Create` also benefits without caching per-campaign
+visibility or authority state.
+
+| Operation | 60 after fix 1 | 60 after fix 2 | 250 after fix 1 | 250 after fix 2 |
+|---|---:|---:|---:|---:|
+| Creation | 0.274 / 0.468 | 0.024 / 0.141 | 9.189 / 13.949 | 0.478 / 8.243 |
+| Seat issue + redeem | 0.548 / 0.879 | 0.025 / 0.140 | 18.381 / 25.987 | 0.128 / 14.189 |
+| First discovery | 1.000 / 1.138 | 0.123 / 0.298 | 44.338 / 39.580 | 4.123 / 10.886 |
+| Warm discovery | 0.969 / 0.827 | 0.117 / 0.186 | 44.309 / 39.619 | 4.064 / 10.589 |
+| Cold open + load | 0.205 / 0.202 | 0.012 / 0.055 | 9.191 / 13.058 | 0.063 / 6.776 |
+| Reconstruct | 0.417 / 0.374 | 0.022 / 0.072 | 18.777 / 20.091 | 0.107 / 6.841 |
+| Cold load slope (GB / CPU s per retained event) | 0.165 / 0.103 | 0.0110 / 0.0096 | not reached | 0.0426 / -0.0043* |
+| Reconstruct slope (GB / CPU s per retained event) | 0.148 / 0.099 | 0.0077 / 0.0071 | not reached | 0.0296 / -0.0596* |
+
+60 warm discovery p95 0.347 s (n=20), cold load p95 0.135 s, reconstruct p95 0.155 s
+(n=21). Medium first/warm discovery 9.340/9.279 s, still RED. Medium now accepted the first
+owner submission, adding four events; verified reconstruction succeeded. Second opening
+at reserve designation timed out at 30.101 s (1.328 GB allocated, 29.610 CPU s). *Medium slopes
+are a **two-point** difference between genesis and four retained events, not a robust fit;
+negative CPU differences are measurement variation atop ~6.8 s fixed cost, not evidence of
+negative replay work. Allocation remains proportional to prefix. 60 again measured six
+prefixes 0, 4, 10, 11, 12, 13 events and verified all five owner submissions.
+
+All matched rows for 60 after fixes 1 and 2 are digest-identical: six journal prefix evidence
+rows (every canonical field per retained record), 31 discovery rows (both seats, 20 repeated
+warm), five opening visible byte digests and 26 reconstruction hashes. Matched medium genesis
+and all discovery/reconstruct rows also match fix 1 and the original baseline. No claim about
+byte identity for medium's newly reachable post-genesis path without an equivalent baseline.
+`LegacyContentArtifactCacheTests` 3/3 (including concurrent first creation, same-ID changed
+content and defensive byte copy), `ContentCanonicalTests` 7/7 and frozen pins 1/1 passed.
+
+1,000 genesis completed after both caches: 1.852 GB / 121.314 CPU seconds, 125.187 s
+elapsed (was 32.715 GB / 139.211 CPU s after fix 1); every genesis evidence fingerprint
+identical. Fixed-map 250→1,000 growth after fix 2 is 3.87x allocation / 14.72x CPU for
+4x elements, or 1.97x allocation / 3.84x CPU per doubling. The smaller cumulative allocated
+bytes no longer explain the large CPU cost.
+
+### Residual medium managed profile after both caches
+
+Repeat the medium trace command on the fix-2 head. Captured 7.449 GB weighted sampled
+allocations (53,735 ticks), versus baseline 537.711 GB. `ContentPackV6Validator.Validate`
+was invoked 599 times, but `ValidateUncached` only twice (1.556 GB inclusive, including the
+second independently generated pack in the determinism check). Trace overhead still affects
+thread time. Top residual allocation leaves:
+
+| GB | Leaf ← representative caller chain |
+|---:|---|
+| 1.836 | `LookupTerrain` ← `Cna1979ContentCompatibilityValidator.Validate` ← `ContentPackSerializer.SerializeCanonical` ← `ContentPackV6Serializer.SerializeCanonical` ← `ContentPackV6Artifact.Create` |
+| 0.952 | `OrderedIterator.CreateOrderedEnumerable` ← `CampaignObservationEdge` constructor ← `CampaignContactOwnerMovementCut.Project` |
+| 0.646 | `SZArrayHelper.GetEnumerator` ← `LookupTerrain` ← `ContentPackV6Validator.ValidateUncached` |
+| 0.571 | `Utf8JsonWriter.Grow` ← `CampaignObservationSerializer.WriteEdges` ← `CampaignContactOwnerVisibleCutV1.Serialize` |
+| 0.450 | `CampaignObservationEdge` constructor ← `CampaignContactOwnerMovementCut.Project` ← `CampaignContactCombatSelectionCut.Project` |
+
+30,068 domain-stack samples, top leaves:
+
+| Samples | Leaf ← representative caller chain |
+|---:|---|
+| 17,926 | `Thread.PollGCWorker` ← `Buffer.BulkMoveWithWriteBarrier` ← `ImmutableDictionary.Values.MoveNext` ← `Enumerable.TryGetSingle` ← `CampaignContactAdjacencySource.Derive` ← `OnCreation` (GC safe-point; cannot attribute all to CPU) |
+| 3,969 | `SpanHelpers.SequenceEqual` ← `CampaignElementMovedV3Factory.FindEdge` predicate ← `CampaignContactAdjacencySource.Derive` |
+| 3,183 | `CampaignElementMovedV3Factory.FindEdge` predicate ← `CampaignContactAdjacencySource.Derive` ← `OnCreation` |
+| 2,177 | `CampaignContactAdjacencySource.Derive` target predicate ← `Derive` ← `OnCreation` ← `CampaignContactJournal.Initialize` |
+| 463 | `LookupTerrain` ← `Cna1979ContentCompatibilityValidator.Validate` ← `ContentPackSerializer.SerializeCanonical` ← `ContentPackArtifact.Create` cache miss |
+
+`Journal.Load` ran four times, allocating 0.253 GB and taking 38.661 s inclusive elapsed;
+`Journal.DiscoveryDraft` made 1,286 attempts, allocating 3.948 GB and taking 3.636 s inclusive.
+`movement` and `combat-selection` stages alone allocated 2.734 and 1.139 GB out of the
+4.118 GB discovery call (94.0%). This separates remaining CPU work in contact construction
+from unnecessary discovery allocation. Baseline had neither a safe cached content result nor
+cached canonical legacy artifact; both now reduce allocation without modifying evidence bytes.
+
+### Remaining hotspots requiring Core ownership coordination
+
+These proposals are measured follow-ups, **not implemented** in T9. The relevant call sites
+are outside the assigned Core edit scope; `CampaignContactJournal.cs`, `CampaignExercises*.cs`,
+`ExerciseSession.cs`, `PendingDecision.cs`, and `ExerciseCheckpoint.cs` are T3-owned.
+
+1. **Contact adjacency and occupancy index.** `src/Cna.Core/Visibility/CampaignContactAdjacencySource.cs`,
+   `Derive`, repeatedly scans opposing representations, calls `Adjacent` and then
+   `CampaignElementMovedV3Factory.FindEdge` (`src/Cna.Core/Campaigns/CampaignElementMovedV3Factory.cs`),
+   which scans the entire static edge collection by undirected endpoint pair. It also calls
+   `CampaignContactKnowledge.FindPrivateContact` (`src/Cna.Core/Visibility/CampaignContactKnowledge.cs`),
+   which scans all contacts' values by a three-part key. In a coordinated change, build a static
+   immutable endpoint-pair index per validated exact content artifact, and a per-authoritative-world
+   location/representation index; maintain the secondary contact key index alongside `Apply` and
+   `Copy`. Sort outputs in existing ordinal order and keep the same changed-representation,
+   prior/current-state, handle-allocation and duplicate-rejection semantics. The operands must be
+   scoped to their exact immutable content, world and knowledge instances, never just a world
+   version shared across different campaigns or seats. The three contact-related active method
+   leaves account for 9,329 domain samples and the associated safe-point stack for another
+   17,926; target the observed ~6.8 CPU s fixed load cost at medium and 121.3 CPU s at 1,000
+   genesis. These sample fractions are prioritization, not a predicted speedup. Preserve byte
+   equality for contact transitions, snapshot and journal reconstruction on both seats and
+   at every stage; include malformed duplicate, unchanged-world and changed-representation cases.
+2. **Lazy discovery.** `CampaignOpenSeatCatalog.CandidatesFor` in
+   `src/Cna.Core/Hosting/CampaignOpenSeatCatalog.cs` returns the legacy fallback for a null
+   pending subtype; Host `QueryOpenForSeat` therefore tries all registered stage/owned-element
+   pairs. `CampaignExercises.QueryContactOwnerMovementCut` and `QueryContactOwnerCombatCut`
+   in `src/Cna.Core/Exercises/CampaignExercises.cs`, plus the corresponding
+   `CampaignHostAdapter.QueryContactOwnerDraft` / `QueryContactCombatOwnerDraft`, currently
+   project/serialize a full visible cut before `ActionIds.Length` is checked. Add a Core-owned
+   candidate/availability query using the same admissibility checks and private action derivation,
+   before allocating canonical visible bytes. Route discovery through the lightweight query
+   in `CampaignDurableAuthorityJournal.OwnerOpeningQueries.cs`; keep actual opening and submit
+   validation on full cuts. Extend the Core catalog to narrow legacy-stage candidates from its
+   authoritative cursor (never duplicate rule gates in Host). Existing stage/element ordinal
+   order and seat authentication/visibility are mandatory. Compare broad reference discovery to
+   optimized discovery across the retained owner path, both seats and all native/legacy stage
+   forms, including empty/unsupported offerings. Up to 3.873 GB of measured medium discovery
+   allocation (94%) is in the two discarded full-draft stages; that is an upper bound on avoided
+   work, not a guaranteed speedup. The fixed verified load remains even if drafts become free.
+
+### L10b — incremental verified working set (design, not a cheap fix)
+
+`CampaignDurableAuthorityJournal.ReadVerified` opens a new connection and transaction and
+calls `Load`. `Load` reads creation/snapshot/contact/timing evidence and recomputes the genesis
+hash, reads every `accepted_steps` row in sequence, checks bounds/order/prior and record hashes,
+collects commands/events/receipts/checkpoints/contact records, recomputes the head and passes
+the entire prefix into `CampaignHostAdapter.ImportCore` / Core reconstruction. Source streams
+have an analogous verified import and auxiliary authority checks. `QueryOpenForSeat` authenticates
+and reuses the verified head from authentication when available, not a cross-call working set.
+The separate `CampaignExercises.Reconstruct` proof also reconstructs the prefix. After the
+static caches, cold 60 prefix slope is 11.0 MB and 9.6 CPU ms per retained event; extrapolating
+the short measured prefix to 600 events gives ~6.6 GB and ~5.8 CPU s **per call**, not verified
+at that length. At medium, fixed contact reconstruction dominates timing, so a verified-prefix
+cache is not the next smallest measured fix. Revisit after indexing the fixed work.
+
+Design a host-owned immutable verified working set, keyed by storage identity, campaign ID,
+schema and exact genesis/content/ruleset/timing binding, verified sequence and record hash.
+Publish a successor only after durable commit. On a trusted append-only transaction, verify
+suffix bounds/sequence/prior hashes and apply only new accepted records to the validated
+predecessor using Core deterministic replay; compare resulting checkpoint/contact evidence and
+head hash before reuse. Keep the canonical full reconstruction and cold `ReadVerified` as the
+independent proof/audit path. Authenticate seat and derive fresh scoped visible choices on every
+call; never cache a visible cut solely by campaign version/hash. Bounded lifetime, no stale
+version on conflict or failed append, and no model/remote I/O in authoritative logic.
+
+**Do not simply trust a stored head hash to skip prefix validation.** A changed old SQLite row
+with unchanged header must still be detected (existing tamper tests). Use a verified working-set
+lifetime with an explicit backend mutation/revision guarantee, invalidate on external writes,
+rollback, reopen, revision mismatch, different storage identity or schema, and fall back to full
+validation whenever that guarantee cannot be established. In SQLite this needs a coherent
+connection/transaction and mutation detection (not reusing `PRAGMA data_version` across fresh
+handles); in Marten use its committed optimistic revision and verified append-only evidence.
+Test earlier-record tampering with unchanged header, truncated/forked prefixes, genesis/timing
+changes, duplicate sequence, concurrent writes and rejected submissions against full replay.
+Preserve EVT-001, evidence caps, source auxiliary verification, and original full replay errors.
+
+Targeted after both caches: `TurnBoundaryIntegrationTests` 21/21 (including pre-rollover byte
+pin), `NativeReactionPendingTests` 26/26, Host `*OpenForSeat*` 3/3 and
+`*FreshHttpCampaignReachesTurnTwoCheckpoint*` 1/1 passed. No full local solution gate.

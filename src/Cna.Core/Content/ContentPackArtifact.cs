@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 
 namespace Cna.Core.Content;
@@ -56,6 +57,10 @@ public sealed class InvalidContentPackException : Exception
 
 public sealed class ContentPackArtifact
 {
+    // The sealed definition defensively copies all content collections. Keep one canonical
+    // artifact/hash for each exact immutable instance; no pack-ID or structural-hash aliasing.
+    // The weak key permits unused content and its canonical bytes to be collected together.
+    private static readonly ConditionalWeakTable<ContentPackDefinition, Lazy<ContentPackArtifact>> Artifacts = new();
     private readonly byte[] canonicalBytes;
 
     private ContentPackArtifact(ContentPackDefinition definition, byte[] canonicalBytes)
@@ -79,9 +84,8 @@ public sealed class ContentPackArtifact
     public static ContentPackArtifact Create(ContentPackDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        return new ContentPackArtifact(
-            definition,
-            ContentPackSerializer.SerializeCanonical(definition));
+        return Artifacts.GetValue(definition, static value => new Lazy<ContentPackArtifact>(
+            () => new ContentPackArtifact(value, ContentPackSerializer.SerializeCanonical(value)))).Value;
     }
 
     public byte[] GetCanonicalBytes() => canonicalBytes.ToArray();
