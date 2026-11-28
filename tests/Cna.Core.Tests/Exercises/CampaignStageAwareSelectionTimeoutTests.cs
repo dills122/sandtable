@@ -45,8 +45,8 @@ public sealed class CampaignStageAwareSelectionTimeoutTests
             session.Pending switch
             {
                 SecondBreakdownPending => session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)!,
-                StageEntryBreakdownPending => session.CurrentStageEntryMoveWorld ?? session.CurrentStageEntryReserveWorld!,
-                StageEntrySecondBreakdownPending => session.CurrentStageEntrySecondMoveWorld ?? session.CurrentStageEntrySecondReserveWorld!,
+                StageEntryBreakdownPending => session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)!,
+                StageEntrySecondBreakdownPending => session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)!,
                 ThirdStageBreakdownPending => session.CurrentThirdStageMoveWorld ?? session.CurrentThirdStageReserveWorld!,
                 ThirdStageSecondBreakdownPending => session.CurrentThirdStageSecondMoveWorld ?? session.CurrentThirdStageSecondReserveWorld!,
                 _ => throw new InvalidOperationException(),

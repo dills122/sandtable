@@ -7,9 +7,9 @@ responsibility; it does not imply a deployed service or implemented mechanic.
 `PendingFromCursor` names the internal exercise sequence resolver. `CheckpointKey` names the
 history-derived occurrence/mechanic used by checkpoint and replay dispatch; `CheckpointDispatch`
 binds that key to its retained payload. `OccurrenceEventStore` names an in-memory immutable map
-of retained events, predecessors, and associated in-memory state or World, with
-`OccurrenceEventAddress` distinguishing shared turn
-families by turn and position. `PendingDecision` names an in-memory pending cut and its predecessor,
+of retained events, predecessors, and associated in-memory state or World. Stage 1 second-side and
+both Stage 2 role families use their own `CheckpointOccurrence` keys; `OccurrenceEventAddress`
+distinguishes shared turn families by turn and position. `PendingDecision` names an in-memory pending cut and its predecessor,
 not a new Chronicle event or transport contract.
 
 **OpenCodeReview (OCR)** names optional external PR-review tooling, not a Sandtable product,

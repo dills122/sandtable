@@ -27,9 +27,9 @@ public sealed class NativeReactionPendingTests
 
     internal static ExerciseSession OpenWindowFixture() => Open(1, true).Window;
 
-    internal static ExerciseSession ReactionHeadFixture(string headKind)
+    internal static ExerciseSession ReactionHeadFixture(string headKind, int stage = 1, bool second = true)
     {
-        var opened = Open(1, true);
+        var opened = Open(stage, second);
         if (headKind == "trigger") return opened.Window;
         var move = Candidates(opened.Window, opened.Reactor).OfType<MoveReactingElementAction>().First();
         var moved = Accept(opened.Window, opened.Reactor, move);
@@ -261,8 +261,8 @@ public sealed class NativeReactionPendingTests
     private static CampaignWorldSnapshotV6 MovementWorld(ExerciseSession session, int stage, bool second) => (stage, second) switch
     {
         (1, _) => session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move)!,
-        (2, false) => session.CurrentStageEntryMoveWorld!,
-        (2, true) => session.CurrentStageEntrySecondMoveWorld!,
+        (2, false) => session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)!,
+        (2, true) => session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move)!,
         (3, false) => session.CurrentThirdStageMoveWorld!,
         _ => session.CurrentThirdStageSecondMoveWorld!,
     };

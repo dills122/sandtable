@@ -105,18 +105,18 @@ public sealed class CampaignStageEntryCursorContractTests
         Assert.Equal(2, fleetRepair.ToOrder().OperationStage);
 
         session = CloseOutStageEntrySide(session, holderAudience, holderElementId, isSecondSide: false);
-        Assert.NotNull(session.CurrentStageEntryAssault);
-        Assert.True(session.CurrentStageEntryAssault!.PostCombatPasses.Count > 0);
-        Assert.Equal(weather.ResultRandomCursor, session.CurrentStageEntryCombatDecision!.RandomState.NextByteCursor);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
+        Assert.Equal(weather.ResultRandomCursor, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!.RandomState.NextByteCursor);
         Assert.Equal(weather.ResultRandomCursor, ExerciseSession.SecondAssaultFrame(
-            session.CurrentStageEntryCombatDecision, session.CurrentSnapshot, session.CurrentHistory).RandomState.NextByteCursor);
+            session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!, session.CurrentSnapshot, session.CurrentHistory).RandomState.NextByteCursor);
 
         session = CloseOutStageEntrySide(session, otherAudience, otherElementId, isSecondSide: true);
-        Assert.NotNull(session.CurrentStageEntrySecondAssault);
-        Assert.True(session.CurrentStageEntrySecondAssault!.PostCombatPasses.Count > 0);
-        Assert.Equal(weather.ResultRandomCursor, session.CurrentStageEntrySecondCombatDecision!.RandomState.NextByteCursor);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
+        Assert.Equal(weather.ResultRandomCursor, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)!.RandomState.NextByteCursor);
 
-        var realPredecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var realPredecessor = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var predecessorPosition = Cna1979LandSequenceV4.CreateTurn(gameTurn)
             .Single(value => value.PositionId == realPredecessor.PositionId);
         Assert.Equal(2, predecessorPosition.OperationStage);

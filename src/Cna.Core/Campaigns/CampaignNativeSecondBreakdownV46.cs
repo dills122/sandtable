@@ -49,23 +49,23 @@ internal sealed record CampaignNativeSecondBreakdownV46(
 
     private static readonly Slot StageEntrySlot = new(
         "Stage Entry ",
-        session => session.CurrentStageEntryMovementCompletion,
-        session => session.CurrentStageEntryBreakdown is not null,
-        session => session.StageEntryMovementCompletionPredecessor,
+        session => session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion),
+        session => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown) is not null,
+        session => session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion),
         CampaignExercises.StageEntryOrders,
         CampaignExercises.QueryStageEntryMovementSource,
-        cursor => cursor.StageEntryMovePredecessor,
-        cursor => cursor.CurrentStageEntryMoveWorld);
+        cursor => cursor.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move),
+        cursor => cursor.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move));
 
     private static readonly Slot StageEntrySecondSlot = new(
         "Stage Entry second-side ",
-        session => session.CurrentStageEntrySecondMovementCompletion,
-        session => session.CurrentStageEntrySecondBreakdown is not null,
-        session => session.StageEntrySecondMovementCompletionPredecessor,
+        session => session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion),
+        session => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown) is not null,
+        session => session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion),
         CampaignExercises.StageEntryOrders,
         CampaignExercises.QueryStageEntrySecondMovementSource,
-        cursor => cursor.StageEntrySecondMovePredecessor,
-        cursor => cursor.CurrentStageEntrySecondMoveWorld);
+        cursor => cursor.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move),
+        cursor => cursor.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move));
 
     private static readonly Slot ThirdStageSlot = new(
         "Stage 3 ",

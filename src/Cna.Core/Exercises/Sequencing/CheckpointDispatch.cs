@@ -46,13 +46,14 @@ internal static class CheckpointDispatch
             var retained = session.RetainedTurnEvent(key);
             return (retained?.Predecessor, retained?.Event);
         }
-        if (key.Occurrence is CheckpointOccurrence.Second or CheckpointOccurrence.Stage2Preamble or CheckpointOccurrence.Stage3Preamble
+        if (key.Occurrence is CheckpointOccurrence.Second or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
+            or CheckpointOccurrence.Stage2Preamble or CheckpointOccurrence.Stage3Preamble
             || key.Mechanic == CheckpointMechanic.NativeReaction
             || key.Mechanic == CheckpointMechanic.Move && session.CurrentHistory[^1] is CampaignNativeSecondMoveV44 { ReactionWindow: not null })
         {
             var retained = session.RetainedEvents.Find(key);
             // The runtime payload and its independently retained wire head must agree.
-            if (key.Occurrence == CheckpointOccurrence.Second)
+            if (key.Occurrence is CheckpointOccurrence.Second or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond)
             {
                 if (key.Mechanic == CheckpointMechanic.CombatSelection
                     && (retained?.State is not CampaignNativeSecondCombatDecisionStateV47 selection
@@ -67,24 +68,6 @@ internal static class CheckpointDispatch
         }
         return key switch
         {
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault } =>
-                (session.StageEntrySecondAssaultPredecessor, session.CurrentStageEntrySecondAssault is { Events.Count: > 0 } runtime ? runtime.Events[^1] : null),
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.NoAttack } =>
-                (session.StageEntrySecondNoAttackPredecessor, session.CurrentStageEntrySecondNoAttackCompletion),
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection } =>
-                (session.StageEntrySecondCombatSelectionPredecessor, session.CurrentStageEntrySecondCombatDecision?.Decision),
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown } =>
-                (session.StageEntrySecondBreakdownPredecessor, session.CurrentStageEntrySecondBreakdown),
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.MovementCompletion } =>
-                (session.StageEntrySecondMovementCompletionPredecessor, session.CurrentStageEntrySecondMovementCompletion),
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Move } =>
-                (session.StageEntrySecondMovePredecessor, session.CurrentStageEntrySecondMove),
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Reserve } =>
-                (session.StageEntrySecondReservePredecessor, session.CurrentStageEntrySecondReserve),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Assault } =>
-                (session.StageEntryAssaultPredecessor, session.CurrentStageEntryAssault is { Events.Count: > 0 } runtime ? runtime.Events[^1] : null),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.NoAttack } =>
-                (session.StageEntryNoAttackPredecessor, session.CurrentStageEntryNoAttackCompletion),
             { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown } =>
                 (session.ThirdStageSecondBreakdownPredecessor, session.CurrentThirdStageSecondBreakdown),
             { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.MovementCompletion } =>
@@ -113,16 +96,6 @@ internal static class CheckpointDispatch
                 (session.ThirdStageMovePredecessor, session.CurrentThirdStageMove),
             { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Reserve } =>
                 (session.ThirdStageReservePredecessor, session.CurrentThirdStageReserve),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } =>
-                (session.StageEntryCombatSelectionPredecessor, session.CurrentStageEntryCombatDecision?.Decision),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown } =>
-                (session.StageEntryBreakdownPredecessor, session.CurrentStageEntryBreakdown),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.MovementCompletion } =>
-                (session.StageEntryMovementCompletionPredecessor, session.CurrentStageEntryMovementCompletion),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Move } =>
-                (session.StageEntryMovePredecessor, session.CurrentStageEntryMove),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Reserve } =>
-                (session.StageEntryReservePredecessor, session.CurrentStageEntryReserve),
             { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.PostCombatPass } =>
                 (session.PostCombatPassPredecessor, session.CurrentPostCombatPass),
             { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.TruckConvoyPass } =>

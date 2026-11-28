@@ -134,8 +134,9 @@ full HTTP play or a six-turn Runner. The sequence executor now selects checkpoin
 reconstruction payloads by a shared history-derived occurrence/mechanic key (S4). S5a retains
 preamble, turn-boundary, successor-turn and native Reaction events in an immutable occurrence-keyed
 store. S5b moves the Stage 1 second-side family into that store, including the
-associated in-memory runtime state and World. Later-stage families, legacy tails, and direct
-runtime routing remain to migrate.
+associated in-memory runtime state and World. S5c adds both Stage 2 role families, retaining
+their opening Move World separately from subsequent native Reaction updates. Stage 3 families,
+legacy tails, and direct runtime routing remain to migrate.
 
 The historical [October 24 baseline evidence matrix](docs/work/reviews/2026-10-24-rc-baseline-evidence.md)
 separates these paths from original P01 certification and remaining release gates.

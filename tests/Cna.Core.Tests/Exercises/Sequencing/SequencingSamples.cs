@@ -134,7 +134,7 @@ internal static class SequencingScenarios
         session = StageEntrySide(r, session, otherAud, second: true, completionOnly);
 
         // Stage 3 preamble + first side (S3-1..S3-3)
-        var terminal = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var terminal = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var declared3 = CampaignNativeInitiativeDeclarationV49.Create(terminal, holder, actFirst: true, gameTurn, terminal.StateVersion);
         session = r.Rec("op3.initiative-declaration", session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, declared3, session.CurrentContacts.AdvanceInitiativeDeclaration(declared3)));
         var initial = session.CurrentSnapshot.RandomState;

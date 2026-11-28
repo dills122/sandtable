@@ -126,21 +126,21 @@ public sealed class CampaignStageThreeEntryVerificationTests
         // Post Combat Passes. Core-level direct dispatch only -- no Host
         // wiring exists yet for any of this.
         session = CloseOutStageEntrySide(session, holderAudience, holderElementId, isSecondSide: false);
-        Assert.NotNull(session.CurrentStageEntryAssault);
-        Assert.True(session.CurrentStageEntryAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
 
         // Stage 2's own SECOND-acting-side close-out -- the exact fact this
         // test exists to drive to, for real, for the first time.
         session = CloseOutStageEntrySide(session, otherAudience, otherElementId, isSecondSide: true);
-        Assert.NotNull(session.CurrentStageEntrySecondAssault);
-        Assert.True(session.CurrentStageEntrySecondAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
 
         // The real terminal: Stage 2's own second-acting side's last Post
         // Combat Pass (Patrol), at Operation Stage 2 -- not hand-built, not
         // synthetic. This is the exact fact
         // CampaignNativeInitiativeDeclarationV49.Create's predecessor switch
         // must match, unchanged, to proceed into Operation Stage 3.
-        var realPredecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var realPredecessor = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var predecessorPosition = Cna1979LandSequenceV4.CreateTurn(gameTurn)
             .Single(value => value.PositionId == realPredecessor.PositionId);
         Assert.Equal(2, predecessorPosition.OperationStage);

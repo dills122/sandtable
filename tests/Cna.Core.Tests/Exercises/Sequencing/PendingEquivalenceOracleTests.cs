@@ -64,7 +64,7 @@ public sealed class PendingEquivalenceOracleTests
 
     [Theory]
     [InlineData(nameof(StageEntryWeatherPending), "CurrentInitiativeDeclaration")]
-    [InlineData(nameof(StageEntryMovePending), nameof(ExerciseSession.CurrentStageEntryReserve))]
+    [InlineData(nameof(StageEntryMovePending), "CurrentStageEntryReserve")]
     public void EarlierFieldCannotChangeHistoryDerivedPending(string typeName, string field)
     {
         var session = PendingFixtures.All.Single(pair => pair.Key.Name == typeName).Value();
@@ -79,9 +79,9 @@ public sealed class PendingEquivalenceOracleTests
     public void EarlierOperationStagePayloadCannotChangePending()
     {
         var session = PendingFixtures.All[typeof(ThirdStageSecondReservePending)]();
-        Assert.NotNull(session.CurrentStageEntryAssault);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
         var clone = SessionTamper.Clone(session);
-        SessionTamper.Set(clone, nameof(ExerciseSession.CurrentStageEntryAssault), null);
+        SessionTamper.Set(clone, "CurrentStageEntryAssault", null);
         Assert.Equal(session.Pending, clone.Pending);
         Assert.Equal(PendingFromCursor.Derive(session), PendingFromCursor.Derive(clone));
     }

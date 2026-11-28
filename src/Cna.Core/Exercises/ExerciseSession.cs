@@ -737,9 +737,9 @@ public sealed partial class ExerciseSession
             return WithThirdStageAssaultEvent(campaignEvent, contacts);
         if (RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
             throw new InvalidOperationException("Stage 3 assault runtime is not open.");
-        if (CurrentStageEntrySecondAssault is not null)
+        if (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null)
             return WithStageEntrySecondAssaultEvent(campaignEvent, contacts);
-        if (CurrentStageEntryAssault is not null)
+        if (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null)
             return WithStageEntryAssaultEvent(campaignEvent, contacts);
         if (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null)
             return WithSecondAssaultEvent(campaignEvent, contacts);
@@ -1051,8 +1051,8 @@ public sealed partial class ExerciseSession
             ? (CurrentThirdStageSecondAssault is { IsSecondSideFinish: false } ? CurrentThirdStageSecondAssault : null) :
         RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null
             ? (CurrentThirdStageAssault is { IsSecondSideFinish: false } ? CurrentThirdStageAssault : null) :
-        (CurrentStageEntrySecondAssault is { IsSecondSideFinish: false } ? CurrentStageEntrySecondAssault : null)
-            ?? (CurrentStageEntryAssault is { IsSecondSideFinish: false } ? CurrentStageEntryAssault : null)
+        (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) : null)
+            ?? (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) : null)
             ?? (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) : null)
             ?? firstSideRepeatAssault;
     internal CampaignNativeRepeatAssaultRuntime? ActiveThirdStageAssault =>
@@ -1085,7 +1085,7 @@ public sealed partial class ExerciseSession
         var ready = previous == CheckpointMechanic.Invalid
             ? occurrence == CheckpointOccurrence.Stage2Preamble
                 ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { PostCombatPasses.Count: > 0 }
-                : CurrentStageEntrySecondAssault is { PostCombatPasses.Count: > 0 }
+                : RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { PostCombatPasses.Count: > 0 }
             : RetainedEvents.Find(new CheckpointKey(occurrence, previous))?.Event is not null;
         if (!ready || stage != (occurrence == CheckpointOccurrence.Stage2Preamble ? 2 : 3)
             || RetainedEvents.Find(key) is not null || prior != CurrentContacts.AuthorityVersion
@@ -1460,223 +1460,94 @@ public sealed partial class ExerciseSession
         return successor;
     }
 
-    // MTS-TASK-005 (2026-11-22): the new stage's own first-acting-side Reserve
-    // Designation, entered from the six-event preamble chain's terminal
-    // (retained Stage 2 Fleet Repair). Reuses CampaignNativeSecondReserveV43
-    // unchanged -- the type is role-as-data generic as of #518's refactor, so
-    // this is a new occurrence of the same event type, not a new one. A
-    // distinct ExerciseSession slot is required because CurrentSecondReserve
-    // is already permanently bound to Stage 1's second acting side by the
-    // time this stage's preamble can even complete, and no field in this
-    // class is ever reset once set.
-    internal CampaignNativeSecondReserveV43? CurrentStageEntryReserve { get; private set; }
-    internal CampaignWorldSnapshotV6? CurrentStageEntryReserveWorld { get; private set; }
-    internal ExerciseSession? StageEntryReservePredecessor { get; private set; }
-
-    internal ExerciseSession WithStageEntryReserve(CampaignNativeSecondReserveV43 reserve,
-        CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
+    // Stage 2 owns two independent occurrences of the shared event types.
+    // Their entry gates differ, but each event advances its own retained cut.
+    internal ExerciseSession WithStageEntryEvent(CheckpointOccurrence occurrence, object campaignEvent,
+        CampaignContactJournal contacts, CampaignWorldSnapshotV6? world = null)
     {
-        ArgumentNullException.ThrowIfNull(reserve);
-        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(campaignEvent);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair) is null || CurrentStageEntryReserve is { Completed: true }
-            || reserve.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != reserve.StateVersion
-            || reserve.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
-            throw new InvalidOperationException("Stage Entry Reserve must advance its retained World and contact cut.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryReservePredecessor = this;
-        successor.CurrentStageEntryReserve = reserve;
-        successor.CurrentStageEntryReserveWorld = world;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(reserve);
-        return successor;
+        if (occurrence is not (CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond))
+            throw new ArgumentOutOfRangeException(nameof(occurrence));
+        var label = occurrence == CheckpointOccurrence.StageEntry ? "Stage Entry" : "Stage Entry second-side";
+        CheckpointMechanic mechanic;
+        switch (campaignEvent)
+        {
+            case CampaignNativeSecondReserveV43 reserve:
+                ArgumentNullException.ThrowIfNull(world);
+                if ((occurrence == CheckpointOccurrence.StageEntry
+                        ? RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair) is null
+                        : RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not { PostCombatPasses.Count: > 0 })
+                    || RetainedEvent<CampaignNativeSecondReserveV43>(occurrence, CheckpointMechanic.Reserve) is { Completed: true }
+                    || reserve.PriorStateVersion != CurrentContacts.AuthorityVersion
+                    || contacts.AuthorityVersion != reserve.StateVersion
+                    || reserve.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
+                    throw new InvalidOperationException($"{label} Reserve must advance its retained World and contact cut.");
+                mechanic = CheckpointMechanic.Reserve;
+                break;
+            case CampaignNativeSecondMoveV44 movement:
+                ArgumentNullException.ThrowIfNull(world);
+                if (movement.PriorStateVersion != CurrentContacts.AuthorityVersion
+                    || contacts.AuthorityVersion != movement.StateVersion
+                    || movement.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
+                    throw new InvalidOperationException($"{label} Movement must advance its retained World and contact cut.");
+                mechanic = CheckpointMechanic.Move;
+                break;
+            case CampaignNativeSecondMovementCompletedV45 completed:
+                if (completed.PriorStateVersion != CurrentContacts.AuthorityVersion
+                    || contacts.AuthorityVersion != completed.StateVersion)
+                    throw new InvalidOperationException($"{label} Movement completion must advance its retained cut.");
+                mechanic = CheckpointMechanic.MovementCompletion;
+                break;
+            case CampaignNativeSecondBreakdownV46 breakdown:
+                if (RetainedEvent<CampaignNativeSecondBreakdownV46>(occurrence, CheckpointMechanic.Breakdown) is not null
+                    || RetainedEvent<CampaignNativeSecondMovementCompletedV45>(occurrence, CheckpointMechanic.MovementCompletion) is null
+                    || breakdown.PriorStateVersion != CurrentContacts.AuthorityVersion
+                    || contacts.AuthorityVersion != breakdown.StateVersion)
+                    throw new InvalidOperationException($"{label} Breakdown must advance its retained cut once.");
+                mechanic = CheckpointMechanic.Breakdown;
+                break;
+            default:
+                throw new ArgumentException("Unsupported Stage Entry occurrence event.", nameof(campaignEvent));
+        }
+        return WithRetainedEvent(new CheckpointKey(occurrence, mechanic), campaignEvent, contacts, world);
     }
 
-    // MTS-TASK-005/006 (2026-11-22): the new stage's own first-acting-side
-    // Movement + Movement Completion, entered from this stage's own
-    // completed Reserve Designation (CurrentStageEntryReserve) instead of
-    // the first side's own Reserve/Post Combat Pass. Reuses
-    // CampaignNativeSecondMoveV44/CampaignNativeSecondMovementCompletedV45
-    // unchanged -- both are already role-as-data generic (#518) and their
-    // predecessor switches already match on CampaignNativeSecondReserveV43/
-    // CampaignNativeSecondMoveV44 by type alone, not by which ExerciseSession
-    // slot holds them, so no change was needed there (confirmed by reading
-    // CampaignNativeSecondMoveV44.Source/.Create and
-    // CampaignNativeSecondMovementCompletedV45.Create directly). A distinct
-    // slot is required for the same reason CurrentStageEntryReserve needed
-    // one: CurrentSecondMove/CurrentSecondMovementCompletion are already
-    // permanently bound to Stage 1's second acting side, and no field on
-    // this class is ever reset once set.
-    internal CampaignNativeSecondMoveV44? CurrentStageEntryMove { get; private set; }
-    internal CampaignWorldSnapshotV6? CurrentStageEntryMoveWorld { get; private set; }
-    internal ExerciseSession? StageEntryMovePredecessor { get; private set; }
-    internal CampaignNativeSecondMovementCompletedV45? CurrentStageEntryMovementCompletion { get; private set; }
-    internal ExerciseSession? StageEntryMovementCompletionPredecessor { get; private set; }
-
-    internal ExerciseSession WithStageEntryMovementCompletion(CampaignNativeSecondMovementCompletedV45 completed,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(completed);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (completed.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != completed.StateVersion)
-            throw new InvalidOperationException("Stage Entry Movement completion must advance its retained cut.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryMovementCompletionPredecessor = this;
-        successor.CurrentStageEntryMovementCompletion = completed;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(completed);
-        return successor;
-    }
-
-    internal ExerciseSession WithStageEntryMove(CampaignNativeSecondMoveV44 movement,
-        CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(movement);
-        ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (movement.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != movement.StateVersion
-            || movement.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
-            throw new InvalidOperationException("Stage Entry Movement must advance its retained World and contact cut.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryMovePredecessor = this;
-        successor.CurrentStageEntryMove = movement;
-        successor.CurrentStageEntryMoveWorld = world;
-        if (movement.ReactionWindow is not null)
-            successor.RetainedEvents = RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move),
-                new(movement, this, world));
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(movement);
-        return successor;
-    }
-
-    // MTS-TASK-005/006 (2026-11-23): the new stage's own first-acting-side
-    // Breakdown, entered from this stage's own completed Movement Completion
-    // (CurrentStageEntryMovementCompletion) instead of the first side's.
-    // Reuses CampaignNativeSecondBreakdownV46's event payload/contract
-    // unchanged, but -- unlike V43/V44/V45 -- V46.Create(ExerciseSession)
-    // reads named session fields directly (CurrentSecondMovementCompletion,
-    // SecondMovementCompletionPredecessor, SecondMovePredecessor,
-    // CurrentSecondMoveWorld) rather than taking its predecessor by type, so
-    // it cannot be reused as-is for this stage's own slots (confirmed by
-    // reading CampaignNativeSecondBreakdownV46.Create directly). Added
-    // CampaignNativeSecondBreakdownV46.CreateForStageEntry, a duplicate of
-    // Create with those four reads substituted for their Stage Entry
-    // equivalents -- mirroring the per-generation duplication this codebase
-    // already uses at the CampaignExercises layer (QuerySecondXxx/
-    // QueryStageEntryXxx), rather than introducing new delegate-based
-    // parameterization for a single call site.
-    internal CampaignNativeSecondBreakdownV46? CurrentStageEntryBreakdown { get; private set; }
-    internal ExerciseSession? StageEntryBreakdownPredecessor { get; private set; }
-
-    internal ExerciseSession WithStageEntryBreakdown(CampaignNativeSecondBreakdownV46 completed,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(completed);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntryBreakdown is not null || CurrentStageEntryMovementCompletion is null
-            || completed.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != completed.StateVersion)
-            throw new InvalidOperationException("Stage Entry Breakdown must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryBreakdownPredecessor = this;
-        successor.CurrentStageEntryBreakdown = completed;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(completed);
-        return successor;
-    }
-
-    // MTS-TASK-005/006 (2026-11-23): the new stage's own first-acting-side
-    // Combat Decision, entered from this stage's own completed Breakdown
-    // (CurrentStageEntryBreakdown) instead of the #394 second side's.
-    // Unlike V46 (Breakdown), CampaignNativeSecondCombatDecisionStateV47's
-    // own Select factory already takes world/position/turnFacts/randomState
-    // as explicit parameters rather than reading session fields directly
-    // (confirmed by reading CampaignNativeSecondCombatDecisionV47.Select
-    // directly), so it needed no new entry point on the native class
-    // itself -- only this stage's own ExerciseSession slot, same reason
-    // every prior Stage Entry slot needed one. SecondAssaultFrame (used
-    // below, unchanged) is likewise already parameterized by the decision/
-    // turnFacts/history passed in, not by session field name.
-    //
-    // Accepting the decision immediately spins up CurrentStageEntryAssault
-    // (mirroring WithSecondCombatSelection exactly). The follow-up slice
-    // (see WithStageEntryAssaultEvent below) found most of the ~15
-    // pre-existing CampaignExercises call sites that ternary on
-    // CurrentSecondAssault don't need per-site changes at all: the
-    // Barrage-through-Custody methods dispatch generically through the
-    // CurrentRepeatAssault computed property, which now resolves to
-    // CurrentStageEntryAssault first. Only the later-tier methods that
-    // bypass that property on purpose (Reserve Release onward) needed
-    // explicit new branches.
-    internal CampaignNativeSecondCombatDecisionStateV47? CurrentStageEntryCombatDecision { get; private set; }
-    internal ExerciseSession? StageEntryCombatSelectionPredecessor { get; private set; }
-
+    // Keep runtime-owned successors and routing separate from the event-only storage.
     internal ExerciseSession WithStageEntryCombatSelection(CampaignNativeSecondCombatDecisionStateV47 selected,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntryBreakdown is null || CurrentStageEntryCombatDecision is not null
+        if (RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown) is null
+            || RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not null
             || selected.Decision.PriorStateVersion != CurrentContacts.AuthorityVersion
             || contacts.AuthorityVersion != selected.StateVersion)
             throw new InvalidOperationException("Stage Entry Combat selection must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryCombatSelectionPredecessor = this;
-        successor.CurrentStageEntryCombatDecision = selected;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(selected.Decision);
-        successor.CurrentStageEntryAssault = CampaignNativeRepeatAssaultRuntime.ReplaySecond(
+        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection),
+            selected.Decision, contacts, state: selected);
+        var runtime = CampaignNativeRepeatAssaultRuntime.ReplaySecond(
             SecondAssaultFrame(selected, CurrentSnapshot, CurrentHistory), Context, contacts,
             successor.CurrentHistory, []);
+        successor.RetainedEvents = successor.RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
+            new(null, null, State: runtime));
         return successor;
     }
 
-    // The new stage's own V14-V26 assault stages after its V47 selection --
-    // same shape as CurrentSecondAssault, a distinct slot for the same
-    // already-established reason (CurrentSecondAssault is permanently bound
-    // to Stage 1's second acting side). Created above as soon as the
-    // decision is accepted (matching WithSecondCombatSelection's own
-    // behavior), but not yet advanced past zero events by anything in this
-    // slice -- see the remarks above WithStageEntryCombatSelection.
-    internal CampaignNativeRepeatAssaultRuntime? CurrentStageEntryAssault { get; private set; }
-    internal ExerciseSession? StageEntryAssaultPredecessor { get; private set; }
-
-    // MTS-TASK-005/006 follow-up (2026-11-23, docs/work/plans/2026-11-23-mts-task-005-006-stage-entry-assault.md):
-    // the Stage Entry counterpart to WithSecondAssaultEvent, same shape,
-    // writing CurrentStageEntryAssault instead of CurrentSecondAssault. This
-    // is the half of the fix that lets the ~10 Barrage-through-Custody
-    // submit/complete methods (CampaignExercises.cs) pick up this stage's
-    // own assault generically: they all read the CurrentRepeatAssault
-    // computed property below (now extended to resolve to
-    // CurrentStageEntryAssault first) rather than their own per-call-site
-    // ternary, so they needed no changes themselves once that property and
-    // WithRepeatAssaultEvent's own dispatch (below) both learned about this
-    // slot. Any later-tier method that still reads CurrentSecondAssault
-    // explicitly (not through CurrentRepeatAssault) -- e.g.
-    // QueryNativeReserveReleaseState's own `?.Release` check, which
-    // deliberately bypasses CurrentRepeatAssault's IsSecondSideFinish guard
-    // -- still needs its own explicit CurrentStageEntryAssault branch; see
-    // the doc for the full accounting of which methods are which.
     internal ExerciseSession WithStageEntryAssaultEvent(object campaignEvent,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(campaignEvent);
         ArgumentNullException.ThrowIfNull(contacts);
-        var runtime = CurrentStageEntryAssault!.Advance(campaignEvent);
+        var runtime = RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)!.Advance(campaignEvent);
         if (runtime.Contacts.AuthorityVersion != contacts.AuthorityVersion
             || runtime.Contacts.Records.Count != contacts.Records.Count
             || runtime.Contacts.Records.Zip(contacts.Records)
                 .Any(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)))
             throw new InvalidOperationException(
                 "Stage Entry assault step differs from its retained replay.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryAssaultPredecessor = this;
-        successor.CurrentStageEntryAssault = runtime;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(campaignEvent);
+        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
+            campaignEvent, contacts, state: runtime);
         if (campaignEvent is CampaignNativeCombatSettlementV24)
             successor.CurrentAmmunitionLedger = CurrentAmmunitionLedger is { } seed
                 ? CampaignCombatAmmunitionLedgerV1.FromAcceptedEvents(seed, new object[] { runtime.Result! })
@@ -1684,229 +1555,62 @@ public sealed partial class ExerciseSession
         return successor;
     }
 
-    internal CampaignNativeCombatNoAttackCompletionV13? CurrentStageEntryNoAttackCompletion { get; private set; }
-    internal ExerciseSession? StageEntryNoAttackPredecessor { get; private set; }
-
-    // Stage Entry counterpart to WithSecondNoAttack, same shape, writing
-    // CurrentStageEntryAssault/CurrentStageEntryNoAttackCompletion instead of
-    // CurrentSecondAssault/CurrentSecondNoAttackCompletion.
-    // CampaignNativeCombatNoAttackCompletionV13 needs no change here either,
-    // same reasoning as WithSecondNoAttack's own remarks.
     internal ExerciseSession WithStageEntryNoAttack(CampaignNativeCombatNoAttackCompletionV13 completion,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(completion);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntryCombatDecision is not { } selected || CurrentStageEntryNoAttackCompletion is not null
+        if (RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not { } selected
+            || RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack) is not null
             || completion.PriorStateVersion != selected.StateVersion
             || contacts.AuthorityVersion != completion.StateVersion)
             throw new InvalidOperationException("Stage Entry no-attack completion must advance its retained cut once.");
-        var runtime = (CurrentStageEntryAssault
+        var runtime = (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)
             ?? throw new InvalidOperationException("Stage Entry no-attack completion lacks its stage chain."))
             .Advance(completion);
         if (runtime.Contacts.AuthorityVersion != contacts.AuthorityVersion)
             throw new InvalidOperationException("Stage Entry no-attack completion differs from its retained replay.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryNoAttackPredecessor = this;
-        successor.StageEntryAssaultPredecessor = this;
-        successor.CurrentStageEntryAssault = runtime;
-        successor.CurrentStageEntryNoAttackCompletion = completion;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(completion);
+        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack),
+            completion, contacts);
+        successor.RetainedEvents = successor.RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
+            new(completion, this, State: runtime));
         return successor;
     }
-
-    // MTS-TASK-006 (2026-11-23): the new stage's own SECOND acting side's
-    // Reserve Designation, entered from this stage's own first acting
-    // side's completed chain (CurrentStageEntryAssault's terminal
-    // PostCombatPasses entry) instead of the six-event preamble chain's
-    // terminal event -- the direct, side-generic analogue of how #394's
-    // second side was entered from the first side's own singular
-    // CurrentPostCombatPass (see
-    // docs/work/plans/2026-11-22-stage-entry-bridge-design-options.md's
-    // "actually-relevant precedent" section: CampaignNativePostCombatPassV42's
-    // own `next` position is already fully generic/catalog-driven via
-    // Cna1979LandSequenceV4.GetNext, and CampaignNativeSecondReserveV43's
-    // predecessor switch already accepts that type regardless of which
-    // ExerciseSession slot it came from). Reuses CampaignNativeSecondReserveV43
-    // unchanged -- same reasoning as CurrentStageEntryReserve above, this is a
-    // fourth occurrence of the same event type. A distinct slot is required
-    // for the same reason every prior Stage Entry slot needed one:
-    // CurrentStageEntryReserve is already permanently bound to this stage's
-    // first acting side, and no field on this class is ever reset once set.
-    internal CampaignNativeSecondReserveV43? CurrentStageEntrySecondReserve { get; private set; }
-    internal CampaignWorldSnapshotV6? CurrentStageEntrySecondReserveWorld { get; private set; }
-    internal ExerciseSession? StageEntrySecondReservePredecessor { get; private set; }
-
-    internal ExerciseSession WithStageEntrySecondReserve(CampaignNativeSecondReserveV43 reserve,
-        CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(reserve);
-        ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntryAssault is not { PostCombatPasses.Count: > 0 } || CurrentStageEntrySecondReserve is { Completed: true }
-            || reserve.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != reserve.StateVersion
-            || reserve.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
-            throw new InvalidOperationException("Stage Entry second-side Reserve must advance its retained World and contact cut.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntrySecondReservePredecessor = this;
-        successor.CurrentStageEntrySecondReserve = reserve;
-        successor.CurrentStageEntrySecondReserveWorld = world;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(reserve);
-        return successor;
-    }
-
-    // MTS-TASK-006 (2026-11-23): this stage's own SECOND acting side's
-    // Movement + Movement Completion, entered from this stage's own
-    // completed second-side Reserve Designation (CurrentStageEntrySecondReserve)
-    // instead of the first acting side's completed chain. Reuses
-    // CampaignNativeSecondMoveV44/CampaignNativeSecondMovementCompletedV45
-    // unchanged -- confirmed by reading CampaignNativeSecondMoveV44.Source
-    // directly: its predecessor switch matches on CampaignNativeSecondReserveV43/
-    // CampaignNativeSecondMoveV44 by type alone, not by which ExerciseSession
-    // slot holds them, so a fifth occurrence needs no change. A distinct
-    // slot is required for the same reason every prior Stage Entry slot
-    // needed one: CurrentStageEntryMove/CurrentStageEntryMovementCompletion
-    // are already permanently bound to this stage's first acting side, and
-    // no field on this class is ever reset once set.
-    internal CampaignNativeSecondMoveV44? CurrentStageEntrySecondMove { get; private set; }
-    internal CampaignWorldSnapshotV6? CurrentStageEntrySecondMoveWorld { get; private set; }
-    internal ExerciseSession? StageEntrySecondMovePredecessor { get; private set; }
-    internal CampaignNativeSecondMovementCompletedV45? CurrentStageEntrySecondMovementCompletion { get; private set; }
-    internal ExerciseSession? StageEntrySecondMovementCompletionPredecessor { get; private set; }
-
-    internal ExerciseSession WithStageEntrySecondMovementCompletion(CampaignNativeSecondMovementCompletedV45 completed,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(completed);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (completed.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != completed.StateVersion)
-            throw new InvalidOperationException("Stage Entry second-side Movement completion must advance its retained cut.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntrySecondMovementCompletionPredecessor = this;
-        successor.CurrentStageEntrySecondMovementCompletion = completed;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(completed);
-        return successor;
-    }
-
-    internal ExerciseSession WithStageEntrySecondMove(CampaignNativeSecondMoveV44 movement,
-        CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(movement);
-        ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (movement.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != movement.StateVersion
-            || movement.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
-            throw new InvalidOperationException("Stage Entry second-side Movement must advance its retained World and contact cut.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntrySecondMovePredecessor = this;
-        successor.CurrentStageEntrySecondMove = movement;
-        successor.CurrentStageEntrySecondMoveWorld = world;
-        if (movement.ReactionWindow is not null)
-            successor.RetainedEvents = RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move),
-                new(movement, this, world));
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(movement);
-        return successor;
-    }
-
-    // MTS-TASK-006 (2026-11-23): this stage's own SECOND acting side's
-    // Breakdown, entered from this stage's own completed second-side
-    // Movement Completion (CurrentStageEntrySecondMovementCompletion)
-    // instead of the first acting side's. Via
-    // CampaignNativeSecondBreakdownV46.CreateForStageEntrySecondSide -- see
-    // that method's remarks for why a third entry point was needed. A
-    // distinct slot is required for the same reason every prior Stage Entry
-    // slot needed one: CurrentStageEntryBreakdown is already permanently
-    // bound to this stage's first acting side, and no field on this class
-    // is ever reset once set.
-    internal CampaignNativeSecondBreakdownV46? CurrentStageEntrySecondBreakdown { get; private set; }
-    internal ExerciseSession? StageEntrySecondBreakdownPredecessor { get; private set; }
-
-    internal ExerciseSession WithStageEntrySecondBreakdown(CampaignNativeSecondBreakdownV46 completed,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(completed);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntrySecondBreakdown is not null || CurrentStageEntrySecondMovementCompletion is null
-            || completed.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != completed.StateVersion)
-            throw new InvalidOperationException("Stage Entry second-side Breakdown must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntrySecondBreakdownPredecessor = this;
-        successor.CurrentStageEntrySecondBreakdown = completed;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(completed);
-        return successor;
-    }
-
-    // MTS-TASK-006 (2026-11-23): this stage's own SECOND acting side's
-    // Combat Decision, entered from this stage's own completed second-side
-    // Breakdown (CurrentStageEntrySecondBreakdown) instead of the
-    // first-acting-side equivalent. CampaignNativeSecondCombatDecisionStateV47.Select
-    // needs no change -- confirmed already fully parameterized when
-    // MTS-TASK-005's own Combat Decision slice built it, same confirmation
-    // applies to a fourth occurrence.
-    internal CampaignNativeSecondCombatDecisionStateV47? CurrentStageEntrySecondCombatDecision { get; private set; }
-    internal ExerciseSession? StageEntrySecondCombatSelectionPredecessor { get; private set; }
 
     internal ExerciseSession WithStageEntrySecondCombatSelection(CampaignNativeSecondCombatDecisionStateV47 selected,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntrySecondBreakdown is null || CurrentStageEntrySecondCombatDecision is not null
+        if (RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown) is null
+            || RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection) is not null
             || selected.Decision.PriorStateVersion != CurrentContacts.AuthorityVersion
             || contacts.AuthorityVersion != selected.StateVersion)
             throw new InvalidOperationException("Stage Entry second-side Combat selection must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntrySecondCombatSelectionPredecessor = this;
-        successor.CurrentStageEntrySecondCombatDecision = selected;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(selected.Decision);
-        successor.CurrentStageEntrySecondAssault = CampaignNativeRepeatAssaultRuntime.ReplaySecond(
+        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection),
+            selected.Decision, contacts, state: selected);
+        var runtime = CampaignNativeRepeatAssaultRuntime.ReplaySecond(
             SecondAssaultFrame(selected, CurrentSnapshot, CurrentHistory), Context, contacts,
             successor.CurrentHistory, []);
+        successor.RetainedEvents = successor.RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault),
+            new(null, null, State: runtime));
         return successor;
     }
 
-    // This stage's own SECOND acting side's V14-V26 assault stages after
-    // its V47 selection -- same shape as CurrentStageEntryAssault, a
-    // distinct slot for the same already-established reason
-    // (CurrentStageEntryAssault is permanently bound to this stage's first
-    // acting side). Created above as soon as the decision is accepted.
-    internal CampaignNativeRepeatAssaultRuntime? CurrentStageEntrySecondAssault { get; private set; }
-    internal ExerciseSession? StageEntrySecondAssaultPredecessor { get; private set; }
-
-    // Stage Entry second-side counterpart to WithStageEntryAssaultEvent,
-    // same shape, writing CurrentStageEntrySecondAssault instead of
-    // CurrentStageEntryAssault. This is the half of the fix that lets the
-    // Barrage-through-Custody submit/complete methods pick up this stage's
-    // own second acting side's assault generically through the
-    // CurrentRepeatAssault computed property (now extended to a four-way
-    // resolution) rather than their own per-call-site branching.
     internal ExerciseSession WithStageEntrySecondAssaultEvent(object campaignEvent,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(campaignEvent);
         ArgumentNullException.ThrowIfNull(contacts);
-        var runtime = CurrentStageEntrySecondAssault!.Advance(campaignEvent);
+        var runtime = RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.Advance(campaignEvent);
         if (runtime.Contacts.AuthorityVersion != contacts.AuthorityVersion
             || runtime.Contacts.Records.Count != contacts.Records.Count
             || runtime.Contacts.Records.Zip(contacts.Records)
                 .Any(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)))
             throw new InvalidOperationException(
                 "Stage Entry second-side assault step differs from its retained replay.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntrySecondAssaultPredecessor = this;
-        successor.CurrentStageEntrySecondAssault = runtime;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(campaignEvent);
+        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault),
+            campaignEvent, contacts, state: runtime);
         if (campaignEvent is CampaignNativeCombatSettlementV24)
             successor.CurrentAmmunitionLedger = CurrentAmmunitionLedger is { } seed
                 ? CampaignCombatAmmunitionLedgerV1.FromAcceptedEvents(seed, new object[] { runtime.Result! })
@@ -1914,33 +1618,25 @@ public sealed partial class ExerciseSession
         return successor;
     }
 
-    internal CampaignNativeCombatNoAttackCompletionV13? CurrentStageEntrySecondNoAttackCompletion { get; private set; }
-    internal ExerciseSession? StageEntrySecondNoAttackPredecessor { get; private set; }
-
-    // Stage Entry second-side counterpart to WithStageEntryNoAttack, same
-    // shape, writing CurrentStageEntrySecondAssault/CurrentStageEntrySecondNoAttackCompletion
-    // instead of CurrentStageEntryAssault/CurrentStageEntryNoAttackCompletion.
     internal ExerciseSession WithStageEntrySecondNoAttack(CampaignNativeCombatNoAttackCompletionV13 completion,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(completion);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntrySecondCombatDecision is not { } selected || CurrentStageEntrySecondNoAttackCompletion is not null
+        if (RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection) is not { } selected
+            || RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack) is not null
             || completion.PriorStateVersion != selected.StateVersion
             || contacts.AuthorityVersion != completion.StateVersion)
             throw new InvalidOperationException("Stage Entry second-side no-attack completion must advance its retained cut once.");
-        var runtime = (CurrentStageEntrySecondAssault
+        var runtime = (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)
             ?? throw new InvalidOperationException("Stage Entry second-side no-attack completion lacks its stage chain."))
             .Advance(completion);
         if (runtime.Contacts.AuthorityVersion != contacts.AuthorityVersion)
             throw new InvalidOperationException("Stage Entry second-side no-attack completion differs from its retained replay.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntrySecondNoAttackPredecessor = this;
-        successor.StageEntrySecondAssaultPredecessor = this;
-        successor.CurrentStageEntrySecondAssault = runtime;
-        successor.CurrentStageEntrySecondNoAttackCompletion = completion;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(completion);
+        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack),
+            completion, contacts);
+        successor.RetainedEvents = successor.RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault),
+            new(completion, this, State: runtime));
         return successor;
     }
 
@@ -2004,13 +1700,13 @@ public sealed partial class ExerciseSession
             nameof(ThirdStageNoObligationOrganizationPending) => new ThirdStageNoObligationOrganizationPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization)),
             nameof(ThirdStageWeatherPending) => new ThirdStageWeatherPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)),
             nameof(ThirdStageInitiativeDeclarationPending) => new ThirdStageInitiativeDeclarationPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration)),
-            nameof(StageEntrySecondAssaultPending) => new StageEntrySecondAssaultPending(StageEntrySecondAssaultPredecessor),
-            nameof(StageEntrySecondCombatSelectionPending) => new StageEntrySecondCombatSelectionPending(StageEntrySecondCombatSelectionPredecessor),
-            nameof(StageEntrySecondBreakdownPending) => new StageEntrySecondBreakdownPending(StageEntrySecondBreakdownPredecessor),
-            nameof(StageEntrySecondMovementCompletionPending) => new StageEntrySecondMovementCompletionPending(StageEntrySecondMovementCompletionPredecessor),
-            nameof(StageEntrySecondMovePending) => new StageEntrySecondMovePending(StageEntrySecondMovePredecessor),
-            nameof(StageEntrySecondReservePending) => new StageEntrySecondReservePending(StageEntrySecondReservePredecessor),
-            nameof(StageEntryAssaultPending) => new StageEntryAssaultPending(StageEntryAssaultPredecessor),
+            nameof(StageEntrySecondAssaultPending) => new StageEntrySecondAssaultPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)),
+            nameof(StageEntrySecondCombatSelectionPending) => new StageEntrySecondCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)),
+            nameof(StageEntrySecondBreakdownPending) => new StageEntrySecondBreakdownPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown)),
+            nameof(StageEntrySecondMovementCompletionPending) => new StageEntrySecondMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion)),
+            nameof(StageEntrySecondMovePending) => new StageEntrySecondMovePending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move)),
+            nameof(StageEntrySecondReservePending) => new StageEntrySecondReservePending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)),
+            nameof(StageEntryAssaultPending) => new StageEntryAssaultPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)),
             nameof(SecondAssaultPending) => new SecondAssaultPending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Assault)),
             nameof(SecondCombatSelectionPending) => new SecondCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)),
             nameof(SecondBreakdownPending) => new SecondBreakdownPending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)),
@@ -2023,11 +1719,11 @@ public sealed partial class ExerciseSession
             nameof(NoObligationOrganizationPending) => new NoObligationOrganizationPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)),
             nameof(StageEntryWeatherPending) => new StageEntryWeatherPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)),
             nameof(InitiativeDeclarationPending) => new InitiativeDeclarationPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)),
-            nameof(StageEntryCombatSelectionPending) => new StageEntryCombatSelectionPending(StageEntryCombatSelectionPredecessor),
-            nameof(StageEntryBreakdownPending) => new StageEntryBreakdownPending(StageEntryBreakdownPredecessor),
-            nameof(StageEntryMovementCompletionPending) => new StageEntryMovementCompletionPending(StageEntryMovementCompletionPredecessor),
-            nameof(StageEntryMovePending) => new StageEntryMovePending(StageEntryMovePredecessor),
-            nameof(StageEntryReservePending) => new StageEntryReservePending(StageEntryReservePredecessor),
+            nameof(StageEntryCombatSelectionPending) => new StageEntryCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)),
+            nameof(StageEntryBreakdownPending) => new StageEntryBreakdownPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown)),
+            nameof(StageEntryMovementCompletionPending) => new StageEntryMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion)),
+            nameof(StageEntryMovePending) => new StageEntryMovePending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)),
+            nameof(StageEntryReservePending) => new StageEntryReservePending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)),
             nameof(PostCombatPassPending) => new PostCombatPassPending(PostCombatPassPredecessor),
             nameof(TruckConvoyPassPending) => new TruckConvoyPassPending(TruckConvoyPassPredecessor),
             null => null,

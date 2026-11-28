@@ -2,6 +2,7 @@ using System.Reflection;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Rules;
 using Cna.Core.Tests.Exercises.Sequencing;
 
@@ -112,7 +113,7 @@ public sealed class CampaignStageThreeSecondSideTests
         // The first side's retained Stage 3 records are the same instances; no field was reused or reset.
         Assert.Same(AfterFirstSide.CurrentThirdStageBreakdown, Breakdown.CurrentThirdStageBreakdown);
         Assert.Same(AfterFirstSide.CurrentThirdStageAssault, Breakdown.CurrentThirdStageAssault);
-        Assert.Same(AfterFirstSide.CurrentStageEntrySecondBreakdown, Breakdown.CurrentStageEntrySecondBreakdown);
+        Assert.Same(AfterFirstSide.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown), Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown));
         Assert.Null(AfterFirstSide.CurrentThirdStageSecondReserve);
         // Operation Stage 3, acting role SecondActingSide, side opposite the first side's.
         var turn = Cna1979LandSequenceV4.CreateTurn(Breakdown.CurrentSnapshot.Setup.InitialGameTurn);
@@ -223,7 +224,7 @@ public sealed class CampaignStageThreeSecondSideTests
         Assert.NotNull(tampered);
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(tampered).FailureReason);
         Assert.Same(Breakdown.CurrentThirdStageAssault, session.CurrentThirdStageAssault);
-        Assert.Same(Breakdown.CurrentStageEntrySecondAssault, session.CurrentStageEntrySecondAssault);
+        Assert.Same(Breakdown.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
         Assert.Same(session.CurrentThirdStageSecondAssault, session.ActiveThirdStageAssault);
         Assert.Throws<InvalidOperationException>(() => CampaignExercises.QueryNativeCombatSelectionRoundBinding(session));
     }
