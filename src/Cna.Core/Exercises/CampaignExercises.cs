@@ -3,6 +3,7 @@ using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Content;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
 using Cna.Core.Visibility;
@@ -4180,39 +4181,29 @@ public static partial class CampaignExercises
             session.Context, session.CurrentContacts, ownerSide);
     }
 
-    public static ExerciseCheckpoint QueryCheckpoint(ExerciseSession session)
+    public static ExerciseCheckpoint QueryCheckpoint(ExerciseSession session) => QueryCheckpoint(session, out _);
+
+    internal static ExerciseCheckpoint QueryCheckpoint(ExerciseSession session, out CheckpointKey key)
     {
         ArgumentNullException.ThrowIfNull(session);
+        key = CheckpointDispatch.Resolve(session);
         if (session.SourceTurn is { } sourceTurn) return new ExerciseCheckpoint(sourceTurn);
         if (session.SourceAuthority is { } sourceAuthority) return new ExerciseCheckpoint(sourceAuthority);
         if (session.Pregame is { } pregame) return new ExerciseCheckpoint(pregame);
-        // S3: the accepted history cursor selects Pending. The selected arm still reads its
-        // retained payload; S4 migrates this dispatch separately.
-        // Exhaustiveness: every PendingDecision subtype (PendingDecision.cs) has a case
-        // below -- one case per sealed record there, no wildcard/default arm.
-        // This stays a switch STATEMENT rather than a switch EXPRESSION on purpose: converting
-        // it to `session.Pending switch { ... }` so the compiler could flag a future missing
-        // case via CS8509 was tried and reverted, because Roslyn's switch-expression
-        // completeness check does not recognize sealed-record/class hierarchies as closed --
-        // CS8509 ("not exhaustive") fires on a bare type-pattern switch over such a hierarchy
-        // even when every subtype is already covered (confirmed with a minimal repro: 3
-        // sealed records under one abstract record, all 3 matched, still CS8509). Since
-        // Directory.Build.props already sets <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-        // repo-wide, that conversion simply fails to build; the only way to silence it is a wildcard arm,
-        // which is exactly the runtime-only safety net this hardening was meant to remove.
-        // So: no case here is missing today, and a future missing case for a new subtype
-        // still needs a human (or a test) to catch, not the compiler -- there is currently no
-        // C# construct that enforces this at compile time without reintroducing a wildcard.
-        // E4b: the head of an open or just-closed Reaction cut owns the checkpoint.
-        if (session.NativeReaction is { } nativeReaction)
-            return nativeReaction.Checkpoint(session.CurrentSnapshot);
-        switch (session.Pending)
+        // Closed V60 resumes the Move key but its retained overlay supplies the checkpoint.
+        if (key.Mechanic == CheckpointMechanic.Move && session.CurrentHistory[^1] is CampaignNativeReactionClosedV60)
+            return (session.NativeReaction ?? throw new InvalidCampaignHistoryException("Reaction closure lost its cut."))
+                .Checkpoint(session.CurrentSnapshot);
+        switch (key)
         {
-            case NativeReactionPending:
-                throw new InvalidOperationException("An open native Reaction window must retain its cut.");
-            case TurnBoundaryPending:
+            case { Mechanic: CheckpointMechanic.NativeReaction }:
+                return (session.NativeReaction ?? throw new InvalidCampaignHistoryException("Reaction head lost its cut."))
+                    .Checkpoint(session.CurrentSnapshot);
+            case { Mechanic: CheckpointMechanic.Invalid }:
+                throw new InvalidCampaignHistoryException("Invalid checkpoint history.");
+            case { Occurrence: CheckpointOccurrence.TurnBoundary, Mechanic: CheckpointMechanic.TurnBoundary }:
                 return new ExerciseCheckpoint(CampaignGameTurn.BoundaryInfo(session.CurrentHistory[^1]), session.CurrentSnapshot);
-            case TurnSuccessorPending:
+            case { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.TurnSuccessor }:
                 return session.CurrentHistory[^1] switch
                 {
                     CampaignNativeSecondReserveV43 reserve => new ExerciseCheckpoint(reserve, session.CurrentSnapshot),
@@ -4220,113 +4211,115 @@ public static partial class CampaignExercises
                     CampaignNativeSecondMovementCompletedV45 done => new ExerciseCheckpoint(done, session.CurrentSnapshot),
                     _ => throw new InvalidOperationException("Unsupported successor-turn head."),
                 };
-            case StageEntrySecondAssaultPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault }:
                 return ExerciseCheckpoint.ForSecondAssault(session.CurrentStageEntrySecondAssault!,
                     session.CurrentStageEntrySecondCombatDecision!);
-            case StageEntrySecondNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.NoAttack }:
                 return new ExerciseCheckpoint(session.CurrentStageEntrySecondNoAttackCompletion!,
                     session.CurrentStageEntrySecondCombatDecision!);
-            case StageEntrySecondCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection }:
                 return new ExerciseCheckpoint(session.CurrentStageEntrySecondCombatDecision!);
-            case StageEntrySecondBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown }:
                 return new ExerciseCheckpoint(session.CurrentStageEntrySecondBreakdown!, session.CurrentSnapshot);
-            case StageEntrySecondMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.MovementCompletion }:
                 return new ExerciseCheckpoint(session.CurrentStageEntrySecondMovementCompletion!, session.CurrentSnapshot);
-            case StageEntrySecondMovePending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Move }:
                 return new ExerciseCheckpoint(session.CurrentStageEntrySecondMove!, session.CurrentSnapshot);
-            case StageEntrySecondReservePending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Reserve }:
                 return new ExerciseCheckpoint(session.CurrentStageEntrySecondReserve!, session.CurrentSnapshot);
-            case StageEntryAssaultPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Assault }:
                 return ExerciseCheckpoint.ForSecondAssault(session.CurrentStageEntryAssault!,
                     session.CurrentStageEntryCombatDecision!);
-            case StageEntryNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.NoAttack }:
                 return new ExerciseCheckpoint(session.CurrentStageEntryNoAttackCompletion!,
                     session.CurrentStageEntryCombatDecision!);
-            case SecondAssaultPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Assault }:
                 return ExerciseCheckpoint.ForSecondAssault(session.CurrentSecondAssault!, session.CurrentSecondCombatDecision!);
-            case SecondNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.NoAttack }:
                 return new ExerciseCheckpoint(session.CurrentSecondNoAttackCompletion!, session.CurrentSecondCombatDecision!);
-            case SecondCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.CombatSelection }:
                 return new ExerciseCheckpoint(session.CurrentSecondCombatDecision!);
-            case SecondBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown }:
                 return new ExerciseCheckpoint(session.CurrentSecondBreakdown!, session.CurrentSnapshot);
-            case SecondMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.MovementCompletion }:
                 return new ExerciseCheckpoint(session.CurrentSecondMovementCompletion!, session.CurrentSnapshot);
-            case SecondMovePending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Move }:
                 return new ExerciseCheckpoint(session.CurrentSecondMove!, session.CurrentSnapshot);
-            case SecondReservePending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Reserve }:
                 return new ExerciseCheckpoint(session.CurrentSecondReserve!, session.CurrentSnapshot);
-            case ThirdStageSecondBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondBreakdown!, session.CurrentSnapshot);
-            case ThirdStageSecondMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.MovementCompletion }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondMovementCompletion!, session.CurrentSnapshot);
-            case ThirdStageSecondMovePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Move }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondMove!, session.CurrentSnapshot);
-            case ThirdStageSecondReservePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Reserve }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondReserve!, session.CurrentSnapshot);
-            case ThirdStageSecondAssaultPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Assault }:
                 return ExerciseCheckpoint.ForSecondAssault(session.CurrentThirdStageSecondAssault!,
                     session.CurrentThirdStageSecondCombatDecision!);
-            case ThirdStageSecondNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.NoAttack }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondNoAttackCompletion!,
                     session.CurrentThirdStageSecondCombatDecision!);
-            case ThirdStageSecondCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.CombatSelection }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondCombatDecision!);
-            case ThirdStageAssaultPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Assault }:
                 return ExerciseCheckpoint.ForSecondAssault(session.CurrentThirdStageAssault!,
                     session.CurrentThirdStageCombatDecision!);
-            case ThirdStageNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.NoAttack }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageNoAttackCompletion!,
                     session.CurrentThirdStageCombatDecision!);
-            case ThirdStageCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageCombatDecision!);
-            case ThirdStageBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Breakdown }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageBreakdown!, session.CurrentSnapshot);
-            case ThirdStageMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.MovementCompletion }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageMovementCompletion!, session.CurrentSnapshot);
-            case ThirdStageMovePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Move }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageMove!, session.CurrentSnapshot);
-            case ThirdStageReservePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Reserve }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageReserve!, session.CurrentSnapshot);
-            case ThirdStageNoObligationFleetRepairPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.FleetRepair }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationFleetRepair!, session.CurrentSnapshot);
-            case ThirdStageNoObligationFleetAssignmentPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.FleetAssignment }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationFleetAssignment!, session.CurrentSnapshot);
-            case ThirdStageNoObligationNavalConvoyArrivalPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationNavalConvoyArrival!, session.CurrentSnapshot);
-            case ThirdStageNoObligationOrganizationPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Organization }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageNoObligationOrganization!, session.CurrentSnapshot);
-            case ThirdStageWeatherPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Weather }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageWeather!, session.CurrentSnapshot);
-            case ThirdStageInitiativeDeclarationPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageInitiativeDeclaration!, session.CurrentSnapshot);
-            case NoObligationFleetRepairPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.FleetRepair }:
                 return new ExerciseCheckpoint(session.CurrentNoObligationFleetRepair!, session.CurrentSnapshot);
-            case NoObligationFleetAssignmentPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.FleetAssignment }:
                 return new ExerciseCheckpoint(session.CurrentNoObligationFleetAssignment!, session.CurrentSnapshot);
-            case NoObligationNavalConvoyArrivalPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival }:
                 return new ExerciseCheckpoint(session.CurrentNoObligationNavalConvoyArrival!, session.CurrentSnapshot);
-            case NoObligationOrganizationPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Organization }:
                 return new ExerciseCheckpoint(session.CurrentNoObligationOrganization!, session.CurrentSnapshot);
-            case StageEntryWeatherPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Weather }:
                 return new ExerciseCheckpoint(session.CurrentStageEntryWeather!, session.CurrentSnapshot);
-            case InitiativeDeclarationPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration }:
                 return new ExerciseCheckpoint(session.CurrentInitiativeDeclaration!, session.CurrentSnapshot);
-            case StageEntryCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection }:
                 return new ExerciseCheckpoint(session.CurrentStageEntryCombatDecision!);
-            case StageEntryBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown }:
                 return new ExerciseCheckpoint(session.CurrentStageEntryBreakdown!, session.CurrentSnapshot);
-            case StageEntryMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.MovementCompletion }:
                 return new ExerciseCheckpoint(session.CurrentStageEntryMovementCompletion!, session.CurrentSnapshot);
-            case StageEntryMovePending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Move }:
                 return new ExerciseCheckpoint(session.CurrentStageEntryMove!, session.CurrentSnapshot);
-            case StageEntryReservePending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Reserve }:
                 return new ExerciseCheckpoint(session.CurrentStageEntryReserve!, session.CurrentSnapshot);
-            case PostCombatPassPending:
+            case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.PostCombatPass }:
                 return new ExerciseCheckpoint(session.CurrentPostCombatPass!, session.CurrentSnapshot);
-            case TruckConvoyPassPending:
+            case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.TruckConvoyPass }:
                 return new ExerciseCheckpoint(session.CurrentTruckConvoyPass!, session.CurrentSnapshot);
         }
+        if (key != CheckpointKey.Legacy)
+            throw new InvalidCampaignHistoryException("Unsupported checkpoint key.");
         if (session.CurrentPostRepeatEvents.Count > 0
             && session.CurrentPostRepeat?.ActiveAssault is null)
         {
@@ -8819,14 +8812,9 @@ public static partial class CampaignExercises
         {
             if (!seen.Add(cursor))
                 return InvalidNativeHistory(completedSession);
-            // Overhaul doc (docs/work/plans/2026-11-23-codebase-overhaul-direction.md),
-            // Section 0.2/0.6 step 1: this was an 18-arm (now 20, after
-            // MTS-TASK-005/006) hand-maintained switch pattern-matching the
-            // same Current*/*Predecessor pairs QueryCheckpoint/ReconstructOne
-            // dispatch off, in the same hand-maintained order. Collapses to
-            // a single property read: cursor.Pending is already computed in
-            // the correct order and already carries Predecessor, so there is
-            // no separate cascade left to keep in sync here.
+            // S4: this chain walk only retrieves retained predecessor pointers. ReconstructOne
+            // selects its transition separately using the same derived key as QueryCheckpoint.
+            // S5 replaces these retained predecessor slots with the occurrence-keyed store.
             PendingDecision? pending;
             try
             {
@@ -9909,40 +9897,51 @@ public static partial class CampaignExercises
     private static ExerciseReconstructionResult InvalidNativeHistory(ExerciseSession session)
     {
         // The last retained event is the native head, not a never-reset earlier occurrence.
-        var head = session.CurrentHistory[^1];
+        var expectedHash = string.Empty;
+        try
+        {
+            if (session.CurrentHistory.Count > 0)
+                expectedHash = Hash(CampaignCurrentEventSerializer.Serialize(session.CurrentHistory[^1], session.Context));
+        }
+        catch (Exception error) when (IsExpectedCampaignException(error) || error is NullReferenceException or KeyNotFoundException)
+        {
+            // Malformed headers/windows may have no canonical bytes to hash.
+        }
         return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory,
-            null, null, Hash(CampaignCurrentEventSerializer.Serialize(head, session.Context)), null);
+            null, null, expectedHash, null);
     }
 
     private static ExerciseReconstructionResult ReconstructOne(ExerciseSession completedSession, bool includeStreamHash,
-        bool predecessorVerified)
+        bool predecessorVerified) => ReconstructOne(completedSession, includeStreamHash, predecessorVerified, out _);
+
+    internal static ExerciseReconstructionResult ReconstructOne(ExerciseSession completedSession, bool includeStreamHash,
+        bool predecessorVerified, out CheckpointKey key)
     {
         ArgumentNullException.ThrowIfNull(completedSession);
-        // S3: dispatch by history-derived pending type, with the same ownership as QueryCheckpoint.
-        // A corrupt retained payload must fail reconstruction rather than redirect pending selection
-        // to an earlier occurrence. Validate the selected payload inside its own arm.
-        // Exhaustiveness: every PendingDecision subtype (PendingDecision.cs) has a case
-        // below -- one case per sealed record there, no wildcard/default arm.
-        // See QueryCheckpoint's own switch above it for why this stays a switch STATEMENT
-        // instead of a switch EXPRESSION: converting it to get CS8509 compiler-enforced
-        // exhaustiveness was tried and reverted, because Roslyn's switch-expression
-        // completeness check does not recognize sealed-record/class hierarchies as closed --
-        // CS8509 fires on a bare type-pattern switch over this hierarchy even when every
-        // subtype is covered, and Directory.Build.props' repo-wide
-        // <TreatWarningsAsErrors>true</TreatWarningsAsErrors> turns that into a hard build
-        // failure with no case actually missing. The only fix is a wildcard arm, which is
-        // exactly the runtime-only safety net this hardening pass was meant to remove, so
-        // none was added. A future missing case for a new PendingDecision subtype still
-        // needs a human (or a test) to catch it, not the compiler.
-        switch (completedSession.ReconstructionPending)
+        key = CheckpointDispatch.Resolve(completedSession);
+        if (key == CheckpointKey.Invalid) return InvalidNativeHistory(completedSession);
+        // V44 opened the overlay, but the event payload remains a stage Move. V59/V60 are
+        // independently replayable overlay events, even when V60 resumes the Move key.
+        var payloadKey = key;
+        if (key.Mechanic == CheckpointMechanic.NativeReaction && completedSession.CurrentHistory[^1] is CampaignNativeSecondMoveV44)
+            payloadKey = key with { Mechanic = CheckpointMechanic.Move };
+        if (key.Mechanic == CheckpointMechanic.Move && completedSession.CurrentHistory[^1] is CampaignNativeReactionClosedV60)
+            payloadKey = key with { Mechanic = CheckpointMechanic.NativeReaction };
+        return ReconstructCheckpointPayload(completedSession, payloadKey, includeStreamHash, predecessorVerified);
+    }
+
+    internal static ExerciseReconstructionResult ReconstructCheckpointPayload(ExerciseSession completedSession, CheckpointKey key,
+        bool includeStreamHash, bool predecessorVerified)
+    {
+        switch (key)
         {
-            case NativeReactionPending:
+            case { Mechanic: CheckpointMechanic.NativeReaction }:
                 return ReconstructNativeReaction(completedSession, includeStreamHash, predecessorVerified);
-            case TurnBoundaryPending:
+            case { Occurrence: CheckpointOccurrence.TurnBoundary, Mechanic: CheckpointMechanic.TurnBoundary }:
                 return ReconstructTurnBoundary(completedSession, includeStreamHash, predecessorVerified);
-            case TurnSuccessorPending:
+            case { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.TurnSuccessor }:
                 return ReconstructTurnSuccessor(completedSession, includeStreamHash, predecessorVerified);
-            case StageEntrySecondBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown }:
                 {
                     if (completedSession.CurrentStageEntrySecondBreakdown is not { } stageEntrySecondBreakdown)
                         return InvalidNativeHistory(completedSession);
@@ -9971,7 +9970,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntrySecondBreakdownHash, null); }
                 }
-            case StageEntrySecondMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.MovementCompletion }:
                 {
                     if (completedSession.CurrentStageEntrySecondMovementCompletion is not { } stageEntrySecondMovementCompletion)
                         return InvalidNativeHistory(completedSession);
@@ -10007,7 +10006,7 @@ public static partial class CampaignExercises
                             null, null, secondCompletionExpectedHash, null);
                     }
                 }
-            case StageEntrySecondMovePending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Move }:
                 {
                     if (completedSession.CurrentStageEntrySecondMove is not { } stageEntrySecondMove)
                         return InvalidNativeHistory(completedSession);
@@ -10044,7 +10043,7 @@ public static partial class CampaignExercises
                             null, null, secondMoveExpectedHash, null);
                     }
                 }
-            case StageEntrySecondReservePending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Reserve }:
                 {
                     if (completedSession.CurrentStageEntrySecondReserve is not { } stageEntrySecondReserve)
                         return InvalidNativeHistory(completedSession);
@@ -10081,7 +10080,7 @@ public static partial class CampaignExercises
                             null, null, secondReserveExpectedHash, null);
                     }
                 }
-            case StageEntrySecondAssaultPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault }:
                 {
                     if (completedSession.CurrentStageEntrySecondAssault is not { Events.Count: > 0 } stageEntrySecondAssault)
                         return InvalidNativeHistory(completedSession);
@@ -10113,7 +10112,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntrySecondAssaultHash, null); }
                 }
-            case StageEntrySecondNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.NoAttack }:
                 {
                     if (completedSession.CurrentStageEntrySecondNoAttackCompletion is not { } stageEntrySecondNoAttack)
                         return InvalidNativeHistory(completedSession);
@@ -10142,7 +10141,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntrySecondNoAttackHash, null); }
                 }
-            case StageEntrySecondCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection }:
                 {
                     if (completedSession.CurrentStageEntrySecondCombatDecision is not { } stageEntrySecondDecision)
                         return InvalidNativeHistory(completedSession);
@@ -10182,7 +10181,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntrySecondDecisionHash, null); }
                 }
-            case StageEntryAssaultPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Assault }:
                 {
                     if (completedSession.CurrentStageEntryAssault is not { Events.Count: > 0 } stageEntryAssault)
                         return InvalidNativeHistory(completedSession);
@@ -10214,7 +10213,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntryAssaultHash, null); }
                 }
-            case StageEntryNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.NoAttack }:
                 {
                     if (completedSession.CurrentStageEntryNoAttackCompletion is not { } stageEntryNoAttack)
                         return InvalidNativeHistory(completedSession);
@@ -10243,7 +10242,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntryNoAttackHash, null); }
                 }
-            case SecondAssaultPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Assault }:
                 {
                     if (completedSession.CurrentSecondAssault is not { Events.Count: > 0 } secondAssault)
                         return InvalidNativeHistory(completedSession);
@@ -10275,7 +10274,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, secondAssaultHash, null); }
                 }
-            case SecondNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.NoAttack }:
                 {
                     if (completedSession.CurrentSecondNoAttackCompletion is not { } secondNoAttack)
                         return InvalidNativeHistory(completedSession);
@@ -10304,7 +10303,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, secondNoAttackHash, null); }
                 }
-            case SecondCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.CombatSelection }:
                 {
                     if (completedSession.CurrentSecondCombatDecision is not { } secondDecision)
                         return InvalidNativeHistory(completedSession);
@@ -10344,7 +10343,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, secondDecisionHash, null); }
                 }
-            case SecondBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown }:
                 {
                     if (completedSession.CurrentSecondBreakdown is not { } secondBreakdown)
                         return InvalidNativeHistory(completedSession);
@@ -10373,7 +10372,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, secondBreakdownHash, null); }
                 }
-            case SecondMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.MovementCompletion }:
                 {
                     if (completedSession.CurrentSecondMovementCompletion is not { } movementCompletion)
                         return InvalidNativeHistory(completedSession);
@@ -10409,7 +10408,7 @@ public static partial class CampaignExercises
                             null, null, completionExpectedHash, null);
                     }
                 }
-            case SecondMovePending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Move }:
                 {
                     if (completedSession.CurrentSecondMove is not { } secondMove)
                         return InvalidNativeHistory(completedSession);
@@ -10446,7 +10445,7 @@ public static partial class CampaignExercises
                             null, null, moveExpectedHash, null);
                     }
                 }
-            case SecondReservePending:
+            case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Reserve }:
                 {
                     if (completedSession.CurrentSecondReserve is not { } secondReserve)
                         return InvalidNativeHistory(completedSession);
@@ -10483,7 +10482,7 @@ public static partial class CampaignExercises
                             null, null, reserveExpectedHash, null);
                     }
                 }
-            case StageEntryCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection }:
                 {
                     if (completedSession.CurrentStageEntryCombatDecision is not { } stageEntryDecision)
                         return InvalidNativeHistory(completedSession);
@@ -10523,7 +10522,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntryDecisionHash, null); }
                 }
-            case StageEntryBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown }:
                 {
                     if (completedSession.CurrentStageEntryBreakdown is not { } stageEntryBreakdown)
                         return InvalidNativeHistory(completedSession);
@@ -10552,7 +10551,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, stageEntryBreakdownHash, null); }
                 }
-            case StageEntryMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.MovementCompletion }:
                 {
                     if (completedSession.CurrentStageEntryMovementCompletion is not { } stageEntryMovementCompletion)
                         return InvalidNativeHistory(completedSession);
@@ -10588,7 +10587,7 @@ public static partial class CampaignExercises
                             null, null, completionExpectedHash, null);
                     }
                 }
-            case StageEntryMovePending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Move }:
                 {
                     if (completedSession.CurrentStageEntryMove is not { } stageEntryMove)
                         return InvalidNativeHistory(completedSession);
@@ -10625,7 +10624,7 @@ public static partial class CampaignExercises
                             null, null, moveExpectedHash, null);
                     }
                 }
-            case StageEntryReservePending:
+            case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Reserve }:
                 {
                     if (completedSession.CurrentStageEntryReserve is not { } stageEntryReserve)
                         return InvalidNativeHistory(completedSession);
@@ -10662,7 +10661,7 @@ public static partial class CampaignExercises
                             null, null, reserveExpectedHash, null);
                     }
                 }
-            case PostCombatPassPending:
+            case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.PostCombatPass }:
                 {
                     if (completedSession.CurrentPostCombatPass is not { } phasePassed)
                         return InvalidNativeHistory(completedSession);
@@ -10696,7 +10695,7 @@ public static partial class CampaignExercises
                             null, null, passExpectedHash, null);
                     }
                 }
-            case TruckConvoyPassPending:
+            case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.TruckConvoyPass }:
                 {
                     if (completedSession.CurrentTruckConvoyPass is not { } passed)
                         return InvalidNativeHistory(completedSession);
@@ -10730,7 +10729,7 @@ public static partial class CampaignExercises
                             null, null, passExpectedHash, null);
                     }
                 }
-            case InitiativeDeclarationPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration }:
                 {
                     if (completedSession.CurrentInitiativeDeclaration is not { } declared)
                         return InvalidNativeHistory(completedSession);
@@ -10762,7 +10761,7 @@ public static partial class CampaignExercises
                             null, null, declaredExpectedHash, null);
                     }
                 }
-            case StageEntryWeatherPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Weather }:
                 {
                     if (completedSession.CurrentStageEntryWeather is not { } determined)
                         return InvalidNativeHistory(completedSession);
@@ -10800,7 +10799,7 @@ public static partial class CampaignExercises
                             null, null, determinedExpectedHash, null);
                     }
                 }
-            case NoObligationOrganizationPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Organization }:
                 {
                     if (completedSession.CurrentNoObligationOrganization is not { } organizationResolved)
                         return InvalidNativeHistory(completedSession);
@@ -10833,7 +10832,7 @@ public static partial class CampaignExercises
                             null, null, organizationExpectedHash, null);
                     }
                 }
-            case NoObligationNavalConvoyArrivalPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival }:
                 {
                     if (completedSession.CurrentNoObligationNavalConvoyArrival is not { } convoyArrivalResolved)
                         return InvalidNativeHistory(completedSession);
@@ -10867,7 +10866,7 @@ public static partial class CampaignExercises
                             null, null, convoyArrivalExpectedHash, null);
                     }
                 }
-            case NoObligationFleetAssignmentPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.FleetAssignment }:
                 {
                     if (completedSession.CurrentNoObligationFleetAssignment is not { } fleetAssignmentResolved)
                         return InvalidNativeHistory(completedSession);
@@ -10901,7 +10900,7 @@ public static partial class CampaignExercises
                             null, null, fleetAssignmentExpectedHash, null);
                     }
                 }
-            case NoObligationFleetRepairPending:
+            case { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.FleetRepair }:
                 {
                     if (completedSession.CurrentNoObligationFleetRepair is not { } fleetRepairResolved)
                         return InvalidNativeHistory(completedSession);
@@ -10935,7 +10934,7 @@ public static partial class CampaignExercises
                             null, null, fleetRepairExpectedHash, null);
                     }
                 }
-            case ThirdStageSecondAssaultPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Assault }:
                 {
                     if (completedSession.CurrentThirdStageSecondAssault is not { Events.Count: > 0 } thirdStageSecondAssault)
                         return InvalidNativeHistory(completedSession);
@@ -10967,7 +10966,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageSecondAssaultHash, null); }
                 }
-            case ThirdStageSecondNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.NoAttack }:
                 {
                     if (completedSession.CurrentThirdStageSecondNoAttackCompletion is not { } thirdStageSecondNoAttack)
                         return InvalidNativeHistory(completedSession);
@@ -10996,7 +10995,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageSecondNoAttackHash, null); }
                 }
-            case ThirdStageSecondCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.CombatSelection }:
                 {
                     if (completedSession.CurrentThirdStageSecondCombatDecision is not { } thirdStageSecondDecision)
                         return InvalidNativeHistory(completedSession);
@@ -11036,7 +11035,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageSecondDecisionHash, null); }
                 }
-            case ThirdStageAssaultPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Assault }:
                 {
                     if (completedSession.CurrentThirdStageAssault is not { Events.Count: > 0 } thirdStageAssault)
                         return InvalidNativeHistory(completedSession);
@@ -11068,7 +11067,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageAssaultHash, null); }
                 }
-            case ThirdStageNoAttackPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.NoAttack }:
                 {
                     if (completedSession.CurrentThirdStageNoAttackCompletion is not { } thirdStageNoAttack)
                         return InvalidNativeHistory(completedSession);
@@ -11097,7 +11096,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageNoAttackHash, null); }
                 }
-            case ThirdStageCombatSelectionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection }:
                 {
                     if (completedSession.CurrentThirdStageCombatDecision is not { } thirdStageDecision)
                         return InvalidNativeHistory(completedSession);
@@ -11137,7 +11136,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageDecisionHash, null); }
                 }
-            case ThirdStageSecondBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown }:
                 {
                     if (completedSession.CurrentThirdStageSecondBreakdown is not { } thirdStageSecondBreakdown)
                         return InvalidNativeHistory(completedSession);
@@ -11166,7 +11165,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageSecondBreakdownHash, null); }
                 }
-            case ThirdStageSecondMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.MovementCompletion }:
                 {
                     if (completedSession.CurrentThirdStageSecondMovementCompletion is not { } thirdStageSecondMovementCompletion)
                         return InvalidNativeHistory(completedSession);
@@ -11202,7 +11201,7 @@ public static partial class CampaignExercises
                             null, null, completionExpectedHash, null);
                     }
                 }
-            case ThirdStageSecondMovePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Move }:
                 {
                     if (completedSession.CurrentThirdStageSecondMove is not { } thirdStageSecondMove)
                         return InvalidNativeHistory(completedSession);
@@ -11239,7 +11238,7 @@ public static partial class CampaignExercises
                             null, null, moveExpectedHash, null);
                     }
                 }
-            case ThirdStageSecondReservePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Reserve }:
                 {
                     if (completedSession.CurrentThirdStageSecondReserve is not { } thirdStageSecondReserve)
                         return InvalidNativeHistory(completedSession);
@@ -11276,7 +11275,7 @@ public static partial class CampaignExercises
                             null, null, reserveExpectedHash, null);
                     }
                 }
-            case ThirdStageBreakdownPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Breakdown }:
                 {
                     if (completedSession.CurrentThirdStageBreakdown is not { } thirdStageBreakdown)
                         return InvalidNativeHistory(completedSession);
@@ -11305,7 +11304,7 @@ public static partial class CampaignExercises
                         or ArgumentException or InvalidOperationException)
                     { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, thirdStageBreakdownHash, null); }
                 }
-            case ThirdStageMovementCompletionPending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.MovementCompletion }:
                 {
                     if (completedSession.CurrentThirdStageMovementCompletion is not { } thirdStageMovementCompletion)
                         return InvalidNativeHistory(completedSession);
@@ -11341,7 +11340,7 @@ public static partial class CampaignExercises
                             null, null, completionExpectedHash, null);
                     }
                 }
-            case ThirdStageMovePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Move }:
                 {
                     if (completedSession.CurrentThirdStageMove is not { } thirdStageMove)
                         return InvalidNativeHistory(completedSession);
@@ -11378,7 +11377,7 @@ public static partial class CampaignExercises
                             null, null, moveExpectedHash, null);
                     }
                 }
-            case ThirdStageReservePending:
+            case { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Reserve }:
                 {
                     if (completedSession.CurrentThirdStageReserve is not { } thirdStageReserve)
                         return InvalidNativeHistory(completedSession);
@@ -11415,7 +11414,7 @@ public static partial class CampaignExercises
                             null, null, reserveExpectedHash, null);
                     }
                 }
-            case ThirdStageInitiativeDeclarationPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration }:
                 {
                     if (completedSession.CurrentThirdStageInitiativeDeclaration is not { } declared)
                         return InvalidNativeHistory(completedSession);
@@ -11447,7 +11446,7 @@ public static partial class CampaignExercises
                             null, null, declaredExpectedHash, null);
                     }
                 }
-            case ThirdStageWeatherPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Weather }:
                 {
                     if (completedSession.CurrentThirdStageWeather is not { } determined)
                         return InvalidNativeHistory(completedSession);
@@ -11485,7 +11484,7 @@ public static partial class CampaignExercises
                             null, null, determinedExpectedHash, null);
                     }
                 }
-            case ThirdStageNoObligationOrganizationPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Organization }:
                 {
                     if (completedSession.CurrentThirdStageNoObligationOrganization is not { } organizationResolved)
                         return InvalidNativeHistory(completedSession);
@@ -11518,7 +11517,7 @@ public static partial class CampaignExercises
                             null, null, organizationExpectedHash, null);
                     }
                 }
-            case ThirdStageNoObligationNavalConvoyArrivalPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival }:
                 {
                     if (completedSession.CurrentThirdStageNoObligationNavalConvoyArrival is not { } convoyArrivalResolved)
                         return InvalidNativeHistory(completedSession);
@@ -11552,7 +11551,7 @@ public static partial class CampaignExercises
                             null, null, convoyArrivalExpectedHash, null);
                     }
                 }
-            case ThirdStageNoObligationFleetAssignmentPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.FleetAssignment }:
                 {
                     if (completedSession.CurrentThirdStageNoObligationFleetAssignment is not { } fleetAssignmentResolved)
                         return InvalidNativeHistory(completedSession);
@@ -11586,7 +11585,7 @@ public static partial class CampaignExercises
                             null, null, fleetAssignmentExpectedHash, null);
                     }
                 }
-            case ThirdStageNoObligationFleetRepairPending:
+            case { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.FleetRepair }:
                 {
                     if (completedSession.CurrentThirdStageNoObligationFleetRepair is not { } fleetRepairResolved)
                         return InvalidNativeHistory(completedSession);
@@ -11621,6 +11620,7 @@ public static partial class CampaignExercises
                     }
                 }
         }
+        if (key != CheckpointKey.Legacy) return InvalidNativeHistory(completedSession);
         var expectedBytes = completedSession.CurrentNoAttackCompletion is { } completion
             ? completion.SerializeStateCanonical(completedSession.CurrentCombatDecision!)
             : completedSession.CurrentCombatRetreatDecline is { } decline

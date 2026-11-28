@@ -5,40 +5,38 @@ namespace Cna.Core.Exercises.Sequencing;
 
 /// <summary>
 /// Derives pending ownership from accepted history and the catalog cursor. No retained
-/// occurrence field participates in selecting a pending subtype (DET-001/DET-002).
+/// occurrence field participates in selecting the occurrence/mechanic key (DET-001/DET-002).
 /// </summary>
 internal static class PendingFromCursor
 {
     private enum Mechanic { Reserve, MovementCompletion, Breakdown, CombatSelection, Combat, Truck, PostCombat }
 
     /// <summary>The PendingDecision subtype name for a session, or null when no decision is pending.</summary>
-    internal static string? Derive(ExerciseSession session, bool includeReaction = true)
+    internal static string? Derive(ExerciseSession session, bool includeReaction = true) =>
+        DeriveKey(session, includeReaction).PendingName;
+
+    internal static CheckpointKey DeriveKey(ExerciseSession session, bool includeReaction = true)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.CurrentHistory is not { Count: > 0 } history) return null;
+        if (session.CurrentHistory is not { Count: > 0 } history) return CheckpointKey.Legacy;
         var head = history[^1];
         var initialTurn = CampaignGameTurn.IsInitialTurn(session);
         if (head is CampaignNativeEndOfTurnV55 or CampaignNativeTurnInitiativeV56 or CampaignNativeNoObligationTurnPhaseV57
             || !initialTurn && head is CampaignNativeInitiativeDeclarationV49 or CampaignNativeWeatherDeterminationV50
                 or CampaignNativeNoObligationOrganizationV51 or CampaignNativeNoObligationNavalConvoyArrivalV52
                 or CampaignNativeNoObligationFleetAssignmentV53 or CampaignNativeNoObligationFleetRepairV54)
-            return nameof(TurnBoundaryPending);
+            return new(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary);
         if (!initialTurn && head is CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44
             or CampaignNativeSecondMovementCompletedV45)
-            return nameof(TurnSuccessorPending);
-
-        // Reaction suspends Movement; a closed window returns to the same occurrence.
-        if (includeReaction && head is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
-            or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 { WindowAfter: not null })
-            return nameof(NativeReactionPending);
+            return new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor);
 
         // These events carry the next catalog cursor directly. Do not call QueryCheckpoint:
-        // that method consumes Pending and its payload still comes from the retained slots (S4).
+        // that method consumes this key while its payload comes from the retained slots.
         var positionId = head switch
         {
             CampaignNativeSecondReserveV43 e => e.NextPositionId,
             CampaignNativeSecondMoveV44 e => e.PositionId,
-            CampaignNativeReactionMoveV59 e => e.WindowAfter.ReactingPosition.SuspendedMovementPosition.PositionId,
+            CampaignNativeReactionMoveV59 e => e.WindowAfter?.ReactingPosition.SuspendedMovementPosition.PositionId,
             CampaignNativeReactionClosedV60 e => e.ResumePositionId,
             CampaignNativeSecondMovementCompletedV45 e => e.NextPositionId,
             CampaignNativeSecondBreakdownV46 e => e.NextPositionId,
@@ -56,7 +54,12 @@ internal static class PendingFromCursor
         if (positionId is not null)
         {
             var turn = Cna1979LandSequenceV4.CreateTurn(CampaignGameTurn.CurrentGameTurn(session));
-            return Derive(turn, positionId, PendingLastEventClassifier.Classify(session), initialTurn);
+            var key = DeriveKey(turn, positionId, PendingLastEventClassifier.Classify(session), initialTurn);
+            // Open Reaction owns the transition; a closed window resumes the stage Move.
+            if (includeReaction && head is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
+                or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 { WindowAfter: not null })
+                return key with { Mechanic = CheckpointMechanic.NativeReaction };
+            return key;
         }
 
         // Inside an advanced decision runtime, the accepted selection owns the occurrence even
@@ -79,15 +82,18 @@ internal static class PendingFromCursor
                 var turn = Cna1979LandSequenceV4.CreateTurn(CampaignGameTurn.CurrentGameTurn(session));
                 var occurrence = turn.Single(position => position.PositionId == native.PositionId);
                 if (PendingOccurrenceTable.Find(occurrence.OperationStage, occurrence.ActorRole, initialTurn)
-                    is { Prefix: { } prefix, CombatArms: true })
-                    return prefix + "AssaultPending";
+                    is { Slot: not CheckpointOccurrence.Legacy } owner && owner.CombatArms)
+                    return new(owner.Slot, CheckpointMechanic.Assault);
             }
         }
 
-        return null;
+        return CheckpointKey.Legacy;
     }
 
-    internal static string? Derive(IReadOnlyList<LandSequencePosition> turn, string checkpointPositionId, PendingLastEvent last, bool isFirstTurn = true)
+    internal static string? Derive(IReadOnlyList<LandSequencePosition> turn, string checkpointPositionId, PendingLastEvent last, bool isFirstTurn = true) =>
+        DeriveKey(turn, checkpointPositionId, last, isFirstTurn).PendingName;
+
+    private static CheckpointKey DeriveKey(IReadOnlyList<LandSequencePosition> turn, string checkpointPositionId, PendingLastEvent last, bool isFirstTurn)
     {
         ArgumentNullException.ThrowIfNull(turn);
         var index = IndexOf(turn, checkpointPositionId);
@@ -95,41 +101,46 @@ internal static class PendingFromCursor
         var at = turn[index];
 
         if (last == PendingLastEvent.MoveWithinPosition)
-            return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Prefix: { } movePrefix }
-                ? movePrefix + "MovePending" : null;
+            return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy } move
+                ? new(move.Slot, CheckpointMechanic.Move) : CheckpointKey.Legacy;
 
         // A Repeat cursor returns to Movement while the existing runtime owns the occurrence.
         // This catalog-only overload classifies the cursor, not whether Repeat is admissible.
         // The history overload uses the accepted selection to preserve that ownership.
         if (last == PendingLastEvent.CycleRepeat)
-            return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Prefix: { } repeatPrefix, CombatArms: true }
-                ? repeatPrefix + "AssaultPending" : null;
+            return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy, CombatArms: true } repeat
+                ? new(repeat.Slot, CheckpointMechanic.Assault) : CheckpointKey.Legacy;
 
         // A Reserve event either designated an element (cursor stays on Reserve Designation) or completed
         // the phase (cursor advanced; the generic completed-position path below applies).
         if (last == PendingLastEvent.ReserveWithinPosition && at.PhaseId == LandPhaseIds.ReserveDesignation
-            && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Prefix: { } reservePrefix })
-            return reservePrefix + "ReservePending";
+            && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy } reserve)
+            return new(reserve.Slot, CheckpointMechanic.Reserve);
 
-        if (index == 0 && isFirstTurn) return null;
+        if (index == 0 && isFirstTurn) return CheckpointKey.Legacy;
         var done = index == 0 ? Cna1979LandSequenceV4.CreateTurn(at.GameTurn - 1)[^1] : turn[index - 1];
 
         if (done.ActorRole is LandActorRole.FirstActingSide or LandActorRole.SecondActingSide)
         {
-            if (PendingOccurrenceTable.Find(done.OperationStage, done.ActorRole, isFirstTurn) is not { } occurrence) return null;
-            if (MechanicOf(done) is not { } mechanic) return null;
+            if (PendingOccurrenceTable.Find(done.OperationStage, done.ActorRole, isFirstTurn) is not { } occurrence) return CheckpointKey.Legacy;
+            if (MechanicOf(done) is not { } mechanic) return CheckpointKey.Legacy;
             if (!occurrence.CombatArms && mechanic is Mechanic.CombatSelection or Mechanic.Combat or Mechanic.Truck or Mechanic.PostCombat)
-                return null;
-            if (occurrence.Prefix is null)
-                return mechanic switch { Mechanic.Truck => "TruckConvoyPassPending", Mechanic.PostCombat => "PostCombatPassPending", _ => null };
-            return mechanic switch
+                return CheckpointKey.Legacy;
+            if (occurrence.Slot == CheckpointOccurrence.Legacy)
+                return mechanic switch
+                {
+                    Mechanic.Truck => new(occurrence.Slot, CheckpointMechanic.TruckConvoyPass),
+                    Mechanic.PostCombat => new(occurrence.Slot, CheckpointMechanic.PostCombatPass),
+                    _ => CheckpointKey.Legacy,
+                };
+            return new(occurrence.Slot, mechanic switch
             {
-                Mechanic.Reserve => occurrence.Prefix + "ReservePending",
-                Mechanic.MovementCompletion => occurrence.Prefix + "MovementCompletionPending",
-                Mechanic.Breakdown => occurrence.Prefix + "BreakdownPending",
-                Mechanic.CombatSelection => occurrence.Prefix + "CombatSelectionPending",
-                _ => occurrence.Prefix + "AssaultPending",
-            };
+                Mechanic.Reserve => CheckpointMechanic.Reserve,
+                Mechanic.MovementCompletion => CheckpointMechanic.MovementCompletion,
+                Mechanic.Breakdown => CheckpointMechanic.Breakdown,
+                Mechanic.CombatSelection => CheckpointMechanic.CombatSelection,
+                _ => CheckpointMechanic.Assault,
+            });
         }
 
         return PendingPreambleTable.Find(done.OperationStage, done.PhaseId, done.SegmentId, isFirstTurn);

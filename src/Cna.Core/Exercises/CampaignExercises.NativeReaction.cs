@@ -121,7 +121,7 @@ public static partial class CampaignExercises
     };
 
     // Replays the V59/V60 at the head of `completedSession` from its predecessor cut.
-    private static ExerciseReconstructionResult ReconstructNativeReaction(ExerciseSession completedSession,
+    internal static ExerciseReconstructionResult ReconstructNativeReaction(ExerciseSession completedSession,
         bool includeStreamHash, bool predecessorVerified)
     {
         var last = completedSession.CurrentHistory[^1];

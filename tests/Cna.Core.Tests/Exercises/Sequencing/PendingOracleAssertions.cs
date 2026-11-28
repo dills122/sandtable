@@ -25,6 +25,8 @@ public static class PendingOracleAssertions
         Assert.Equal(LegacyPendingOracle.Resolve(cold, false), cold.StagePending);
         Assert.Equal(live.CurrentHistory.Count, cold.CurrentHistory.Count);
         Assert.Equal(position, CampaignExercises.QueryCheckpoint(cold).PositionId);
+        CheckpointArmEquivalenceTests.AssertEquivalent(live, "live HTTP prefix");
+        CheckpointArmEquivalenceTests.AssertEquivalent(cold, "cold HTTP prefix");
     }
 
     public static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold)
