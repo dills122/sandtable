@@ -110,29 +110,30 @@
       @for (title of session.unsupported(); track title) {
         <fa-status tone="warning">{{ title }} is not implemented by this host.</fa-status>
       }
-      @for (
-        found of session.openings();
-        track found.opening.stage + ':' + found.opening.actingElementId
-      ) {
-        @let state = stateOfPlay(found.opening);
-        <div class="decision-with-state">
+      @if (session.observationError()) {
+        <fa-status tone="warning">{{ session.observationError() }}</fa-status>
+      }
+      <div class="decision-with-state">
+        @if (state(); as state) {
           <fa-panel heading="State of play" eyebrow="Read only">
             <dl class="state-summary">
               <dt>Game turn</dt>
-              <dd>{{ state.turn ?? 'Not exposed' }}</dd>
+              <dd data-testid="state-turn">{{ state.turn ?? 'Not exposed' }}</dd>
               <dt>Operation stage</dt>
               <dd>{{ state.operationStage ?? 'Not exposed' }}</dd>
               <dt>Acting side</dt>
               <dd>{{ state.actingSide ?? 'Not exposed' }}</dd>
               <dt>Owner seat</dt>
-              <dd>{{ label(found.opening.audience) }}</dd>
+              <dd>{{ label(session.seat()!) }}</dd>
               <dt>Position ID</dt>
               <dd>{{ state.positionId ?? 'Not exposed' }}</dd>
-              <dt>Acting element</dt>
-              <dd>{{ state.element }}</dd>
+              @if (state.element) {
+                <dt>Opening element</dt>
+                <dd>{{ state.element }}</dd>
+              }
               <dt>Own element locations</dt>
               <dd>
-                @for (item of state.locations; track item.element) {
+                @for (item of state.locations; track $index) {
                   <div>{{ item.element }} — {{ item.location }}</div>
                 } @empty {
                   Not exposed
@@ -144,20 +145,31 @@
               </dd>
             </dl>
             <p class="fa-muted">
-              Only fields exposed in this seat’s current opening are shown. Refresh after a choice
-              or timeout.
+              @if (session.observation()) {
+                Current seat-filtered Host observation. Coordinates are not exposed, so no map is
+                shown.
+              } @else {
+                Opening-specific facts. Refresh to read current state.
+              }
             </p>
           </fa-panel>
-          <mr-opening-form
-            [opening]="found.opening"
-            [heading]="found.entry.title"
-            [eyebrow]="label(found.opening.audience) + ' seat'"
-            [busy]="session.busy()"
-            [outcome]="outcomeFor(found)"
-            (chosen)="choose(found, $event)"
-          />
+        }
+        <div class="decision-list">
+          @for (
+            found of session.openings();
+            track found.opening.stage + ':' + found.opening.actingElementId
+          ) {
+            <mr-opening-form
+              [opening]="found.opening"
+              [heading]="found.entry.title"
+              [eyebrow]="label(found.opening.audience) + ' seat'"
+              [busy]="session.busy()"
+              [outcome]="outcomeFor(found)"
+              (chosen)="choose(found, $event)"
+            />
+          }
         </div>
-      }
+      </div>
       <div class="actions end">
         <button type="button" (click)="handoff(session.otherSeat())">
           Done: hand the device to the {{ label(session.otherSeat()!) }} player

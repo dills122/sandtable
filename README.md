@@ -330,8 +330,9 @@ Host-supported openings are rendered generically; unimplemented paths remain
 visible as such. A real connected Playwright run reached the open Turn 2 Reserve checkpoint
 after 60 accepted owner submissions through all three stages. This is one
 supported synthetic path, not proof of every legal branch. The state-of-play
-panel shows only fields exposed in each current seat's opening. The durable
-v2 API does not yet provide a complete owner observation/map read.
+panel reads the current seat-filtered v2 observation and falls back to opening
+facts if unavailable. The observation is coordinate-free, so a map is not
+invented.
 See [Maproom](src/Cna.Maproom/README.md#hot-seat-v2-lane-hot-seat) for
 credential renewal, the opt-in connected browser test, and nightly evidence.
 

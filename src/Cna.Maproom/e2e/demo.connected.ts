@@ -60,10 +60,11 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
       expect([...stages].sort()).toEqual([1, 2, 3]);
       expect([...owners].sort()).toEqual(['Axis seat', 'Commonwealth seat']);
       expect(accepted).toBeGreaterThan(0);
+      await expect(page.getByTestId('state-turn')).toHaveText('2');
       await expect(opening.getByRole('radio').first()).toBeVisible();
       console.log('Open next-turn Reserve after', accepted, 'accepted UI submissions');
       // Hold the final open boundary on the masked demonstration video.
-      await page.waitForTimeout(2000);
+      await page.waitForTimeout(3000);
       return;
     }
     owners.add(await page.getByRole('heading', { name: /^(Axis|Commonwealth) seat$/ }).innerText());
@@ -74,7 +75,7 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
     await expect(opening.getByRole('status').filter({ hasText: 'Choice accepted.' })).toBeVisible();
     accepted++;
     // A short presentation pause lets the recorded receipt remain readable.
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(350);
   }
   throw new Error('The synthetic checkpoint did not open within the bounded UI run.');
 });

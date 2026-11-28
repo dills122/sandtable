@@ -27,7 +27,7 @@ const cut = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('bas
 interface Seen {
   stage: string;
   secret: string;
-  kind: 'openings' | 'actions';
+  kind: 'openings' | 'actions' | 'observation';
 }
 
 async function fakeHost(page: Page): Promise<Seen[]> {
@@ -42,12 +42,45 @@ async function fakeHost(page: Page): Promise<Seen[]> {
       openingRevision?: number;
       publicActionRef?: string;
     };
-    const kind = path.endsWith('/actions') ? 'actions' : 'openings';
+    const kind = path.endsWith('/observation')
+      ? 'observation'
+      : path.endsWith('/actions')
+        ? 'actions'
+        : 'openings';
     seen.push({ stage: body.stage, secret: body.credential.secret, kind });
     const unavailable = {
       status: 409,
       json: { contractVersion: 2, code: 'unavailable', requestId: 'rq' },
     };
+    if (kind === 'observation') {
+      await route.fulfill({
+        json: {
+          contractVersion: 2,
+          campaignId: 'campaign-local-simulator',
+          audience: body.credential.audience,
+          observationRevision: 'a'.repeat(64),
+          position: {
+            gameTurn: 1,
+            operationStage: 1,
+            positionId: 'mock-position',
+            activeSide: body.credential.audience,
+          },
+          worldAvailable: true,
+          deadline: null,
+          ownElements: [
+            {
+              elementId: body.credential.audience + '-own',
+              currentLocationId: 'mock-location',
+              displayLabel: body.credential.audience + '-own',
+            },
+          ],
+          visibleLocations: [{ locationId: 'mock-location', label: 'Mock location' }],
+          visibleEdges: [],
+          apparentContacts: [],
+        },
+      });
+      return;
+    }
     if (path.endsWith('/openings/open')) {
       await route.fulfill({
         json: {
@@ -149,6 +182,7 @@ test('hand-off removes the prior seat from DOM, live regions, storage and later 
   await page.getByRole('radio', { name: 'act-first' }).check();
   await page.getByRole('button', { name: 'Submit choice' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Choice accepted' })).toBeVisible();
+  await expect(page.getByText('axis-own — Mock location')).toBeVisible();
 
   await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
   await expect(
@@ -170,6 +204,7 @@ test('hand-off removes the prior seat from DOM, live regions, storage and later 
   for (const leaked of [AXIS_SECRET, CW_SECRET, AXIS_REF, 'act-first'])
     expect(html).not.toContain(leaked);
   await expect(page.locator('mr-opening-form')).toHaveCount(0);
+  await expect(page.getByText('axis-own — Mock location')).toHaveCount(0);
   for (const region of await page.getByRole('status').all()) {
     expect(await region.innerText()).toMatch(
       /^Screen cleared\. Waiting for the Commonwealth player\.$/,

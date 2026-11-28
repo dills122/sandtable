@@ -94,18 +94,21 @@ still determines actual expiry/timeout. Refresh discovery after a choice or time
 
 ### State-of-play scope
 
-The read-only panel derives fields solely from the current owner-visible cut.
-It shows the owner seat, acting element, position and operation stage when
-present, turn/acting side/current location/deadline if explicitly exposed, and
-"Not exposed" otherwise. Proposed movement destinations are never treated as
-current locations. A complete durable campaign map cannot be constructed from
-these opening-specific cuts. The missing endpoint is an authenticated,
-side-scoped read (e.g. `POST /api/v2/campaigns/{campaignId}/observation` using the
-existing credential envelope) returning current turn, operation stage, acting
-side, position ID, decision deadline, own element IDs and authoritative current
-locations, plus audience-safe visible topology/contacts. This is not the v1
-initial view or the source-counter contacts endpoint. No new Host route or
-hidden-state projection is included here.
+The read-only panel uses `POST /api/v2/campaigns/{campaignId}/observation` (T6),
+with the existing seat credential, after explicit discovery and accepted
+receipts. The typed client validates campaign/seat identity, revision and
+shape; hand-off removes the previous seat's observation. It displays current
+turn, operation stage, active side, position, own elements/locations and
+deadline when the Host exposes them. If the observation fails without a seat
+authorization error, opening-specific facts remain available and are labelled
+as such. Missing data is never inferred from proposed choices.
+
+The T6 observation is coordinate-free: it includes visible location IDs,
+labels, topology, own-element locations and audience-safe contact summaries,
+but no stable tile coordinates. Maproom retains only the panel fields. A map
+would require audience-safe stable map coordinates in the observation; no
+decorative or guessed positions are substituted. No Host route or hidden-state
+projection is changed by this UI integration.
 
 ## Project boundaries
 

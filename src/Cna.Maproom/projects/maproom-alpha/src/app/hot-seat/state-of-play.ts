@@ -1,4 +1,4 @@
-import { JsonValue, OpeningView } from '../v2/types';
+import { JsonValue, ObservationView, OpeningView } from '../v2/types';
 
 export interface StateOfPlay {
   readonly turn: number | null;
@@ -6,7 +6,7 @@ export interface StateOfPlay {
   readonly actingSide: string | null;
   readonly positionId: string | null;
   readonly owner: string;
-  readonly element: string;
+  readonly element: string | null;
   readonly locations: readonly { element: string; location: string }[];
   readonly deadlineUnixMs: number | null;
 }
@@ -57,5 +57,26 @@ export function stateOfPlay(opening: OpeningView): StateOfPlay {
     locations,
     deadlineUnixMs:
       positiveInt(cut?.['deadlineUnixMilliseconds']) ?? positiveInt(cut?.['deadlineUnixMs']),
+  };
+}
+
+/** Current Host observation takes precedence over earlier opening-specific facts. */
+export function observedStateOfPlay(observation: ObservationView): StateOfPlay {
+  const position = observation.position;
+  const labels = new Map(
+    observation.visibleLocations.map((location) => [location.locationId, location.label]),
+  );
+  return {
+    turn: position?.gameTurn ?? null,
+    operationStage: position?.operationStage ?? null,
+    actingSide: position?.activeSide ?? null,
+    positionId: position?.positionId ?? null,
+    owner: observation.audience,
+    element: null,
+    locations: observation.ownElements.map((element) => ({
+      element: element.displayLabel,
+      location: labels.get(element.currentLocationId) ?? element.currentLocationId,
+    })),
+    deadlineUnixMs: observation.deadline,
   };
 }
