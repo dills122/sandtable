@@ -102,7 +102,10 @@ public sealed class NativeReactionPendingTests
     private static void AssertEveryPrefixReplays(ExerciseSession head)
     {
         for (var cursor = head; cursor is not null; cursor = cursor.ReconstructionPending?.Predecessor)
+        {
+            PendingEquivalenceOracleTests.AssertMatchesLegacy(cursor, "native-reaction");
             Assert.True(CampaignExercises.Reconstruct(cursor).IsVerified);
+        }
     }
 
     [Theory]
@@ -110,6 +113,7 @@ public sealed class NativeReactionPendingTests
     public void OpenWindowIsFirstPendingOwnedByTheReactingSide(int stage, bool second)
     {
         var opened = Open(stage, second);
+        PendingEquivalenceOracleTests.AssertMatchesLegacy(opened.Window, "native-reaction-open");
         var window = opened.Trigger.ReactionWindow!;
         var pending = Assert.IsType<NativeReactionPending>(opened.Window.Pending);
         Assert.Same(opened.Before, pending.Predecessor);

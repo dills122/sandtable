@@ -23,11 +23,11 @@ public sealed class PendingEquivalenceOracleTests
     private static IEnumerable<Row> Rows()
     {
         foreach (var sample in SequencingScenarios.All.SelectMany(s => s.Samples))
-            yield return new Row(sample.Scenario, sample.Label, sample.Session, sample.PendingName, sample.PositionId, sample.NonNullCurrentFields);
+            yield return new Row(sample.Scenario, sample.Label, sample.Session, LegacyPendingOracle.Resolve(sample.Session)?.GetType().Name, sample.PositionId, sample.NonNullCurrentFields);
         foreach (var pair in PendingFixtures.All.OrderBy(p => p.Key.Name, StringComparer.Ordinal))
         {
             var session = pair.Value();
-            yield return new Row("PendingFixtures", pair.Key.Name, session, session.Pending?.GetType().Name,
+            yield return new Row("PendingFixtures", pair.Key.Name, session, LegacyPendingOracle.Resolve(session)?.GetType().Name,
                 CampaignExercises.QueryCheckpoint(session).PositionId, []);
         }
     }
@@ -40,14 +40,48 @@ public sealed class PendingEquivalenceOracleTests
     public void DerivedPendingEqualsTheCascadeOverEveryFixtureSession()
     {
         var rows = Rows().ToList();
-        // TurnSuccessorPending derives from the latest event, not the cursor (see PendingExceptionTable).
         var mismatches = rows.Select(row => (row, derived: PendingFromCursor.Derive(row.Session)))
-            .Where(x => x.derived != x.row.Actual && x.row.Actual != nameof(TurnSuccessorPending)).Select(x => Describe(x.row, x.derived)).ToList();
+            .Where(x => x.derived != x.row.Actual).Select(x => Describe(x.row, x.derived)).ToList();
         Assert.True(rows.Count > 150, $"too few oracle rows: {rows.Count}");
         if (Environment.GetEnvironmentVariable("SEQUENCING_DUMP") is { Length: > 0 } dump)
             File.WriteAllLines(dump + ".mismatch", mismatches.Append(
                 $"rows={rows.Count} fixtures={rows.Select(r => r.Fixture).Distinct().Count()} distinctSubtypes={rows.Select(r => r.Actual).Where(x => x is not null).Distinct().Count()}"));
         Assert.Empty(mismatches);
+        foreach (var row in rows) Assert.Equal(LegacyPendingOracle.Resolve(row.Session), row.Session.Pending);
+    }
+
+    [Fact]
+    public void EarlierPreambleFieldCannotChangeHistoryDerivedPending()
+    {
+        var session = PendingFixtures.All[typeof(StageEntryWeatherPending)]();
+        var clone = SessionTamper.Clone(session);
+        SessionTamper.Set(clone, nameof(ExerciseSession.CurrentInitiativeDeclaration), null);
+        Assert.NotEqual(LegacyPendingOracle.Resolve(session), LegacyPendingOracle.Resolve(clone));
+        Assert.Equal(PendingFromCursor.Derive(session), PendingFromCursor.Derive(clone));
+    }
+
+    [Theory]
+    [InlineData(1, 2UL)]
+    [InlineData(1, 3UL)]
+    [InlineData(12, 12345UL)]
+    public void EveryTurnBoundaryPrefixMatchesTheFrozenCascade(int initialTurn, ulong seed)
+    {
+        var recorder = SequencingScenarios.DriveTurnBoundary(initialTurn, seed);
+        foreach (var sample in recorder.Samples)
+        {
+            AssertMatchesLegacy(sample.Session, $"{sample.Scenario}/{sample.Label}");
+            Assert.True(CampaignExercises.Reconstruct(sample.Session).IsVerified, sample.Label);
+        }
+    }
+
+    internal static void AssertMatchesLegacy(ExerciseSession session, string label)
+    {
+        var expected = LegacyPendingOracle.Resolve(session);
+        var actual = PendingFromCursor.Derive(session);
+        Assert.True(expected?.GetType().Name == actual,
+            $"{label}: position={CampaignExercises.QueryCheckpoint(session).PositionId}, "
+            + $"history={session.CurrentHistory.Count}, legacy={expected?.GetType().Name ?? "<null>"}, derived={actual ?? "<null>"}");
+        Assert.Equal(expected, session.Pending);
     }
 
     [Theory]

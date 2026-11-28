@@ -26,6 +26,7 @@ public sealed class TurnSuccessorPlayTests
 
     private static void AssertCold(ExerciseSession session)
     {
+        PendingEquivalenceOracleTests.AssertMatchesLegacy(session, "turn-successor");
         var result = CampaignExercises.Reconstruct(session);
         Assert.True(result.IsVerified, result.FailureReason.ToString());
         // Independent cut derivation: head event, contact authority and checkpoint all name one version.
