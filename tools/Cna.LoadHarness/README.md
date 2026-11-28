@@ -464,7 +464,9 @@ Discovery counts advertised successful drafts. Enable the informational `Sandtab
 EventSource to capture synchronous elapsed ticks and thread-local allocations for creation,
 content validation, replay, system preview, per-stage and per-element draft attempts. It is off
 by default; trace separate from ordinary timed runs. For the profiling commands and measured
-results, see [T9 performance profile](../../docs/work/2026-11-performance-profile-and-fixes.md).
+results, see the [T2 capacity baseline](../../docs/work/2026-11-capacity-probe-results.md),
+[T9 performance profile](../../docs/work/2026-11-performance-profile-and-fixes.md), and
+[deferred L10b design](../../docs/work/2026-11-l10b-verified-working-set-design.md).
 The probe is informational, not a performance assertion or CI gate. Run on an isolated machine
 and timebox if creation/discovery is already orders of magnitude beyond the planning guards.
 Rebuild without `CAPACITY_PROBE` before running ordinary tests or shipping a Host.
