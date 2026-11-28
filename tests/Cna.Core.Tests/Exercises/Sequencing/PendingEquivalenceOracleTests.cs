@@ -74,6 +74,17 @@ public sealed class PendingEquivalenceOracleTests
         Assert.Equal(session.Pending, clone.Pending);
     }
 
+    [Fact]
+    public void EarlierOperationStagePayloadCannotChangePending()
+    {
+        var session = PendingFixtures.All[typeof(ThirdStageSecondReservePending)]();
+        Assert.NotNull(session.CurrentStageEntryAssault);
+        var clone = SessionTamper.Clone(session);
+        SessionTamper.Set(clone, nameof(ExerciseSession.CurrentStageEntryAssault), null);
+        Assert.Equal(session.Pending, clone.Pending);
+        Assert.Equal(PendingFromCursor.Derive(session), PendingFromCursor.Derive(clone));
+    }
+
     [Theory]
     [InlineData("op2.first")]
     [InlineData("op2.second")]
