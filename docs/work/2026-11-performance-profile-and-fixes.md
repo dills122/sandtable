@@ -186,3 +186,61 @@ be added in subsequent PRs. No performance fix is included in this phase.
 - **RED growth:** T2 fixed-topology 250→1,000 genesis was ~2.94–3.08x wall time per doubling;
   60→250 has different topology and cannot isolate element scaling.
 - **RED prefix:** measured nonzero replay slopes; no evidence of bounded incremental verification.
+
+## Fix 1 — reuse immutable v6 validation
+
+`ContentPackV6Validator.Validate` now memoizes the immutable definition's validation result in a
+weak-key table with thread-safe lazy publication. A definition is validated before it can acquire
+its canonical artifact hash; thereafter reference identity is a stricter reuse boundary than the
+hash alone. This does not share validation across independently parsed objects, even if their
+hashes would match, and never keys by pack ID. A new or invalid definition cannot borrow another
+pack's success. Weak lifetime avoids an unbounded process-global hash registry. The underlying
+validator, canonical writers, issue ordering and snapshot/world validation are unchanged.
+
+Rerun after the cache alone, on main `7e3256ad` plus instrumentation and this change. The
+same-genesis and first submitted event fingerprints below also guard against the incorporation
+of #677 since the original T2 profile base. Each cell is allocated GB / CPU seconds; medians for
+repeated samples. The 250 baseline had only one warm discovery, so no medium p95 is claimed.
+
+| Operation | 60 before | 60 after | 250 before | 250 after |
+|---|---:|---:|---:|---:|
+| Creation | 0.846 / 1.164 | 0.274 / 0.468 | 32.518 / 33.851 | 9.189 / 13.949 |
+| Seat issue + redeem | 1.525 / 2.792 | 0.548 / 0.879 | 65.044 / 60.502 | 18.381 / 25.987 |
+| First discovery | 3.485 / 3.015 | 1.000 / 1.138 | 339.603 / 232.152 | 44.338 / 39.580 |
+| Warm discovery | 3.490 / 2.403 | 0.969 / 0.827 | 339.592 / 227.696 | 44.309 / 39.619 |
+| Cold open + load | 0.581 / 0.440 | 0.205 / 0.202 | 32.522 / 29.104 | 9.191 / 13.058 |
+| Reconstruct | 1.168 / 0.858 | 0.417 / 0.374 | 65.439 / 49.924 | 18.777 / 20.091 |
+| Cold load slope (per retained event) | 0.503 / 0.371 | 0.165 / 0.103 | not measured | not reached |
+| Reconstruct slope (per retained event) | 0.430 / 0.310 | 0.148 / 0.099 | not measured | not reached |
+
+60 warm discovery elapsed p95 0.539 s (n=20), cold-load p95 0.157 s and reconstruct p95
+0.337 s (n=21). The 60 run accepted five submissions, retained 13 post-genesis events and
+verified at every sampled prefix. 250 first/warm discovery elapsed 26.503/26.422 s; its attempt
+at the first owner opening hit the existing Orleans timeout at 31.034 s (40.691 GB allocated,
+41.848 CPU s). No 250 prefix slope is inferred. Observed process RSS at the medium discovery
+boundary was 1.2–1.3 GB, higher than baseline; cumulative allocation reduction is not a claim
+about peak memory.
+
+The new opt-in `genesis` probe mode stops after measuring creation and retained genesis evidence.
+`--capacity-probe 1000 0 /tmp/t9-validation-1000.jsonl 0 1 genesis` completed at 32.715 GB allocated,
+139.211 CPU seconds / 136.952 elapsed seconds; retained creation/snapshot/contacts lengths
+604,083 / 604,182 / 891,004 match T2. T2 observed the 1,000 commit at 174–191 s without a
+completed-call allocation/CPU observation; do not invent a numeric before/after allocation ratio.
+At fixed 7,000 hexes, 250→1,000 is 3.56x allocations / 9.98x CPU for 4x elements (1.89x / 3.16x
+per doubling). CPU scaling remains RED. No guard was relaxed to achieve this result.
+
+**Byte identity:** exact digest comparisons on 60 through the first accepted submission (genesis
+and all four accepted records, all five canonical fields including receipt and contacts, both
+seat discovery replies, opening visible bytes, stream and reconstructed snapshot hashes) matched
+baseline. 250 genesis evidence, first and warm exact serialized discovery bytes, and both
+reconstruction hashes matched. Discovery digest `1843cd71032ddfbadb3500e16f0be0e057c309e8e7ebb316669598b1589d1c92`
+is unchanged. The frozen setup/event-stream pin passed. Cache tests cover same-object reuse,
+concurrent first validation, rejecting a different definition with the same pack ID, and canonical
+round-trip bytes. The full focused `BreakdownContentTests` rejection/round-trip matrix passed (38).
+`ContentValidationCacheTests` passed 3/3; Host method filter `*OpenForSeat*` passed 3/3
+(including read-only, refused invalid credentials and error on broken retained authority).
+
+**Status:** RED overall latency (medium first/warm >2 s and owner opening timed out); small
+same-genesis warm p95 GREEN. Allocations scale within guard for fixed topology genesis, but CPU
+scaling RED. Prefix slope is reduced but still positive (RED); next eliminate repeated legacy
+artifact construction, which the managed baseline traced through `CampaignWorldV6Validator.IsValidCore`.

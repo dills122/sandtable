@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Cna.Core.Rules;
 
 namespace Cna.Core.Content;
@@ -24,10 +25,23 @@ internal static class ContentPackV6Validator
         "land.weather-areas",
     ];
 
+    // Definitions and their nested content values are immutable. Reference identity is stricter
+    // than a pack ID or hash lookup: an independently constructed definition must be validated
+    // before it can acquire its own canonical artifact hash. Weak keys do not retain imported
+    // definitions indefinitely; Lazy ensures one winning validation under concurrent use.
+    private static readonly ConditionalWeakTable<ContentPackV6Definition, Lazy<ContentValidationResult>> Validations = new();
+
     public static ContentValidationResult Validate(ContentPackV6Definition definition)
     {
         using var performance = CampaignPerformanceSpan.Start("ContentPackV6Validator.Validate");
         ArgumentNullException.ThrowIfNull(definition);
+        return Validations.GetValue(definition, static value => new Lazy<ContentValidationResult>(
+            () => ValidateUncached(value))).Value;
+    }
+
+    private static ContentValidationResult ValidateUncached(ContentPackV6Definition definition)
+    {
+        using var performance = CampaignPerformanceSpan.Start("ContentPackV6Validator.ValidateUncached");
         var issues = new List<ContentValidationIssue>();
         var legacy = definition.LegacyDefinition;
         var hasCohorts = legacy.Elements.Any(element => element.BreakdownVehicleCohort is not null);

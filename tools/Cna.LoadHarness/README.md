@@ -443,7 +443,9 @@ limit (0 for measurements only), output file, warm discovery samples (default 20
 use 20 for a cold plus 19 warm samples). An optional final `sample` mode uses the existing
 visible choice classifier to measure a single movement and positive combat selection if reachable,
 opening only one advertised element per stage and preferring completion offers to avoid exhausting
-optional choices; it is explicitly separate from the full-policy prefix series (default `full`). Each row is flushed before/after a measurement, so an
+optional choices; it is explicitly separate from the full-policy prefix series (default `full`).
+Use `--capacity-probe 1000 0 /tmp/genesis-1000.jsonl 0 1 genesis` to measure only creation
+and its retained genesis evidence, without seat issuance or discovery. Each row is flushed before/after a measurement, so an
 interrupted expensive call has a durable start marker. Journal rows contain byte lengths, kind,
 and SHA-256 fingerprints, not canonical payloads. Discovery and visible opening bytes are also
 fingerprinted for exact before/after comparisons. The random-legal-full policy samples the entire discovered
