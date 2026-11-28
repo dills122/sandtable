@@ -23,11 +23,13 @@ internal static class CapacityProbe
     {
         if (args.Length is < 3 or > 6 || !int.TryParse(args[0], out var size) || !CapacityProbeCatalog.Sizes.Contains(size)
             || !int.TryParse(args[1], out var limit) || limit < 0 || limit > 512)
-            throw new ArgumentException("Usage: --capacity-probe 60|250|1000 <accepted-step-limit> <new-jsonl-file> [warm-samples=20] [creation-replicates=1] [full|sample]");
+            throw new ArgumentException("Usage: --capacity-probe 60|250|1000 <accepted-step-limit> <new-jsonl-file> [warm-samples=20] [creation-replicates=1] [full|sample|genesis]");
         var samples = args.Length >= 4 ? ParseCount(args[3], 0, 100) : 20;
         var creations = args.Length >= 5 ? ParseCount(args[4], 1, 20) : 1;
         var mode = args.Length == 6 ? args[5] : "full";
-        if (mode is not ("full" or "sample")) throw new ArgumentException("Unknown capacity probe mode.");
+        if (mode is not ("full" or "sample" or "genesis")) throw new ArgumentException("Unknown capacity probe mode.");
+        if (mode == "genesis" && (limit != 0 || samples != 0 || creations != 1))
+            throw new ArgumentException("Genesis-only mode requires zero accepted steps, zero warm samples and one creation.");
         var samplePath = mode == "sample";
         static int ParseCount(string value, int min, int max) => int.TryParse(value, out var count)
             && count >= min && count <= max ? count : throw new ArgumentException("Invalid sample or creation count.");
@@ -91,6 +93,11 @@ internal static class CapacityProbe
                 request.ContentHash, template.Windows);
             await Measure("create-campaign", () => driver.CreateProbeCampaignAsync(request, timing)).ConfigureAwait(false);
             await Journal().ConfigureAwait(false);
+            if (mode == "genesis")
+            {
+                Write(new { size, prefix, operation = "finish", outcome = "genesis" });
+                return 0;
+            }
             var seats = await Measure("issue-redeem-seats", () => driver.IssueSeatsAsync(id)).ConfigureAwait(false);
             for (var replica = 1; replica < creations; replica++)
             {
