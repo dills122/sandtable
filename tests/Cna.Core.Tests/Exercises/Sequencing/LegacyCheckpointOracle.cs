@@ -72,19 +72,19 @@ internal static class LegacyCheckpointOracle
                 return new ExerciseCheckpoint(session.CurrentStageEntryNoAttackCompletion!,
                     session.CurrentStageEntryCombatDecision!);
             case SecondAssaultPending:
-                return ExerciseCheckpoint.ForSecondAssault(session.CurrentSecondAssault!, session.CurrentSecondCombatDecision!);
+                return ExerciseCheckpoint.ForSecondAssault(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!);
             case SecondNoAttackPending:
-                return new ExerciseCheckpoint(session.CurrentSecondNoAttackCompletion!, session.CurrentSecondCombatDecision!);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack)!, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!);
             case SecondCombatSelectionPending:
-                return new ExerciseCheckpoint(session.CurrentSecondCombatDecision!);
+                return new ExerciseCheckpoint(session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!);
             case SecondBreakdownPending:
-                return new ExerciseCheckpoint(session.CurrentSecondBreakdown!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)!, session.CurrentSnapshot);
             case SecondMovementCompletionPending:
-                return new ExerciseCheckpoint(session.CurrentSecondMovementCompletion!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion)!, session.CurrentSnapshot);
             case SecondMovePending:
-                return new ExerciseCheckpoint(session.CurrentSecondMove!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.Second, CheckpointMechanic.Move)!, session.CurrentSnapshot);
             case SecondReservePending:
-                return new ExerciseCheckpoint(session.CurrentSecondReserve!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)!, session.CurrentSnapshot);
             case ThirdStageSecondBreakdownPending:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondBreakdown!, session.CurrentSnapshot);
             case ThirdStageSecondMovementCompletionPending:

@@ -11,6 +11,10 @@ namespace Cna.Core.Tests.Exercises.Sequencing;
 // Cna.Core.Tests, the sole permitted friend assembly (AuthorityBoundaryTests).
 public static class PendingOracleAssertions
 {
+    public static object? ReadRetainedMember(ExerciseSession session, string member) => SessionTamper.Get(session, member);
+
+    public static void SetRetainedMember(ExerciseSession session, string member, object? value) => SessionTamper.Set(session, member, value);
+
     public static void AssertPendingPair(ExerciseSession live, ExerciseSession cold)
     {
         var position = CampaignExercises.QueryCheckpoint(live).PositionId;

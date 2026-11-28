@@ -3976,8 +3976,8 @@ public static partial class CampaignExercises
             ? session.CurrentStageEntrySecondCombatDecision is not null
             : session.CurrentStageEntryBreakdown is not null
             ? session.CurrentStageEntryCombatDecision is not null
-            : session.CurrentSecondBreakdown is not null
-                ? session.CurrentSecondCombatDecision is not null
+            : session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null
+                ? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not null
                 : session.CurrentCombatDecision is not null;
 
     // #394 gap 3: the second side's own (World, Position) pair, following
@@ -3988,9 +3988,9 @@ public static partial class CampaignExercises
     private static (CampaignWorldSnapshotV6 World, LandSequencePosition Position)
         QuerySecondCombatWorldAndPosition(ExerciseSession session)
     {
-        var breakdown = session.CurrentSecondBreakdown
+        var breakdown = session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)
             ?? throw new InvalidOperationException("Second Combat selection requires a completed second Breakdown.");
-        var world = session.CurrentSecondMoveWorld ?? session.CurrentSecondReserveWorld
+        var world = session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)
             ?? throw new InvalidOperationException("Second Combat selection requires a retained World.");
         var catalog = Cna1979LandSequenceV4.CreateTurn(CampaignGameTurn.CurrentGameTurn(session))
             .Single(value => value.PositionId == breakdown.NextPositionId);
@@ -4113,7 +4113,7 @@ public static partial class CampaignExercises
             return CampaignContactCombatSelectionCut.ProjectSecondCombat(stageEntryWorld, stageEntryPosition,
                 session.Context, session.CurrentContacts, side, actingElementId);
         }
-        if (session.CurrentSecondBreakdown is not null)
+        if (session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null)
         {
             var (world, position) = QuerySecondCombatWorldAndPosition(session);
             return CampaignContactCombatSelectionCut.ProjectSecondCombat(world, position, session.Context,
@@ -4234,19 +4234,19 @@ public static partial class CampaignExercises
                 return new ExerciseCheckpoint(session.CurrentStageEntryNoAttackCompletion!,
                     session.CurrentStageEntryCombatDecision!);
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Assault }:
-                return ExerciseCheckpoint.ForSecondAssault(session.CurrentSecondAssault!, session.CurrentSecondCombatDecision!);
+                return ExerciseCheckpoint.ForSecondAssault(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!);
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.NoAttack }:
-                return new ExerciseCheckpoint(session.CurrentSecondNoAttackCompletion!, session.CurrentSecondCombatDecision!);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack)!, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!);
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.CombatSelection }:
-                return new ExerciseCheckpoint(session.CurrentSecondCombatDecision!);
+                return new ExerciseCheckpoint(session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!);
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown }:
-                return new ExerciseCheckpoint(session.CurrentSecondBreakdown!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)!, session.CurrentSnapshot);
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.MovementCompletion }:
-                return new ExerciseCheckpoint(session.CurrentSecondMovementCompletion!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion)!, session.CurrentSnapshot);
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Move }:
-                return new ExerciseCheckpoint(session.CurrentSecondMove!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.Second, CheckpointMechanic.Move)!, session.CurrentSnapshot);
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Reserve }:
-                return new ExerciseCheckpoint(session.CurrentSecondReserve!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)!, session.CurrentSnapshot);
             case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown }:
                 return new ExerciseCheckpoint(session.CurrentThirdStageSecondBreakdown!, session.CurrentSnapshot);
             case { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.MovementCompletion }:
@@ -4711,7 +4711,7 @@ public static partial class CampaignExercises
         var isThirdStage = !isThirdStageSecond && session.CurrentThirdStageBreakdown is not null;
         var isStageEntrySecondSide = !isThirdStageSecond && !isThirdStage && session.CurrentStageEntrySecondBreakdown is not null;
         var isStageEntry = !isThirdStageSecond && !isThirdStage && !isStageEntrySecondSide && session.CurrentStageEntryBreakdown is not null;
-        var isSecondSide = !isThirdStageSecond && !isThirdStage && !isStageEntrySecondSide && !isStageEntry && session.CurrentSecondBreakdown is not null;
+        var isSecondSide = !isThirdStageSecond && !isThirdStage && !isStageEntrySecondSide && !isStageEntry && session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null;
         var expectedStateVersion = isThirdStageSecond
             ? session.CurrentThirdStageSecondBreakdown!.StateVersion
             : isThirdStage
@@ -4721,7 +4721,7 @@ public static partial class CampaignExercises
             : isStageEntry
             ? session.CurrentStageEntryBreakdown!.StateVersion
             : isSecondSide
-                ? session.CurrentSecondBreakdown!.StateVersion : session.CurrentSnapshot.StateVersion;
+                ? session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)!.StateVersion : session.CurrentSnapshot.StateVersion;
         if (HasAdvancedCombatSelection(session)
             || session.Context.ArtifactV6 is not { } artifact
             || !CampaignSnapshotV11Admission.IsValid(session.CurrentSnapshot, artifact,
@@ -4741,7 +4741,7 @@ public static partial class CampaignExercises
             : isStageEntry
             ? session.CurrentStageEntryBreakdown!.NextPositionId
             : isSecondSide
-                ? session.CurrentSecondBreakdown!.NextPositionId
+                ? session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)!.NextPositionId
                 : CampaignCurrentActionExecution.CurrentPositionId(session.CurrentSnapshot);
         if (submission.ExpectedPositionId != expectedPositionId)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.UnexpectedPosition);
@@ -4945,7 +4945,7 @@ public static partial class CampaignExercises
             ThirdStageBreakdownPending => session.CurrentThirdStageBreakdown,
             StageEntrySecondBreakdownPending => session.CurrentStageEntrySecondBreakdown,
             StageEntryBreakdownPending => session.CurrentStageEntryBreakdown,
-            SecondBreakdownPending => session.CurrentSecondBreakdown,
+            SecondBreakdownPending => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown),
             _ => null,
         };
 
@@ -5115,8 +5115,8 @@ public static partial class CampaignExercises
     internal static ExerciseStepResult CompleteSecondCombatNoAttack(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.CurrentSecondCombatDecision is not { } selected
-            || session.CurrentSecondNoAttackCompletion is not null
+        if (session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not { } selected
+            || session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack) is not null
             || session.CurrentContacts.AuthorityVersion != selected.StateVersion)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
         try
@@ -6876,7 +6876,7 @@ public static partial class CampaignExercises
             return stageEntrySecondSide;
         if (session.CurrentStageEntryAssault?.Release is { } stageEntrySide)
             return stageEntrySide;
-        if (session.CurrentSecondAssault?.Release is { } secondSide)
+        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)?.Release is { } secondSide)
             return secondSide;
         if (session.CurrentPostRepeat is { } later)
             return later.Release;
@@ -6938,7 +6938,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntrySecondAssaultEvent(emitted, contacts)
                 : session.CurrentStageEntryAssault is not null
                 ? session.WithStageEntryAssaultEvent(emitted, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is not null
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(emitted, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(emitted, contacts)
@@ -6977,7 +6977,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntrySecondAssaultEvent(emitted, contacts)
                 : session.CurrentStageEntryAssault is not null
                 ? session.WithStageEntryAssaultEvent(emitted, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is not null
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(emitted, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(emitted, contacts)
@@ -7008,7 +7008,7 @@ public static partial class CampaignExercises
                 ? stageEntrySecondControl.Control
                 : session.CurrentStageEntryAssault is { } stageEntryControl
                 ? stageEntryControl.Control
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is { } secondSideControl
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
                 ? secondSideControl.Control
                 : session.CurrentRepeatAssault?.Release is not null
                 ? session.CurrentRepeatAssault.Control
@@ -7057,7 +7057,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntrySecondAssaultEvent(control, contacts)
                 : session.CurrentStageEntryAssault is not null
                 ? session.WithStageEntryAssaultEvent(control, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is not null
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(control, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(control, contacts)
@@ -7105,7 +7105,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntrySecondAssaultEvent(control, contacts)
                 : session.CurrentStageEntryAssault is not null
                 ? session.WithStageEntryAssaultEvent(control, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is not null
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(control, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(control, contacts)
@@ -7145,11 +7145,11 @@ public static partial class CampaignExercises
 
     private static readonly MovementSourceSlot SecondMovementSourceSlot = new(
         "Second ",
-        session => session.CurrentSecondMovementCompletion is not null,
-        session => session.CurrentSecondMove,
-        session => session.CurrentSecondMoveWorld,
-        session => session.CurrentSecondReserve,
-        session => session.CurrentSecondReserveWorld,
+        session => session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion) is not null,
+        session => session.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.Second, CheckpointMechanic.Move),
+        session => session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move),
+        session => session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.Second, CheckpointMechanic.Reserve),
+        session => session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve),
         "Second Movement requires completed Reserve Designation.");
 
     private static readonly MovementSourceSlot StageEntryMovementSourceSlot = new(
@@ -7232,7 +7232,7 @@ public static partial class CampaignExercises
                 session.CurrentSnapshot.OperationStageOrders, side, CampaignGameTurn.CurrentGameTurn(session),
                 session.CurrentContacts.AuthorityVersion);
             var contacts = session.CurrentContacts.AdvanceSecondMovementCompletion(completed);
-            var next = session.WithSecondMovementCompletion(completed, contacts);
+            var next = session.WithSecondEvent(completed, contacts);
             var bytes = completed.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(completed.CampaignId,
                 completed.PriorStateVersion, completed.StateVersion, completed.PositionId, audience, actionId);
@@ -7252,7 +7252,7 @@ public static partial class CampaignExercises
         {
             var transition = CampaignNativeSecondBreakdownV46.Create(session);
             var contacts = session.CurrentContacts.AdvanceSecondBreakdown(transition);
-            var next = session.WithSecondBreakdown(transition, contacts);
+            var next = session.WithSecondEvent(transition, contacts);
             var bytes = transition.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(transition.CampaignId, transition.PriorStateVersion,
                 transition.StateVersion, transition.NextPositionId, CampaignActionAudience.System,
@@ -7320,7 +7320,7 @@ public static partial class CampaignExercises
                 session.CurrentSnapshot.OperationStageOrders, session.CurrentContacts, side,
                 CampaignGameTurn.CurrentGameTurn(session), elementId, actionId, session.CurrentSnapshot.RulesetHash);
             var contacts = session.CurrentContacts.AppendNativeSecondMove(world, result, movement, session.Context);
-            var next = session.WithSecondMove(movement, result, contacts);
+            var next = session.WithSecondEvent(movement, contacts, result);
             var bytes = movement.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(movement.CampaignId,
                 movement.PriorStateVersion, movement.StateVersion, movement.PositionId, audience, actionId);
@@ -7335,8 +7335,8 @@ public static partial class CampaignExercises
     internal static (object Predecessor, CampaignWorldSnapshotV6 World) QuerySecondReserveSource(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.CurrentSecondReserve is { } reserve)
-            return (reserve, session.CurrentSecondReserveWorld
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.Second, CheckpointMechanic.Reserve) is { } reserve)
+            return (reserve, session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)
                 ?? throw new InvalidOperationException("Second Reserve World is missing."));
         if (session.CurrentPostCombatPass is { } phase)
             return (phase, QueryNativeReserveReleaseState(session).World);
@@ -7360,7 +7360,7 @@ public static partial class CampaignExercises
                 session.Context, session.CurrentSnapshot.OperationStageOrders, side, elementId,
                 CampaignGameTurn.CurrentGameTurn(session), session.CurrentContacts.AuthorityVersion);
             var contacts = session.CurrentContacts.AdvanceSecondReserve(reserve);
-            var next = session.WithSecondReserve(reserve, result, contacts);
+            var next = session.WithSecondEvent(reserve, contacts, result);
             var bytes = reserve.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(reserve.CampaignId,
                 reserve.PriorStateVersion, reserve.StateVersion, reserve.NextPositionId, audience, actionId);
@@ -7389,7 +7389,7 @@ public static partial class CampaignExercises
         ArgumentNullException.ThrowIfNull(session);
         if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
             throw new InvalidOperationException("Initiative Declaration has already advanced its retained cut.");
-        if (session.CurrentSecondAssault is not { PostCombatPasses.Count: > 0 })
+        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not { PostCombatPasses.Count: > 0 })
             throw new InvalidOperationException("Initiative Declaration requires the prior stage's completed preamble.");
         return QueryLatestInitiativeDeclarationSource(session);
     }
@@ -7515,7 +7515,7 @@ public static partial class CampaignExercises
         session => session.CurrentStageEntryReserve,
         session => session.CurrentStageEntryReserveWorld,
         session => session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair),
-        session => session.CurrentSecondAssault?.Release?.World,
+        session => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)?.Release?.World,
         "Stage Entry Reserve requires the prior stage's settled World.",
         "Stage Entry Reserve requires a completed prior-stage preamble.");
 
@@ -8117,7 +8117,7 @@ public static partial class CampaignExercises
             ? stageEntrySecondSide.PostCombatPasses.Count > 0 ? stageEntrySecondSide.PostCombatPasses[^1] : stageEntrySecondConvoy
             : session.CurrentStageEntryAssault is { TruckConvoyPass: { } stageEntryConvoy } stageEntrySide
             ? stageEntrySide.PostCombatPasses.Count > 0 ? stageEntrySide.PostCombatPasses[^1] : stageEntryConvoy
-            : session.CurrentSecondAssault is { TruckConvoyPass: { } secondConvoy } secondSide
+            : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { TruckConvoyPass: { } secondConvoy } secondSide
             ? secondSide.PostCombatPasses.Count > 0 ? secondSide.PostCombatPasses[^1] : secondConvoy
             : (object?)session.CurrentPostCombatPass ?? session.CurrentTruckConvoyPass
         ?? throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.");
@@ -8147,7 +8147,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntrySecondAssaultEvent(passed, contacts)
                 : session.CurrentStageEntryAssault is not null
                 ? session.WithStageEntryAssaultEvent(passed, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is not null
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(passed, contacts)
                 : session.WithPostCombatPass(passed, contacts);
             var bytes = passed.SerializeCanonical();
@@ -8203,7 +8203,7 @@ public static partial class CampaignExercises
                 throw new InvalidOperationException("Truck Convoy requires a finished cycle.");
             return (stageEntryRelease, stageEntrySide.Control);
         }
-        if (session.CurrentSecondAssault is { } secondSide)
+        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSide)
         {
             if (secondSide.TruckConvoyPass is not null)
                 throw new InvalidOperationException("Truck Convoy has already been passed.");
@@ -8220,7 +8220,7 @@ public static partial class CampaignExercises
         var release = QueryNativeReserveReleaseState(session);
         var control = session.CurrentStageEntryAssault is { } stageEntrySideControl
             ? stageEntrySideControl.Control
-            : session.CurrentSecondAssault is { } secondSideControl
+            : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
             ? secondSideControl.Control
             : session.CurrentRepeatAssault?.Release is not null
             ? session.CurrentRepeatAssault.Control
@@ -8252,7 +8252,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntrySecondAssaultEvent(passed, contacts)
                 : session.CurrentStageEntryAssault is not null
                 ? session.WithStageEntryAssaultEvent(passed, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is not null
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(passed, contacts)
                 : session.WithTruckConvoyPass(passed, contacts);
             var bytes = passed.SerializeCanonical();
@@ -8282,7 +8282,7 @@ public static partial class CampaignExercises
                     ? stageEntrySecondSideControl.Control
                     : session.CurrentStageEntryAssault is { } stageEntrySideControl
                     ? stageEntrySideControl.Control
-                    : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is { } secondSideControl
+                    : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
                     ? secondSideControl.Control
                     : session.CurrentRepeatAssault?.Release is not null
                     ? session.CurrentRepeatAssault.Control
@@ -8312,7 +8312,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntrySecondAssaultEvent(control, contacts)
                 : session.CurrentStageEntryAssault is not null
                 ? session.WithStageEntryAssaultEvent(control, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is not null
+                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(control, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(control, contacts)
@@ -10241,18 +10241,18 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Assault }:
                 {
-                    if (completedSession.CurrentSecondAssault is not { Events.Count: > 0 } secondAssault)
+                    if (completedSession.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not { Events.Count: > 0 } secondAssault)
                         return InvalidNativeHistory(completedSession);
                     var expected = CampaignCurrentEventSerializer.Serialize(secondAssault.Events[^1],
                         completedSession.Context);
                     var secondAssaultHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.SecondAssaultPredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Assault)
                             ?? throw new InvalidCampaignHistoryException("Second-side assault step has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Second-side assault predecessor did not replay.");
-                        var replayed = (predecessor.CurrentSecondAssault
+                        var replayed = (predecessor.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)
                             ?? throw new InvalidCampaignHistoryException("Second-side assault predecessor has no stage chain."))
                             .Advance(secondAssault.Events[^1]);
                         var actual = CampaignCurrentEventSerializer.Serialize(replayed.Events[^1], completedSession.Context);
@@ -10273,13 +10273,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.NoAttack }:
                 {
-                    if (completedSession.CurrentSecondNoAttackCompletion is not { } secondNoAttack)
+                    if (completedSession.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack) is not { } secondNoAttack)
                         return InvalidNativeHistory(completedSession);
                     var expected = secondNoAttack.SerializeCanonical();
                     var secondNoAttackHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.SecondNoAttackPredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack)
                             ?? throw new InvalidCampaignHistoryException("Second no-attack completion has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Second no-attack predecessor did not replay.");
@@ -10302,13 +10302,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.CombatSelection }:
                 {
-                    if (completedSession.CurrentSecondCombatDecision is not { } secondDecision)
+                    if (completedSession.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not { } secondDecision)
                         return InvalidNativeHistory(completedSession);
                     var expected = secondDecision.Decision.SerializeCanonical();
                     var secondDecisionHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.SecondCombatSelectionPredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)
                             ?? throw new InvalidCampaignHistoryException("Second Combat selection has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Second Combat selection predecessor did not replay.");
@@ -10342,13 +10342,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown }:
                 {
-                    if (completedSession.CurrentSecondBreakdown is not { } secondBreakdown)
+                    if (completedSession.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not { } secondBreakdown)
                         return InvalidNativeHistory(completedSession);
                     var expected = secondBreakdown.SerializeCanonical();
                     var secondBreakdownHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.SecondBreakdownPredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)
                             ?? throw new InvalidCampaignHistoryException("Second Breakdown predecessor is missing.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Second Breakdown predecessor did not replay.");
@@ -10371,13 +10371,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.MovementCompletion }:
                 {
-                    if (completedSession.CurrentSecondMovementCompletion is not { } movementCompletion)
+                    if (completedSession.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion) is not { } movementCompletion)
                         return InvalidNativeHistory(completedSession);
                     var expected = movementCompletion.SerializeCanonical();
                     var completionExpectedHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.SecondMovementCompletionPredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion)
                             ?? throw new InvalidCampaignHistoryException("Second Movement completion has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Second Movement predecessor did not replay.");
@@ -10407,13 +10407,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Move }:
                 {
-                    if (completedSession.CurrentSecondMove is not { } secondMove)
+                    if (completedSession.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.Second, CheckpointMechanic.Move) is not { } secondMove)
                         return InvalidNativeHistory(completedSession);
                     var expected = secondMove.SerializeCanonical();
                     var moveExpectedHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.SecondMovePredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Move)
                             ?? throw new InvalidCampaignHistoryException("Second Movement has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Second Movement predecessor did not replay.");
@@ -10424,7 +10424,7 @@ public static partial class CampaignExercises
                             secondMove.ActionId, predecessor.CurrentSnapshot.RulesetHash);
                         var bytes = replayed.SerializeCanonical();
                         var contacts = predecessor.CurrentContacts.AppendNativeSecondMove(world, resultWorld, replayed, predecessor.Context);
-                        if (!expected.AsSpan().SequenceEqual(bytes) || completedSession.CurrentSecondMoveWorld != resultWorld
+                        if (!expected.AsSpan().SequenceEqual(bytes) || completedSession.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move) != resultWorld
                             || completedSession.CurrentContacts.AuthorityVersion != contacts.AuthorityVersion
                             || completedSession.CurrentContacts.Records.Count != contacts.Records.Count
                             || completedSession.CurrentContacts.Records.Zip(contacts.Records)
@@ -10444,13 +10444,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Reserve }:
                 {
-                    if (completedSession.CurrentSecondReserve is not { } secondReserve)
+                    if (completedSession.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.Second, CheckpointMechanic.Reserve) is not { } secondReserve)
                         return InvalidNativeHistory(completedSession);
                     var expected = secondReserve.SerializeCanonical();
                     var reserveExpectedHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.SecondReservePredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)
                             ?? throw new InvalidCampaignHistoryException("Second Reserve has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Second Reserve predecessor did not replay.");
@@ -10461,7 +10461,7 @@ public static partial class CampaignExercises
                             predecessor.CurrentContacts.AuthorityVersion);
                         var bytes = replayed.SerializeCanonical();
                         var contacts = predecessor.CurrentContacts.AdvanceSecondReserve(secondReserve);
-                        if (!expected.AsSpan().SequenceEqual(bytes) || completedSession.CurrentSecondReserveWorld != resultWorld
+                        if (!expected.AsSpan().SequenceEqual(bytes) || completedSession.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve) != resultWorld
                             || completedSession.CurrentContacts.AuthorityVersion != contacts.AuthorityVersion
                             || completedSession.CurrentContacts.Records.Count != contacts.Records.Count
                             || completedSession.CurrentContacts.Records.Zip(contacts.Records)

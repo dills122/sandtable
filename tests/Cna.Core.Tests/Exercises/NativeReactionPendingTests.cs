@@ -260,7 +260,7 @@ public sealed class NativeReactionPendingTests
 
     private static CampaignWorldSnapshotV6 MovementWorld(ExerciseSession session, int stage, bool second) => (stage, second) switch
     {
-        (1, _) => session.CurrentSecondMoveWorld!,
+        (1, _) => session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move)!,
         (2, false) => session.CurrentStageEntryMoveWorld!,
         (2, true) => session.CurrentStageEntrySecondMoveWorld!,
         (3, false) => session.CurrentThirdStageMoveWorld!,

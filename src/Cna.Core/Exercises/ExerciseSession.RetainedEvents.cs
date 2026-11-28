@@ -11,6 +11,24 @@ public sealed partial class ExerciseSession
     internal T? RetainedEvent<T>(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) where T : class =>
         RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.Event as T;
 
+    internal T? RetainedState<T>(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) where T : class =>
+        RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.State as T;
+
+    internal CampaignWorldSnapshotV6? RetainedWorld(CheckpointOccurrence occurrence, CheckpointMechanic mechanic)
+    {
+        var retained = RetainedEvents.Find(new CheckpointKey(occurrence, mechanic));
+        if (mechanic == CheckpointMechanic.Move && retained?.Predecessor is { } movePredecessor)
+        {
+            var reaction = RetainedEvents.Find(new CheckpointKey(occurrence, CheckpointMechanic.NativeReaction));
+            // Preserve the opening entry's own World. A later accepted update of this
+            // occurrence owns the current World until another Move replaces the opening.
+            if (reaction?.Predecessor is { } reactionPredecessor
+                && reactionPredecessor.CurrentHistory.Count > movePredecessor.CurrentHistory.Count)
+                return reaction.World;
+        }
+        return retained?.World;
+    }
+
     internal ExerciseSession? RetainedPredecessor(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) =>
         RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.Predecessor;
 
@@ -19,14 +37,14 @@ public sealed partial class ExerciseSession
         : null;
 
     private ExerciseSession WithRetainedEvent(CheckpointKey key, object campaignEvent,
-        CampaignContactJournal contacts, CampaignWorldSnapshotV6? world = null) =>
-        WithRetainedEvent(new OccurrenceEventAddress(key), campaignEvent, contacts, world);
+        CampaignContactJournal contacts, CampaignWorldSnapshotV6? world = null, object? state = null) =>
+        WithRetainedEvent(new OccurrenceEventAddress(key), campaignEvent, contacts, world, state);
 
     private ExerciseSession WithRetainedEvent(OccurrenceEventAddress address, object campaignEvent,
-        CampaignContactJournal contacts, CampaignWorldSnapshotV6? world)
+        CampaignContactJournal contacts, CampaignWorldSnapshotV6? world, object? state = null)
     {
         var successor = (ExerciseSession)MemberwiseClone();
-        successor.RetainedEvents = RetainedEvents.Set(address, new(campaignEvent, this, world));
+        successor.RetainedEvents = RetainedEvents.Set(address, new(campaignEvent, this, world, state));
         successor.CurrentContacts = contacts;
         successor.CurrentHistory = CurrentHistory.Add(campaignEvent);
         return successor;

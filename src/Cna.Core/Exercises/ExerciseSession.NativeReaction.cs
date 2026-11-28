@@ -94,10 +94,10 @@ public sealed partial class ExerciseSession
         CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
     {
         var successor = WithRetainedEvent(new CheckpointKey(slot, CheckpointMechanic.NativeReaction), campaignEvent, contacts, world);
-        // The un-migrated Movement/Combat readers still own these World fields until S5b-d.
+        // Later-stage Movement/Combat readers still own these World fields until S5c-d.
         switch (slot)
         {
-            case CheckpointOccurrence.Second: successor.CurrentSecondMoveWorld = world; break;
+            case CheckpointOccurrence.Second: break;
             case CheckpointOccurrence.StageEntry: successor.CurrentStageEntryMoveWorld = world; break;
             case CheckpointOccurrence.StageEntrySecond: successor.CurrentStageEntrySecondMoveWorld = world; break;
             case CheckpointOccurrence.ThirdStage: successor.CurrentThirdStageMoveWorld = world; break;

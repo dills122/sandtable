@@ -157,7 +157,7 @@ public sealed class PendingDecisionReconstructCoverageTests
     }
 
     [Theory]
-    [InlineData(nameof(SecondAssaultPending), nameof(ExerciseSession.CurrentSecondAssault))]
+    [InlineData(nameof(SecondAssaultPending), "CurrentSecondAssault")]
     [InlineData(nameof(StageEntryMovePending), nameof(ExerciseSession.CurrentStageEntryMove))]
     [InlineData(nameof(ThirdStageSecondBreakdownPending), nameof(ExerciseSession.CurrentThirdStageSecondBreakdown))]
     public void MissingSelectedPayloadDoesNotChangePendingAndReconstructionFailsClosed(string typeName, string slot)
@@ -194,6 +194,17 @@ internal static class SessionTamper
 
     internal static object? Get(ExerciseSession session, string property)
     {
+        if (RetainedSlotTestAccess.SecondSlot(property) is { } second)
+        {
+            var retained = session.RetainedEvents.Find(second.Key);
+            return second.Member switch
+            {
+                RetainedSlotTestAccess.Member.Predecessor => retained?.Predecessor,
+                RetainedSlotTestAccess.Member.World => session.RetainedWorld(second.Key.Occurrence, second.Key.Mechanic),
+                RetainedSlotTestAccess.Member.State => retained?.State,
+                _ => retained?.Event,
+            };
+        }
         if (RetainedSlotTestAccess.PreambleSlot(property) is { } slot)
         {
             var retained = session.RetainedEvents.Find(slot.Key);
@@ -205,6 +216,37 @@ internal static class SessionTamper
 
     internal static void Set(ExerciseSession session, string property, object? value)
     {
+        if (RetainedSlotTestAccess.SecondSlot(property) is { } second)
+        {
+            var key = second.Key;
+            var retained = session.RetainedEvents.Find(key) ?? new RetainedOccurrenceEvent(null, null);
+            if (second.Member == RetainedSlotTestAccess.Member.World && key.Mechanic == CheckpointMechanic.Move
+                && retained.Predecessor is { } movePredecessor)
+            {
+                var reactionKey = key with { Mechanic = CheckpointMechanic.NativeReaction };
+                if (session.RetainedEvents.Find(reactionKey) is { Predecessor: { } reactionPredecessor } reaction
+                    && reactionPredecessor.CurrentHistory.Count > movePredecessor.CurrentHistory.Count)
+                    (key, retained) = (reactionKey, reaction);
+            }
+            var replacement = second.Member switch
+            {
+                RetainedSlotTestAccess.Member.Predecessor => retained with { Predecessor = (ExerciseSession?)value },
+                RetainedSlotTestAccess.Member.World => retained with { World = (CampaignWorldSnapshotV6?)value },
+                RetainedSlotTestAccess.Member.State => retained with
+                {
+                    State = value,
+                    Event = value switch
+                    {
+                        CampaignNativeSecondCombatDecisionStateV47 selection => selection.Decision,
+                        CampaignNativeRepeatAssaultRuntime { Events.Count: > 0 } runtime => runtime.Events[^1],
+                        _ => null,
+                    },
+                },
+                _ => retained with { Event = value },
+            };
+            Set(session, nameof(ExerciseSession.RetainedEvents), session.RetainedEvents.Set(key, replacement));
+            return;
+        }
         if (RetainedSlotTestAccess.PreambleSlot(property) is { } slot)
         {
             var retained = session.RetainedEvents.Find(slot.Key) ?? new RetainedOccurrenceEvent(null, null);

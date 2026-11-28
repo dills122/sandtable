@@ -1383,14 +1383,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
         // Corrupt an intermediate retained predecessor in memory. Verifying the
         // head must replay the whole chain, not just the latest completion.
-        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var breakdownPredecessor = typeof(ExerciseSession).GetProperty("SecondBreakdownPredecessor", hidden)!;
-        var completionPredecessor = typeof(ExerciseSession).GetProperty("SecondMovementCompletionPredecessor", hidden)!;
-        var reservePredecessor = typeof(ExerciseSession).GetProperty("SecondReservePredecessor", hidden)!;
-        var movementCompleteHead = (ExerciseSession)breakdownPredecessor.GetValue(completedHead)!;
-        var reserveHead = (ExerciseSession)completionPredecessor.GetValue(movementCompleteHead)!;
-        var intermediate = (ExerciseSession)reservePredecessor.GetValue(reserveHead)!;
-        reservePredecessor.SetValue(intermediate, intermediate);
+        var movementCompleteHead = (ExerciseSession)PendingOracleAssertions.ReadRetainedMember(completedHead, "SecondBreakdownPredecessor")!;
+        var reserveHead = (ExerciseSession)PendingOracleAssertions.ReadRetainedMember(movementCompleteHead, "SecondMovementCompletionPredecessor")!;
+        var intermediate = (ExerciseSession)PendingOracleAssertions.ReadRetainedMember(reserveHead, "SecondReservePredecessor")!;
+        PendingOracleAssertions.SetRetainedMember(intermediate, "SecondReservePredecessor", intermediate);
         Assert.False(CampaignExercises.Reconstruct(completedHead).IsVerified);
 
         var movementJournal = movementCopy.Open();

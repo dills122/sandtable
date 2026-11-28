@@ -105,20 +105,20 @@ internal static class LegacyPendingOracle
         // never looked for this; it only ever surfaces once a real session
         // reaches Stage 2's own second-acting-side close-out, which no test
         // drove until this one.
-        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondAssault is { Events.Count: > 0 })
-            return new SecondAssaultPending(session.SecondAssaultPredecessor);
-        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondNoAttackCompletion is not null)
-            return new SecondNoAttackPending(session.SecondNoAttackPredecessor);
-        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondCombatDecision is not null)
-            return new SecondCombatSelectionPending(session.SecondCombatSelectionPredecessor);
-        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondBreakdown is not null)
-            return new SecondBreakdownPending(session.SecondBreakdownPredecessor);
-        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondMovementCompletion is not null)
-            return new SecondMovementCompletionPending(session.SecondMovementCompletionPredecessor);
-        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondMove is not null)
-            return new SecondMovePending(session.SecondMovePredecessor);
-        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.CurrentSecondReserve is not null)
-            return new SecondReservePending(session.SecondReservePredecessor);
+        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { Events.Count: > 0 })
+            return new SecondAssaultPending(session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
+        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack) is not null)
+            return new SecondNoAttackPending(session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack));
+        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not null)
+            return new SecondCombatSelectionPending(session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection));
+        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null)
+            return new SecondBreakdownPending(session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown));
+        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion) is not null)
+            return new SecondMovementCompletionPending(session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion));
+        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.Second, CheckpointMechanic.Move) is not null)
+            return new SecondMovePending(session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Move));
+        if (session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.Second, CheckpointMechanic.Reserve) is not null)
+            return new SecondReservePending(session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Reserve));
         // Same staleness shape one more time: the six-event preamble chain's
         // own fields (through CurrentInitiativeDeclaration) are never reset
         // either, so once Stage 2's own StageEntry chain (Reserve onward)

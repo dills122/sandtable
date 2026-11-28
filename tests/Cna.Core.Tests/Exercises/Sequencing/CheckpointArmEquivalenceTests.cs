@@ -133,7 +133,7 @@ public sealed class CheckpointArmEquivalenceTests
                 window.FrozenOpportunities, window.ResolvedOpportunityIds, window.ActiveOpportunityId),
         };
         var broken = SessionTamper.Clone(original);
-        SessionTamper.Set(broken, nameof(ExerciseSession.CurrentSecondMove), forged);
+        SessionTamper.Set(broken, "CurrentSecondMove", forged);
         SessionTamper.Set(broken, nameof(ExerciseSession.CurrentHistory),
             original.CurrentHistory.SetItem(original.CurrentHistory.Count - 1, forged));
         Assert.Equal(CheckpointKey.Invalid, CheckpointDispatch.Resolve(broken));

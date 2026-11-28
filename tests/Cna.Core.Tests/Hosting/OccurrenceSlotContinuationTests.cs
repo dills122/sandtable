@@ -1,5 +1,7 @@
 using Cna.Core.Actions;
+using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Tests.Exercises.Sequencing;
 
@@ -67,7 +69,7 @@ public sealed class OccurrenceSlotContinuationTests
     {
         var selected = Sample(occurrence, "combat-selection");
         // Spike A StaleAliasing: the Stage 1 second-side fields are stale-true forever after Stage 1.
-        Assert.NotNull(selected.CurrentSecondBreakdown);
+        Assert.NotNull(selected.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown));
         Assert.False(CampaignExercises.CompleteSecondCombatNoAttack(selected).IsAccepted);
         Assert.False(CampaignExercises.CompleteNativeCombatNoAttack(selected).IsAccepted);
         // The slot-resolved completion is the only one that applies, and only on its own side.

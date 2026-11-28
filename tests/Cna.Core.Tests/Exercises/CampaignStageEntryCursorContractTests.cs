@@ -32,11 +32,11 @@ public sealed class CampaignStageEntryCursorContractTests
         session = SubmitFinishWithoutAttack(session, stage1FirstAudience, stage1FirstElementId,
             CampaignExercises.CompleteNativeCombatNoAttack);
         session = FinishCycleThroughPostCombatPasses(session, stage1FirstAudience);
-        Assert.Null(session.CurrentSecondAssault);
+        Assert.Null(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
 
         session = CloseOutSecondSideChain(session, stage1SecondAudience, stage1SecondElementId);
-        Assert.NotNull(session.CurrentSecondAssault);
-        Assert.True(session.CurrentSecondAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
         Assert.Equal("land.position.operation-2.initiative-declaration",
             CampaignExercises.QueryCheckpoint(session).PositionId);
 
@@ -52,7 +52,7 @@ public sealed class CampaignStageEntryCursorContractTests
 
         var wrongHolder = holder == LandSide.Axis ? LandSide.Commonwealth : LandSide.Axis;
         var wrongDeclaration = CampaignNativeInitiativeDeclarationV49.Create(
-            session.CurrentSecondAssault!.PostCombatPasses[^1], wrongHolder, actFirst: true,
+            session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!.PostCombatPasses[^1], wrongHolder, actFirst: true,
             gameTurn, session.CurrentContacts.AuthorityVersion);
         var tamperedDeclaration = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, wrongDeclaration,
             session.CurrentContacts.AdvanceInitiativeDeclaration(wrongDeclaration));

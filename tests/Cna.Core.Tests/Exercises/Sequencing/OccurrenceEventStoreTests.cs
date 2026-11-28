@@ -7,6 +7,56 @@ namespace Cna.Core.Tests.Exercises.Sequencing;
 public sealed class OccurrenceEventStoreTests
 {
     [Fact]
+    public void SecondOccurrenceCannotBeSuppliedByAnotherOccurrence()
+    {
+        var original = PendingFixtures.All[typeof(SecondReservePending)]();
+        var key = new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Reserve);
+        var otherKey = key with { Occurrence = CheckpointOccurrence.StageEntry };
+        var retained = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(key));
+        var clone = SessionTamper.Clone(original);
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(otherKey, retained).Set(key, retained with { Event = null }));
+        Assert.Equal(key, PendingFromCursor.DeriveKey(clone));
+        Assert.Equal(CheckpointKey.Invalid, CheckpointDispatch.Resolve(clone));
+        Assert.Throws<InvalidCampaignHistoryException>(() => CampaignExercises.QueryCheckpoint(clone));
+        Assert.False(CampaignExercises.ReconstructOne(clone, true, true, out _).IsVerified);
+    }
+
+    [Fact]
+    public void ReplacingSecondOccurrenceCannotChangeLaterOccurrence()
+    {
+        var original = PendingFixtures.All[typeof(StageEntryReservePending)]();
+        var earlierKey = new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Reserve);
+        var laterKey = new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve);
+        var retained = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(earlierKey));
+        var clone = SessionTamper.Clone(original);
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(earlierKey, retained with { Event = null, Predecessor = null }));
+        Assert.Equal(laterKey, CheckpointDispatch.Resolve(clone));
+        var expected = CampaignExercises.ReconstructOne(original, true, true, out var expectedKey);
+        var actual = CampaignExercises.ReconstructOne(clone, true, true, out var actualKey);
+        Assert.Equal(expectedKey, actualKey);
+        Assert.True(actual.IsVerified);
+        Assert.Equal(expected.ReconstructedSnapshotBytes, actual.ReconstructedSnapshotBytes);
+        Assert.Equal(expected.EventStreamHash, actual.EventStreamHash);
+        Assert.Equal(CampaignExercises.QueryCheckpoint(original).PositionId, CampaignExercises.QueryCheckpoint(clone).PositionId);
+    }
+
+    [Fact]
+    public void LaterWorldDoesNotReplaceTheOpeningEntry()
+    {
+        var session = NativeReactionPendingTests.ReactionHeadFixture("move");
+        var openingKey = new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Move);
+        var laterKey = openingKey with { Mechanic = CheckpointMechanic.NativeReaction };
+        var opening = Assert.IsType<RetainedOccurrenceEvent>(session.RetainedEvents.Find(openingKey));
+        var later = Assert.IsType<RetainedOccurrenceEvent>(session.RetainedEvents.Find(laterKey));
+        Assert.Same(later.Predecessor!.RetainedEvents.Find(openingKey), opening);
+        Assert.NotNull(opening.World);
+        Assert.NotNull(later.World);
+        Assert.Same(later.World, session.RetainedWorld(openingKey.Occurrence, openingKey.Mechanic));
+    }
+
+    [Fact]
     public void EarlierOccurrenceReplacementCannotChangeLaterCheckpointOrReplay()
     {
         var original = PendingFixtures.All[typeof(ThirdStageWeatherPending)]();
