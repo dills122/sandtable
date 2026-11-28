@@ -91,3 +91,9 @@ input[type='password'] {
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
   }
 }
+
+.decision-list {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-md);
+}

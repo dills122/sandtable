@@ -6,13 +6,14 @@ import {
   Injector,
   afterNextRender,
   effect,
+  computed,
   inject,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { stateOfPlay } from './state-of-play';
+import { observedStateOfPlay, stateOfPlay } from './state-of-play';
 import { AtlasPanel, AtlasStatus } from '@sandtable/field-atlas';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { parseSeatCredentialJson } from '../v2/codec';
@@ -40,7 +41,12 @@ export class HotSeat {
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   protected readonly label = seatLabel;
-  protected readonly stateOfPlay = stateOfPlay;
+  protected readonly state = computed(() => {
+    const observation = this.session.observation();
+    if (observation) return observedStateOfPlay(observation);
+    const opening = this.session.openings()[0]?.opening;
+    return opening ? stateOfPlay(opening) : null;
+  });
   protected readonly setupError = signal('');
   protected readonly setupBusy = signal(false);
 

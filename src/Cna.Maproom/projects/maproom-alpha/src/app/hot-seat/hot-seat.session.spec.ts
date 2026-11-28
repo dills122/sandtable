@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
-import { CampaignV2Error, OpeningView, SeatCredential } from '../v2/types';
+import { CampaignV2Error, ObservationView, OpeningView, SeatCredential } from '../v2/types';
 import { HotSeatSession } from './hot-seat.session';
 
 const cred = (audience: 'axis' | 'commonwealth'): SeatCredential => ({
@@ -27,6 +27,28 @@ class FakeClient {
   open: Record<string, OpeningView> = {};
   submitted: string[] = [];
   discoveries: string[] = [];
+  observations: string[] = [];
+  observationGate: Promise<void> | undefined;
+  async queryObservation(c: SeatCredential): Promise<ObservationView> {
+    this.observations.push(c.audience);
+    await this.observationGate;
+    return {
+      campaignId: c.campaignId,
+      audience: c.audience,
+      observationRevision: 'a'.repeat(64),
+      position: {
+        gameTurn: 1,
+        operationStage: 1,
+        positionId: 'mock-position',
+        activeSide: c.audience,
+      },
+      worldAvailable: false,
+      deadline: null,
+      ownElements: [],
+      visibleLocations: [],
+    };
+  }
+
   async discoverOpenings(c: SeatCredential) {
     this.discoveries.push(c.audience);
     await this.gate;
@@ -72,6 +94,54 @@ describe('HotSeatSession', () => {
     expect(client.queries).toEqual([]);
     session.reveal();
     expect(session.phase()).toBe('seat');
+  });
+
+  it('reads current observation even for empty discovery, and wipes it on hand-off', async () => {
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    expect(session.observation()?.audience).toBe('axis');
+    expect(client.observations).toEqual(['axis']);
+    session.handoffTo('commonwealth');
+    expect(session.observation()).toBeNull();
+  });
+
+  it('discards a late observation arriving after a hand-off', async () => {
+    let release!: () => void;
+    client.observationGate = new Promise<void>((resolve) => (release = resolve));
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    const pending = session.findDecisions();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(client.observations).toEqual(['axis']);
+    session.handoffTo('commonwealth');
+    release();
+    await pending;
+    expect(session.observation()).toBeNull();
+  });
+
+  it('refreshes observation after an accepted owner receipt', async () => {
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order');
+    expect(client.observations).toEqual(['axis', 'axis']);
+    expect(session.observation()?.audience).toBe('axis');
+  });
+
+  it('keeps opening-specific facts when the observation contract is unavailable', async () => {
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
+    client.queryObservation = async () => {
+      throw new CampaignV2Error('bad observation');
+    };
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    expect(session.observation()).toBeNull();
+    expect(session.openings()).toHaveLength(1);
+    expect(session.observationError()).toContain('Current observation unavailable');
   });
 
   it('rejects mismatched credentials', () => {
@@ -211,6 +281,7 @@ describe('HotSeatSession', () => {
     expect(session.openings()).toEqual([]);
     expect(session.outcome()).toBeNull();
     expect(session.error()).toContain('re-issue credentials');
+    expect(session.observation()).toBeNull();
     session.handoffTo('commonwealth');
     expect(session.seatExpiresAt()).toBeNull();
   });

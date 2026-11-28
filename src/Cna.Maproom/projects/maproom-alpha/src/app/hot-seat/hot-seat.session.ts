@@ -2,7 +2,14 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { STAGE_CATALOG } from '../v2/stage-catalog';
 import { humanize } from '../v2/opening-model';
-import { ActionOutcome, Audience, CampaignV2Error, OpeningView, SeatCredential } from '../v2/types';
+import {
+  ActionOutcome,
+  Audience,
+  CampaignV2Error,
+  ObservationView,
+  OpeningView,
+  SeatCredential,
+} from '../v2/types';
 
 export type HotSeatPhase = 'setup' | 'handoff' | 'seat';
 
@@ -35,6 +42,8 @@ export class HotSeatSession {
   /** The seat the device is handed to (handoff phase) or the seat in front of the screen (seat phase). */
   readonly seat = signal<Audience | null>(null);
   readonly openings = signal<readonly FoundOpening[]>([]);
+  readonly observation = signal<ObservationView | null>(null);
+  readonly observationError = signal('');
   readonly outcome = signal<{ opening: OpeningView; result: ActionOutcome } | null>(null);
   readonly unsupported = signal<readonly string[]>([]);
   readonly error = signal('');
@@ -71,6 +80,8 @@ export class HotSeatSession {
   handoffTo(seat: Audience): void {
     this.#generation++;
     this.openings.set([]);
+    this.observation.set(null);
+    this.observationError.set('');
     this.outcome.set(null);
     this.error.set('');
     this.busy.set(false);
@@ -96,6 +107,8 @@ export class HotSeatSession {
   private wipe(): void {
     this.#generation++;
     this.openings.set([]);
+    this.observation.set(null);
+    this.observationError.set('');
     this.outcome.set(null);
     this.error.set('');
     this.busy.set(false);
@@ -118,6 +131,8 @@ export class HotSeatSession {
     this.error.set('');
     this.outcome.set(null);
     this.openings.set([]);
+    this.observation.set(null);
+    this.observationError.set('');
     this.unsupported.set([]);
     this.searched.set(false);
     const found: FoundOpening[] = [];
@@ -158,6 +173,8 @@ export class HotSeatSession {
           }
         }
       }
+      await this.refreshObservation(credential, generation);
+      if (generation !== this.#generation) return;
       this.openings.set(found);
       this.unsupported.set([...new Set(unsupported)]);
       this.searched.set(true);
@@ -185,6 +202,7 @@ export class HotSeatSession {
       );
       if (generation !== this.#generation) return;
       this.outcome.set({ opening: found.opening, result });
+      if (result.kind === 'accepted') await this.refreshObservation(credential, generation);
     } catch (cause) {
       if (generation !== this.#generation) return;
       this.recordError(cause);
@@ -192,9 +210,26 @@ export class HotSeatSession {
       if (generation === this.#generation) this.busy.set(false);
     }
   }
+  private async refreshObservation(credential: SeatCredential, generation: number): Promise<void> {
+    if (generation !== this.#generation) return;
+    this.observation.set(null);
+    this.observationError.set('');
+    try {
+      const observation = await this.client.queryObservation(credential);
+      if (generation === this.#generation) this.observation.set(observation);
+    } catch (cause) {
+      if (generation !== this.#generation) return;
+      if (cause instanceof CampaignV2Error && cause.status === 401) throw cause;
+      this.observationError.set(
+        'Current observation unavailable; showing opening-specific facts where available.',
+      );
+    }
+  }
   private recordError(cause: unknown): void {
     if (cause instanceof CampaignV2Error && cause.status === 401) {
       this.openings.set([]);
+      this.observation.set(null);
+      this.observationError.set('');
       this.outcome.set(null);
       this.unsupported.set([]);
       this.error.set(
