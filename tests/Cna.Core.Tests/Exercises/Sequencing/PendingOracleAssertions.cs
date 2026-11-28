@@ -25,8 +25,26 @@ public static class PendingOracleAssertions
         Assert.Equal(LegacyPendingOracle.Resolve(cold, false), cold.StagePending);
         Assert.Equal(live.CurrentHistory.Count, cold.CurrentHistory.Count);
         Assert.Equal(position, CampaignExercises.QueryCheckpoint(cold).PositionId);
-        CheckpointArmEquivalenceTests.AssertEquivalent(live, "live HTTP prefix");
-        CheckpointArmEquivalenceTests.AssertEquivalent(cold, "cold HTTP prefix");
+        var (liveCheckpoint, liveKey, liveReplay) = CheckpointArmEquivalenceTests.AssertEquivalent(live, "live HTTP prefix");
+        var (coldCheckpoint, coldKey, coldReplay) = CheckpointArmEquivalenceTests.AssertEquivalent(cold, "cold HTTP prefix");
+        Assert.Equal(liveKey, coldKey);
+        Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion,
+                liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),
+            (coldCheckpoint.ContractVersion, coldCheckpoint.CampaignId, coldCheckpoint.StateVersion,
+                coldCheckpoint.RulesetHash, coldCheckpoint.PositionId));
+        Assert.Equal(liveReplay is null, coldReplay is null);
+        if (liveReplay is not null && coldReplay is not null)
+        {
+            Assert.Equal(liveReplay.FailureReason, coldReplay.FailureReason);
+            Assert.Equal(liveReplay.ExpectedSnapshotHash, coldReplay.ExpectedSnapshotHash);
+            Assert.Equal(liveReplay.ReconstructedSnapshotHash, coldReplay.ReconstructedSnapshotHash);
+            Assert.Equal(liveReplay.ReconstructedSnapshotBytes, coldReplay.ReconstructedSnapshotBytes);
+            Assert.Equal(liveReplay.EventStreamHash, coldReplay.EventStreamHash);
+            Assert.Equal(CampaignCurrentEventSerializer.Serialize(live.CurrentHistory[^1], live.Context),
+                CampaignCurrentEventSerializer.Serialize(cold.CurrentHistory[^1], cold.Context));
+            Assert.Equal(CampaignCurrentSnapshotSerializer.Serialize(live.CurrentSnapshot, live.Context),
+                CampaignCurrentSnapshotSerializer.Serialize(cold.CurrentSnapshot, cold.Context));
+        }
     }
 
     public static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold)

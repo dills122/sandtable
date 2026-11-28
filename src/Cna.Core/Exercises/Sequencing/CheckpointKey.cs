@@ -1,7 +1,7 @@
 namespace Cna.Core.Exercises.Sequencing;
 
 // Occurrence families are the retained S3 slots, not the names of pending decision types.
-// Boundary and successor-turn families retain their shared payload handlers until S5.
+// Boundary and successor-turn families retain separate chronological head bindings.
 internal enum CheckpointOccurrence
 {
     Legacy,
@@ -44,6 +44,9 @@ internal readonly record struct CheckpointKey(CheckpointOccurrence Occurrence, C
 {
     internal static CheckpointKey Legacy => new(CheckpointOccurrence.Legacy, CheckpointMechanic.Legacy);
     internal static CheckpointKey Invalid => new(CheckpointOccurrence.Legacy, CheckpointMechanic.Invalid);
+
+    internal static CheckpointKey TurnBoundary => new(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary);
+    internal static CheckpointKey TurnSuccessor => new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor);
 
     // Compatibility projection for the remaining PendingDecision API (S6 removes it).
     internal string? PendingName => Mechanic == CheckpointMechanic.NativeReaction

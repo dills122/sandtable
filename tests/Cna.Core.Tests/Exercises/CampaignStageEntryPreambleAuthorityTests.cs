@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using Cna.Core.Actions;
+using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Rules;
 
 namespace Cna.Core.Tests.Exercises;
@@ -16,13 +18,13 @@ public sealed class CampaignStageEntryPreambleAuthorityTests
         var steps = new (Func<ExerciseSession, ExerciseStepResult> Complete, byte[] Expected)[]
         {
             (CampaignStageEntryPreambleAuthority.CompleteStageEntryOrganization,
-                Fixture<NoObligationOrganizationPending>().CurrentNoObligationOrganization!.SerializeCanonical()),
+                Fixture<NoObligationOrganizationPending>().RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)!.SerializeCanonical()),
             (CampaignStageEntryPreambleAuthority.CompleteStageEntryNavalConvoyArrival,
-                Fixture<NoObligationNavalConvoyArrivalPending>().CurrentNoObligationNavalConvoyArrival!.SerializeCanonical()),
+                Fixture<NoObligationNavalConvoyArrivalPending>().RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival)!.SerializeCanonical()),
             (CampaignStageEntryPreambleAuthority.CompleteStageEntryFleetAssignment,
-                Fixture<NoObligationFleetAssignmentPending>().CurrentNoObligationFleetAssignment!.SerializeCanonical()),
+                Fixture<NoObligationFleetAssignmentPending>().RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment)!.SerializeCanonical()),
             (CampaignStageEntryPreambleAuthority.CompleteStageEntryFleetRepair,
-                Fixture<NoObligationFleetRepairPending>().CurrentNoObligationFleetRepair!.SerializeCanonical()),
+                Fixture<NoObligationFleetRepairPending>().RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair)!.SerializeCanonical()),
         };
 
         for (var index = 0; index < steps.Length; index++)
@@ -54,7 +56,7 @@ public sealed class CampaignStageEntryPreambleAuthorityTests
 
         Assert.Equal("land.position.operation-2.first-player.reserve-designation",
             CampaignExercises.QueryCheckpoint(session).PositionId);
-        var firstSide = session.CurrentNoObligationFleetRepair!.ToOrder().FirstSide;
+        var firstSide = session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair)!.ToOrder().FirstSide;
         var audience = firstSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
         var reserve = CampaignExercises.SubmitStageEntryReserve(session, audience,
             CampaignStageEntryCursorContractTests.Hash("stage-entry-reserve"), elementId: null);

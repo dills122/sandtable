@@ -30,8 +30,10 @@ heads. `PendingFromCursor.DeriveKey` yields a typed occurrence/mechanic key, and
 supply payloads and must bind the selected history. An open native Reaction cut owns the
 transition; its V44 trigger still replays the Movement payload, and a closed V60 resumes the
 Movement key while replaying the retained closure. This changes no canonical event, snapshot,
-or Host admission contract. The follow-on executor slices replace occurrence storage and its
-direct consumers before removing the in-memory pending types.
+or Host admission contract. `OccurrenceEventStore` now retains the preamble, boundary,
+successor-turn and native Reaction payloads and their exact predecessors in an immutable map;
+shared turn dispatch addresses additionally carry the chronological turn and catalog position.
+Remaining occurrence fields, runtime consumers and pending types migrate in follow-on slices.
 
 ## Proposed multi-server campaign hosting
 

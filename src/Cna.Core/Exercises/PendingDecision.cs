@@ -22,7 +22,7 @@ internal abstract record PendingDecision(ExerciseSession? Predecessor);
 internal sealed record TurnBoundaryPending(ExerciseSession? Predecessor) : PendingDecision(Predecessor);
 
 // Successor-turn play after the turn-start prelude: the cut is derived from the latest accepted event
-// (never from a retained earlier-turn field), and the predecessor is the TurnBoundaryPredecessor.
+// (never from a retained earlier-turn field), and the predecessor is retained by its turn event key.
 internal sealed record TurnSuccessorPending(ExerciseSession? Predecessor) : PendingDecision(Predecessor);
 
 // E4b (#655): an open native Reaction window (trigger V44 later than the last closing V60). The

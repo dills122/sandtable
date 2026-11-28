@@ -4,6 +4,7 @@ using System.Text;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
@@ -191,9 +192,30 @@ internal static class SessionTamper
     internal static ExerciseSession Clone(ExerciseSession session) =>
         (ExerciseSession)typeof(object).GetMethod("MemberwiseClone", Any)!.Invoke(session, null)!;
 
-    internal static void Set(ExerciseSession session, string property, object? value) =>
+    internal static object? Get(ExerciseSession session, string property)
+    {
+        if (RetainedSlotTestAccess.PreambleSlot(property) is { } slot)
+        {
+            var retained = session.RetainedEvents.Find(slot.Key);
+            return slot.Predecessor ? retained?.Predecessor : retained?.Event;
+        }
+        return (typeof(ExerciseSession).GetProperty(property, Any)
+            ?? throw new MissingMemberException(nameof(ExerciseSession), property)).GetValue(session);
+    }
+
+    internal static void Set(ExerciseSession session, string property, object? value)
+    {
+        if (RetainedSlotTestAccess.PreambleSlot(property) is { } slot)
+        {
+            var retained = session.RetainedEvents.Find(slot.Key) ?? new RetainedOccurrenceEvent(null, null);
+            var replacement = slot.Predecessor ? retained with { Predecessor = (ExerciseSession?)value }
+                : retained with { Event = value };
+            Set(session, nameof(ExerciseSession.RetainedEvents), session.RetainedEvents.Set(slot.Key, replacement));
+            return;
+        }
         (typeof(ExerciseSession).GetProperty(property, Any)
             ?? throw new MissingMemberException(nameof(ExerciseSession), property)).SetValue(session, value);
+    }
 
     // Flips one byte of the retained record named after the pending type (the step's own
     // event) and returns a clone holding the altered, still-deserializable record. Returns
@@ -211,15 +233,13 @@ internal static class SessionTamper
         }
         var stem = pendingName[..^"Pending".Length].Replace("CombatSelection", "CombatDecision", StringComparison.Ordinal);
         var propertyName = "Current" + stem;
-        var property = typeof(ExerciseSession).GetProperty(propertyName, Any)
-            ?? throw new MissingMemberException(nameof(ExerciseSession), propertyName);
-        var current = property.GetValue(session)
+        var current = Get(session, propertyName)
             ?? throw new InvalidOperationException(propertyName + " is null on its own fixture.");
         if (current is CampaignNativeSecondCombatDecisionStateV47 state && session.Pending is ThirdStageSecondCombatSelectionPending)
         {
             var replacement = (CampaignNativeSecondCombatDecisionV47)FlipEvent(state.Decision, session);
             var clone = Clone(session);
-            property.SetValue(clone, state with { Decision = replacement });
+            Set(clone, propertyName, state with { Decision = replacement });
             return (clone, propertyName);
         }
         if (current is CampaignNativeRepeatAssaultRuntime runtime && session.Pending is ThirdStageSecondAssaultPending)
@@ -229,7 +249,7 @@ internal static class SessionTamper
             typeof(CampaignNativeRepeatAssaultRuntime).GetField("events", Any)!.SetValue(runtimeClone,
                 new List<object>(runtime.Events) { [runtime.Events.Count - 1] = replacement });
             var clone = Clone(session);
-            property.SetValue(clone, runtimeClone);
+            Set(clone, propertyName, runtimeClone);
             return (clone, propertyName);
         }
         var serialize = current.GetType().GetMethod("SerializeCanonical", Any, Type.EmptyTypes);
@@ -247,7 +267,7 @@ internal static class SessionTamper
             catch (TargetInvocationException) { continue; }
             if (replacement is null || replacement.Equals(current)) continue;
             var clone = Clone(session);
-            property.SetValue(clone, replacement);
+            Set(clone, propertyName, replacement);
             return (clone, propertyName);
         }
         throw new InvalidOperationException("No one-byte flip of " + propertyName + " still deserializes.");
@@ -275,8 +295,7 @@ internal static class SessionTamper
     internal static ExerciseSession BlankPredecessorSlot(ExerciseSession session, string pendingTypeName, string slot)
     {
         var predecessorProperty = pendingTypeName[..^"Pending".Length] + "Predecessor";
-        var predecessor = (ExerciseSession)typeof(ExerciseSession).GetProperty(predecessorProperty, Any)!
-            .GetValue(session)!;
+        var predecessor = (ExerciseSession)Get(session, predecessorProperty)!;
         var blankedPredecessor = Clone(predecessor);
         Set(blankedPredecessor, slot, null);
         var head = Clone(session);
@@ -367,21 +386,21 @@ internal static class PendingFixtures
             Assert.True(declared.IsAccepted, declared.RejectionReason.ToString());
             session = Cap(declared.SuccessorSession!);
 
-            var weather = CampaignNativeWeatherDeterminationV50.Create(session.CurrentInitiativeDeclaration!,
+            var weather = CampaignNativeWeatherDeterminationV50.Create(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!,
                 session.CurrentSnapshot.RandomState, gameTurn, session.CurrentContacts.AuthorityVersion);
-            session = Cap(session.WithStageEntryWeather(weather, session.CurrentContacts.AdvanceWeatherDetermination(weather)));
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, weather, session.CurrentContacts.AdvanceWeatherDetermination(weather)));
             var organization = CampaignNativeNoObligationOrganizationV51.Create(weather, weather.StateVersion);
-            session = Cap(session.WithNoObligationOrganization(organization,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, organization,
                 session.CurrentContacts.AdvanceNoObligationOrganization(organization)));
             var convoy = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(organization,
                 session.Context, organization.StateVersion);
-            session = Cap(session.WithNoObligationNavalConvoyArrival(convoy,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, convoy,
                 session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoy)));
             var fleetAssignment = CampaignNativeNoObligationFleetAssignmentV53.Create(convoy, convoy.StateVersion);
-            session = Cap(session.WithNoObligationFleetAssignment(fleetAssignment,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, fleetAssignment,
                 session.CurrentContacts.AdvanceNoObligationFleetAssignment(fleetAssignment)));
             var fleetRepair = CampaignNativeNoObligationFleetRepairV54.Create(fleetAssignment, fleetAssignment.StateVersion);
-            session = Cap(session.WithNoObligationFleetRepair(fleetRepair,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, fleetRepair,
                 session.CurrentContacts.AdvanceNoObligationFleetRepair(fleetRepair)));
 
             session = CloseOutStageEntrySide(session, holderAudience, holderElement, isSecondSide: false);
@@ -397,27 +416,27 @@ internal static class PendingFixtures
             var realPredecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
             var declared = CampaignNativeInitiativeDeclarationV49.Create(
                 realPredecessor, holder, actFirst: false, gameTurn, realPredecessor.StateVersion);
-            session = Cap(session.WithThirdStageInitiativeDeclaration(declared,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, declared,
                 session.CurrentContacts.AdvanceInitiativeDeclaration(declared)));
             var initialRandom = session.CurrentSnapshot.RandomState;
             var random = new RandomStreamState(initialRandom.ContractVersion, initialRandom.AlgorithmId,
                 initialRandom.Seed, stageTwoWeather.ResultRandomCursor);
             var weather = CampaignNativeWeatherDeterminationV50.Create(declared, random, gameTurn,
                 session.CurrentContacts.AuthorityVersion);
-            session = Cap(session.WithThirdStageWeather(weather,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, weather,
                 session.CurrentContacts.AdvanceWeatherDetermination(weather)));
             var organization = CampaignNativeNoObligationOrganizationV51.Create(weather, weather.StateVersion);
-            session = Cap(session.WithThirdStageNoObligationOrganization(organization,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, organization,
                 session.CurrentContacts.AdvanceNoObligationOrganization(organization)));
             var arrival = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(organization,
                 session.Context, organization.StateVersion);
-            session = Cap(session.WithThirdStageNoObligationNavalConvoyArrival(arrival,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, arrival,
                 session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(arrival)));
             var assignment = CampaignNativeNoObligationFleetAssignmentV53.Create(arrival, arrival.StateVersion);
-            session = Cap(session.WithThirdStageNoObligationFleetAssignment(assignment,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, assignment,
                 session.CurrentContacts.AdvanceNoObligationFleetAssignment(assignment)));
             var repair = CampaignNativeNoObligationFleetRepairV54.Create(assignment, assignment.StateVersion);
-            session = Cap(session.WithThirdStageNoObligationFleetRepair(repair,
+            session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, repair,
                 session.CurrentContacts.AdvanceNoObligationFleetRepair(repair)));
             // Stage 3 first side (S3-1..S3-3): Reserve, Movement Completion, Breakdown.
             var audience = repair.ToOrder().FirstSide == LandSide.Axis

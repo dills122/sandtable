@@ -1,6 +1,7 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Rules;
 using Cna.Core.Tests.Exercises.Sequencing;
 
@@ -109,7 +110,9 @@ public sealed class TurnContinuationSentinelTests
         var candidate = SessionTamper.Clone(opened);
         SessionTamper.Set(candidate, nameof(ExerciseSession.CurrentHistory), opened.CurrentHistory.Add(record));
         SessionTamper.Set(candidate, nameof(ExerciseSession.CurrentContacts), opened.CurrentContacts.AdvanceSecondReserve(record));
-        SessionTamper.Set(candidate, nameof(ExerciseSession.TurnBoundaryPredecessor), opened);
+        SessionTamper.Set(candidate, nameof(ExerciseSession.RetainedEvents),
+            candidate.RetainedEvents.Set(OccurrenceEventAddress.ForTurn(CheckpointKey.TurnSuccessor, record,
+                CampaignGameTurn.CurrentGameTurn(candidate)), new(record, opened)));
         Assert.Equal(record.StateVersion, candidate.CurrentContacts.AuthorityVersion);
         var actual = CampaignExercises.QueryCheckpoint(candidate);
         Assert.True(actual.StateVersion == record.StateVersion && actual.PositionId == record.NextPositionId,

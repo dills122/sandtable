@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
 using Cna.Core.Visibility;
@@ -24,8 +25,12 @@ public static partial class CampaignExercises
     private static (object Predecessor, CampaignWorldSnapshotV6 World) QueryTurnSuccessorSource(ExerciseSession session)
     {
         if (session.IsTurnSuccessorHead)
-            return (session.CurrentHistory[^1], session.CurrentTurnSuccessorWorld
-                ?? throw new InvalidOperationException("Successor-turn World is missing."));
+        {
+            if (session.RetainedTurnEvent(CheckpointKey.TurnSuccessor) is not { Event: { } retained, World: { } retainedWorld }
+                || !Equals(retained, session.CurrentHistory[^1]))
+                throw new InvalidOperationException("Successor-turn event or World is missing.");
+            return (retained, retainedWorld);
+        }
         var (repair, world) = QueryTurnStartReserve(session);
         return (repair, world);
     }
@@ -69,7 +74,7 @@ public static partial class CampaignExercises
         CampaignActionAudience audience, string actionId)
     {
         var (campaignEvent, world, contacts) = ReplayTurnSuccessor(session, candidate);
-        var next = session.WithTurnSuccessorEvent(campaignEvent, world, contacts);
+        var next = session.WithTurnEvent(CheckpointKey.TurnSuccessor, campaignEvent, contacts, world);
         var bytes = CampaignCurrentEventSerializer.Serialize(campaignEvent, session.Context);
         var checkpoint = QueryCheckpoint(next);
         var receipt = new CampaignActionAcceptanceReceipt(checkpoint.CampaignId, session.CurrentContacts.AuthorityVersion,
@@ -173,19 +178,20 @@ public static partial class CampaignExercises
         var expectedHash = Hash([]);
         try
         {
-            var predecessor = session.TurnBoundaryPredecessor
+            var predecessor = session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Predecessor
                 ?? throw new InvalidCampaignHistoryException("Missing successor-turn predecessor.");
             if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                 throw new InvalidCampaignHistoryException("Successor-turn predecessor did not replay.");
             if (session.CurrentHistory.Count != predecessor.CurrentHistory.Count + 1
                 || !session.CurrentHistory.Take(predecessor.CurrentHistory.Count).SequenceEqual(predecessor.CurrentHistory))
                 throw new InvalidCampaignHistoryException("Successor-turn history does not extend its predecessor.");
-            var candidate = session.CurrentHistory[^1];
+            var candidate = session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Event
+                ?? throw new InvalidCampaignHistoryException("Missing retained turn event.");
             var expected = CampaignCurrentEventSerializer.Serialize(candidate, session.Context);
             expectedHash = Hash(expected);
             var (regenerated, world, contacts) = ReplayTurnSuccessor(predecessor, candidate);
             var replayed = CampaignCurrentEventSerializer.Serialize(regenerated, session.Context);
-            if (!expected.AsSpan().SequenceEqual(replayed) || session.CurrentTurnSuccessorWorld != world
+            if (!expected.AsSpan().SequenceEqual(replayed) || session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.World != world
                 || session.CurrentContacts.AuthorityVersion != contacts.AuthorityVersion
                 || session.CurrentContacts.Records.Count != contacts.Records.Count
                 || session.CurrentContacts.Records.Zip(contacts.Records).Any(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)))

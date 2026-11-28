@@ -131,8 +131,9 @@ Turns 3–6, later-turn Reaction proof, full supply/victory, real scenario conte
 and end-user lifecycle acceptance remain open. The original Rules9 Exercise Runner profiles stop at
 Combat entry; bounded Combat adoption (Tasks 020–023) is a separate developer path, not proof of
 full HTTP play or a six-turn Runner. The sequence executor now selects checkpoint and
-reconstruction payloads by a shared history-derived occurrence/mechanic key (S4); occurrence-keyed
-storage and direct consumer migration remain open.
+reconstruction payloads by a shared history-derived occurrence/mechanic key (S4). S5a retains
+preamble, turn-boundary, successor-turn and native Reaction events in an immutable occurrence-keyed
+store; the other occurrence families and direct runtime consumers remain to migrate.
 
 The historical [October 24 baseline evidence matrix](docs/work/reviews/2026-10-24-rc-baseline-evidence.md)
 separates these paths from original P01 certification and remaining release gates.

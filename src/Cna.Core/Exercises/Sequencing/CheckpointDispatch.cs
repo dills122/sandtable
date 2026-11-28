@@ -37,17 +37,24 @@ internal static class CheckpointDispatch
 
     private static (ExerciseSession? Predecessor, object? Head) RetainedBinding(ExerciseSession session, CheckpointKey key)
     {
-        if (key.Mechanic is CheckpointMechanic.NativeReaction or CheckpointMechanic.Move)
+        if (session.CurrentHistory[^1] is CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
+            key = key with { Mechanic = CheckpointMechanic.NativeReaction };
+        else if (key.Mechanic == CheckpointMechanic.NativeReaction)
+            key = key with { Mechanic = CheckpointMechanic.Move };
+        if (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor)
         {
-            if (session.CurrentHistory[^1] is CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
-                return (session.NativeReactionPredecessor, session.CurrentHistory[^1]);
-            if (key.Mechanic == CheckpointMechanic.NativeReaction)
-                key = key with { Mechanic = CheckpointMechanic.Move };
+            var retained = session.RetainedTurnEvent(key);
+            return (retained?.Predecessor, retained?.Event);
+        }
+        if (key.Occurrence is CheckpointOccurrence.Stage2Preamble or CheckpointOccurrence.Stage3Preamble
+            || key.Mechanic == CheckpointMechanic.NativeReaction
+            || key.Mechanic == CheckpointMechanic.Move && session.CurrentHistory[^1] is CampaignNativeSecondMoveV44 { ReactionWindow: not null })
+        {
+            var retained = session.RetainedEvents.Find(key);
+            return (retained?.Predecessor, retained?.Event);
         }
         return key switch
         {
-            { Mechanic: CheckpointMechanic.TurnBoundary or CheckpointMechanic.TurnSuccessor } =>
-                (session.TurnBoundaryPredecessor, session.CurrentHistory[^1]),
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault } =>
                 (session.StageEntrySecondAssaultPredecessor, session.CurrentStageEntrySecondAssault is { Events.Count: > 0 } runtime ? runtime.Events[^1] : null),
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.NoAttack } =>
@@ -108,30 +115,6 @@ internal static class CheckpointDispatch
                 (session.ThirdStageMovePredecessor, session.CurrentThirdStageMove),
             { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Reserve } =>
                 (session.ThirdStageReservePredecessor, session.CurrentThirdStageReserve),
-            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.FleetRepair } =>
-                (session.ThirdStageNoObligationFleetRepairPredecessor, session.CurrentThirdStageNoObligationFleetRepair),
-            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.FleetAssignment } =>
-                (session.ThirdStageNoObligationFleetAssignmentPredecessor, session.CurrentThirdStageNoObligationFleetAssignment),
-            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival } =>
-                (session.ThirdStageNoObligationNavalConvoyArrivalPredecessor, session.CurrentThirdStageNoObligationNavalConvoyArrival),
-            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Organization } =>
-                (session.ThirdStageNoObligationOrganizationPredecessor, session.CurrentThirdStageNoObligationOrganization),
-            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Weather } =>
-                (session.ThirdStageWeatherPredecessor, session.CurrentThirdStageWeather),
-            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration } =>
-                (session.ThirdStageInitiativeDeclarationPredecessor, session.CurrentThirdStageInitiativeDeclaration),
-            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.FleetRepair } =>
-                (session.NoObligationFleetRepairPredecessor, session.CurrentNoObligationFleetRepair),
-            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.FleetAssignment } =>
-                (session.NoObligationFleetAssignmentPredecessor, session.CurrentNoObligationFleetAssignment),
-            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival } =>
-                (session.NoObligationNavalConvoyArrivalPredecessor, session.CurrentNoObligationNavalConvoyArrival),
-            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Organization } =>
-                (session.NoObligationOrganizationPredecessor, session.CurrentNoObligationOrganization),
-            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Weather } =>
-                (session.StageEntryWeatherPredecessor, session.CurrentStageEntryWeather),
-            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration } =>
-                (session.InitiativeDeclarationPredecessor, session.CurrentInitiativeDeclaration),
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } =>
                 (session.StageEntryCombatSelectionPredecessor, session.CurrentStageEntryCombatDecision?.Decision),
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown } =>
@@ -213,8 +196,7 @@ internal static class CheckpointDispatch
 
     private static bool HistoryOnlyCursorBinds(ExerciseSession predecessor, object head)
     {
-        // These families retain only the chronological head. Unlike the occurrence slots,
-        // there is no independent retained event object to bind to, so check the catalog edge.
+        // In addition to the retained head binding, validate the chronological catalog edge.
         var before = predecessor.CurrentHistory[^1] switch
         {
             CampaignNativePostCombatPassV42 value => value.NextPositionId,

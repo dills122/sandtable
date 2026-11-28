@@ -1,5 +1,6 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 
@@ -135,7 +136,7 @@ internal static class CampaignCombatExerciseActions
             || session.CurrentPostRepeat is not null
             // This legacy classifier reads Stage 1 fields, which are retained after Stage 2 begins.
             // Later stages have distinct Core entry points and must not dispatch through these fields.
-            || session.CurrentInitiativeDeclaration is not null
+            || session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is not null
             || CampaignExercises.IsStageThreeCombatUnwired(session)
             || session.Context.ArtifactV6 is null)
             return new(Stage.None);

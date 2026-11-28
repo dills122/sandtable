@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Rules;
 
 namespace Cna.Core.Tests.Exercises;
@@ -44,17 +45,17 @@ public sealed class CampaignStageThreePreambleAuthorityTests
         {
             (current => CampaignStageThreePreambleAuthority.SubmitStageThreeInitiativeDeclaration(
                 current, audience, declarationId, actFirst: false),
-                declared.CurrentThirdStageInitiativeDeclaration!.SerializeCanonical(), audience, declarationId),
+                declared.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration)!.SerializeCanonical(), audience, declarationId),
             (CampaignExercises.CompleteStageEntryWeather,
-                Fixture<ThirdStageWeatherPending>().CurrentThirdStageWeather!.SerializeCanonical(), CampaignActionAudience.System, null),
+                Fixture<ThirdStageWeatherPending>().RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)!.SerializeCanonical(), CampaignActionAudience.System, null),
             (CampaignStageThreePreambleAuthority.CompleteStageThreeOrganization,
-                Fixture<ThirdStageNoObligationOrganizationPending>().CurrentThirdStageNoObligationOrganization!.SerializeCanonical(), CampaignActionAudience.System, null),
+                Fixture<ThirdStageNoObligationOrganizationPending>().RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization)!.SerializeCanonical(), CampaignActionAudience.System, null),
             (CampaignStageThreePreambleAuthority.CompleteStageThreeNavalConvoyArrival,
-                Fixture<ThirdStageNoObligationNavalConvoyArrivalPending>().CurrentThirdStageNoObligationNavalConvoyArrival!.SerializeCanonical(), CampaignActionAudience.System, null),
+                Fixture<ThirdStageNoObligationNavalConvoyArrivalPending>().RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival)!.SerializeCanonical(), CampaignActionAudience.System, null),
             (CampaignStageThreePreambleAuthority.CompleteStageThreeFleetAssignment,
-                Fixture<ThirdStageNoObligationFleetAssignmentPending>().CurrentThirdStageNoObligationFleetAssignment!.SerializeCanonical(), CampaignActionAudience.System, null),
+                Fixture<ThirdStageNoObligationFleetAssignmentPending>().RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment)!.SerializeCanonical(), CampaignActionAudience.System, null),
             (CampaignStageThreePreambleAuthority.CompleteStageThreeFleetRepair,
-                Fixture<ThirdStageNoObligationFleetRepairPending>().CurrentThirdStageNoObligationFleetRepair!.SerializeCanonical(), CampaignActionAudience.System, null),
+                Fixture<ThirdStageNoObligationFleetRepairPending>().RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair)!.SerializeCanonical(), CampaignActionAudience.System, null),
         };
 
         Assert.Equal("land.position.operation-3.initiative-declaration", CampaignExercises.QueryCheckpoint(session).PositionId);
@@ -93,7 +94,7 @@ public sealed class CampaignStageThreePreambleAuthorityTests
 
         Assert.Equal("land.position.operation-3.first-player.reserve-designation",
             CampaignExercises.QueryCheckpoint(session).PositionId);
-        var firstSide = session.CurrentThirdStageNoObligationFleetRepair!.ToOrder().FirstSide;
+        var firstSide = session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair)!.ToOrder().FirstSide;
         Assert.NotEqual(holder, firstSide);
         var reserve = CampaignExercises.SubmitThirdStageReserve(session, Audience(firstSide),
             CampaignStageEntryCursorContractTests.Hash("stage-three-reserve"), elementId: null);
@@ -138,7 +139,7 @@ public sealed class CampaignStageThreePreambleAuthorityTests
             terminal, audience, actionId, actFirst: true);
         Assert.True(result.IsAccepted, result.RejectionReason.ToString());
         Assert.Equal(expected.SerializeCanonical(), Assert.Single(result.Evidence!.EventRecords));
-        Assert.Equal(holder, result.SuccessorSession!.CurrentThirdStageInitiativeDeclaration!.FirstSide);
+        Assert.Equal(holder, result.SuccessorSession!.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration)!.FirstSide);
         Assert.True(CampaignExercises.Reconstruct(result.SuccessorSession).IsVerified);
     }
 

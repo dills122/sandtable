@@ -735,7 +735,7 @@ public sealed partial class ExerciseSession
                 : throw new InvalidOperationException("Stage 3 second-side assault runtime is not open.");
         if (CurrentThirdStageAssault is not null)
             return WithThirdStageAssaultEvent(campaignEvent, contacts);
-        if (CurrentThirdStageInitiativeDeclaration is not null)
+        if (RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
             throw new InvalidOperationException("Stage 3 assault runtime is not open.");
         if (CurrentStageEntrySecondAssault is not null)
             return WithStageEntrySecondAssaultEvent(campaignEvent, contacts);
@@ -1001,6 +1001,9 @@ public sealed partial class ExerciseSession
         successor.SecondMovePredecessor = this;
         successor.CurrentSecondMove = movement;
         successor.CurrentSecondMoveWorld = world;
+        if (movement.ReactionWindow is not null)
+            successor.RetainedEvents = RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Move),
+                new(movement, this, world));
         successor.CurrentContacts = contacts;
         successor.CurrentHistory = CurrentHistory.Add(movement);
         return successor;
@@ -1122,7 +1125,7 @@ public sealed partial class ExerciseSession
         // Stage 3 occurrence's runtime, and only while it has not finished.
         CurrentThirdStageSecondReserve is not null
             ? (CurrentThirdStageSecondAssault is { IsSecondSideFinish: false } ? CurrentThirdStageSecondAssault : null) :
-        CurrentThirdStageInitiativeDeclaration is not null
+        RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null
             ? (CurrentThirdStageAssault is { IsSecondSideFinish: false } ? CurrentThirdStageAssault : null) :
         (CurrentStageEntrySecondAssault is { IsSecondSideFinish: false } ? CurrentStageEntrySecondAssault : null)
             ?? (CurrentStageEntryAssault is { IsSecondSideFinish: false } ? CurrentStageEntryAssault : null)
@@ -1135,276 +1138,42 @@ public sealed partial class ExerciseSession
     internal IReadOnlyList<object> CurrentPostRepeatEvents { get; }
     internal CampaignNativePostRepeatRuntime? CurrentPostRepeat { get; }
 
-    // MTS-TASK-002 (2026-11-22, docs/work/plans/2026-11-22-stage-entry-bridge-design-options.md):
-    // the six native-chain preamble events, same CurrentXxx/XxxPredecessor/
-    // WithXxx shape as every other native-chain step above (e.g.
-    // WithTruckConvoyPass/WithPostCombatPass). Each guards both idempotency
-    // (CurrentXxx must still be null) and chain order (the immediate
-    // predecessor's own CurrentXxx must already be set) -- the native
-    // event's own Create method is what actually validates the predecessor
-    // object and catalog position; these guards are defense in depth, the
-    // same depth WithPostCombatPass already applies.
-    internal CampaignNativeInitiativeDeclarationV49? CurrentInitiativeDeclaration { get; private set; }
-    internal ExerciseSession? InitiativeDeclarationPredecessor { get; private set; }
-
-    internal ExerciseSession WithInitiativeDeclaration(CampaignNativeInitiativeDeclarationV49 declared,
+    // The six preamble mechanics share the same retained-cut successor. Their occurrence
+    // remains explicit: completing a later preamble never overwrites an earlier one.
+    internal ExerciseSession WithPreambleEvent(CheckpointOccurrence occurrence, object campaignEvent,
         CampaignContactJournal contacts)
     {
-        ArgumentNullException.ThrowIfNull(declared);
+        ArgumentNullException.ThrowIfNull(campaignEvent);
         ArgumentNullException.ThrowIfNull(contacts);
-        // Correction (MTS-TASK-005, 2026-11-22): this guard originally read
-        // `CurrentPostCombatPass is null`, i.e. the FIRST acting side's own
-        // Patrol pass -- which is already non-null long before the SECOND
-        // side's own cycle (Reserve through its own Truck Convoy/Rail/Repair/
-        // Patrol, modeled entirely inside CurrentSecondAssault per
-        // CampaignNativeRepeatAssaultRuntime.ApplySecondSidePhase) has even
-        // started, let alone finished. That let Initiative Declaration become
-        // constructible before both sides had actually completed the prior
-        // stage. The real terminal fact is the second side's own last Post
-        // Combat Pass, which CampaignNativeRepeatAssaultRuntime retains as
-        // the last entry of its own PostCombatPasses list (Rail, Repair,
-        // Patrol in order) once IsSecondSideFinish's Truck Convoy/Patrol
-        // sequence has run -- there is no dedicated ExerciseSession field for
-        // it because, unlike every earlier step, this one is produced inside
-        // that runtime rather than via its own WithXxx method.
-        if (CurrentSecondAssault is not { PostCombatPasses.Count: > 0 } || CurrentInitiativeDeclaration is not null
-            || declared.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != declared.StateVersion)
-            throw new InvalidOperationException("Initiative Declaration must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.InitiativeDeclarationPredecessor = this;
-        successor.CurrentInitiativeDeclaration = declared;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(declared);
-        return successor;
-    }
-
-    internal CampaignNativeWeatherDeterminationV50? CurrentStageEntryWeather { get; private set; }
-    internal ExerciseSession? StageEntryWeatherPredecessor { get; private set; }
-
-    internal ExerciseSession WithStageEntryWeather(CampaignNativeWeatherDeterminationV50 determined,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(determined);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentInitiativeDeclaration is null || CurrentStageEntryWeather is not null
-            || determined.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != determined.StateVersion)
-            throw new InvalidOperationException("Weather Determination must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.StageEntryWeatherPredecessor = this;
-        successor.CurrentStageEntryWeather = determined;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(determined);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationOrganizationV51? CurrentNoObligationOrganization { get; private set; }
-    internal ExerciseSession? NoObligationOrganizationPredecessor { get; private set; }
-
-    internal ExerciseSession WithNoObligationOrganization(CampaignNativeNoObligationOrganizationV51 resolved,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntryWeather is null || CurrentNoObligationOrganization is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Organization resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.NoObligationOrganizationPredecessor = this;
-        successor.CurrentNoObligationOrganization = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationNavalConvoyArrivalV52? CurrentNoObligationNavalConvoyArrival { get; private set; }
-    internal ExerciseSession? NoObligationNavalConvoyArrivalPredecessor { get; private set; }
-
-    internal ExerciseSession WithNoObligationNavalConvoyArrival(
-        CampaignNativeNoObligationNavalConvoyArrivalV52 resolved, CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentNoObligationOrganization is null || CurrentNoObligationNavalConvoyArrival is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Naval Convoy Arrival resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.NoObligationNavalConvoyArrivalPredecessor = this;
-        successor.CurrentNoObligationNavalConvoyArrival = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationFleetAssignmentV53? CurrentNoObligationFleetAssignment { get; private set; }
-    internal ExerciseSession? NoObligationFleetAssignmentPredecessor { get; private set; }
-
-    internal ExerciseSession WithNoObligationFleetAssignment(CampaignNativeNoObligationFleetAssignmentV53 resolved,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentNoObligationNavalConvoyArrival is null || CurrentNoObligationFleetAssignment is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Fleet Assignment resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.NoObligationFleetAssignmentPredecessor = this;
-        successor.CurrentNoObligationFleetAssignment = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationFleetRepairV54? CurrentNoObligationFleetRepair { get; private set; }
-    internal ExerciseSession? NoObligationFleetRepairPredecessor { get; private set; }
-
-    internal ExerciseSession WithNoObligationFleetRepair(CampaignNativeNoObligationFleetRepairV54 resolved,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentNoObligationFleetAssignment is null || CurrentNoObligationFleetRepair is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Fleet Repair resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.NoObligationFleetRepairPredecessor = this;
-        successor.CurrentNoObligationFleetRepair = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
-    }
-
-    // Stage 2->3 bridge: retain a separate occurrence of the same native
-    // preamble chain, starting from Stage 2's own second-side terminal pass.
-    internal CampaignNativeInitiativeDeclarationV49? CurrentThirdStageInitiativeDeclaration { get; private set; }
-    internal ExerciseSession? ThirdStageInitiativeDeclarationPredecessor { get; private set; }
-
-    internal ExerciseSession WithThirdStageInitiativeDeclaration(CampaignNativeInitiativeDeclarationV49 declared,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(declared);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentStageEntrySecondAssault is not { PostCombatPasses.Count: > 0 } || CurrentThirdStageInitiativeDeclaration is not null
-            || declared.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != declared.StateVersion)
-            throw new InvalidOperationException("Initiative Declaration must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.ThirdStageInitiativeDeclarationPredecessor = this;
-        successor.CurrentThirdStageInitiativeDeclaration = declared;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(declared);
-        return successor;
-    }
-
-    internal CampaignNativeWeatherDeterminationV50? CurrentThirdStageWeather { get; private set; }
-    internal ExerciseSession? ThirdStageWeatherPredecessor { get; private set; }
-
-    internal ExerciseSession WithThirdStageWeather(CampaignNativeWeatherDeterminationV50 determined,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(determined);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentThirdStageInitiativeDeclaration is null || CurrentThirdStageWeather is not null
-            || determined.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != determined.StateVersion)
-            throw new InvalidOperationException("Weather Determination must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.ThirdStageWeatherPredecessor = this;
-        successor.CurrentThirdStageWeather = determined;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(determined);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationOrganizationV51? CurrentThirdStageNoObligationOrganization { get; private set; }
-    internal ExerciseSession? ThirdStageNoObligationOrganizationPredecessor { get; private set; }
-
-    internal ExerciseSession WithThirdStageNoObligationOrganization(CampaignNativeNoObligationOrganizationV51 resolved,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentThirdStageWeather is null || CurrentThirdStageNoObligationOrganization is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Organization resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.ThirdStageNoObligationOrganizationPredecessor = this;
-        successor.CurrentThirdStageNoObligationOrganization = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationNavalConvoyArrivalV52? CurrentThirdStageNoObligationNavalConvoyArrival { get; private set; }
-    internal ExerciseSession? ThirdStageNoObligationNavalConvoyArrivalPredecessor { get; private set; }
-
-    internal ExerciseSession WithThirdStageNoObligationNavalConvoyArrival(
-        CampaignNativeNoObligationNavalConvoyArrivalV52 resolved, CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentThirdStageNoObligationOrganization is null || CurrentThirdStageNoObligationNavalConvoyArrival is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Naval Convoy Arrival resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.ThirdStageNoObligationNavalConvoyArrivalPredecessor = this;
-        successor.CurrentThirdStageNoObligationNavalConvoyArrival = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationFleetAssignmentV53? CurrentThirdStageNoObligationFleetAssignment { get; private set; }
-    internal ExerciseSession? ThirdStageNoObligationFleetAssignmentPredecessor { get; private set; }
-
-    internal ExerciseSession WithThirdStageNoObligationFleetAssignment(CampaignNativeNoObligationFleetAssignmentV53 resolved,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentThirdStageNoObligationNavalConvoyArrival is null || CurrentThirdStageNoObligationFleetAssignment is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Fleet Assignment resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.ThirdStageNoObligationFleetAssignmentPredecessor = this;
-        successor.CurrentThirdStageNoObligationFleetAssignment = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
-    }
-
-    internal CampaignNativeNoObligationFleetRepairV54? CurrentThirdStageNoObligationFleetRepair { get; private set; }
-    internal ExerciseSession? ThirdStageNoObligationFleetRepairPredecessor { get; private set; }
-
-    internal ExerciseSession WithThirdStageNoObligationFleetRepair(CampaignNativeNoObligationFleetRepairV54 resolved,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(resolved);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentThirdStageNoObligationFleetAssignment is null || CurrentThirdStageNoObligationFleetRepair is not null
-            || resolved.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != resolved.StateVersion)
-            throw new InvalidOperationException("Fleet Repair resolution must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.ThirdStageNoObligationFleetRepairPredecessor = this;
-        successor.CurrentThirdStageNoObligationFleetRepair = resolved;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(resolved);
-        return successor;
+        if (occurrence is not (CheckpointOccurrence.Stage2Preamble or CheckpointOccurrence.Stage3Preamble))
+            throw new ArgumentException("Unsupported preamble occurrence.", nameof(occurrence));
+        var (mechanic, prior, version, stage, previous) = campaignEvent switch
+        {
+            CampaignNativeInitiativeDeclarationV49 value => (CheckpointMechanic.InitiativeDeclaration, value.PriorStateVersion, value.StateVersion, value.OperationStage, CheckpointMechanic.Invalid),
+            CampaignNativeWeatherDeterminationV50 value => (CheckpointMechanic.Weather, value.PriorStateVersion, value.StateVersion, value.OperationStage, CheckpointMechanic.InitiativeDeclaration),
+            CampaignNativeNoObligationOrganizationV51 value => (CheckpointMechanic.Organization, value.PriorStateVersion, value.StateVersion, value.OperationStage, CheckpointMechanic.Weather),
+            CampaignNativeNoObligationNavalConvoyArrivalV52 value => (CheckpointMechanic.NavalConvoyArrival, value.PriorStateVersion, value.StateVersion, value.OperationStage, CheckpointMechanic.Organization),
+            CampaignNativeNoObligationFleetAssignmentV53 value => (CheckpointMechanic.FleetAssignment, value.PriorStateVersion, value.StateVersion, value.OperationStage, CheckpointMechanic.NavalConvoyArrival),
+            CampaignNativeNoObligationFleetRepairV54 value => (CheckpointMechanic.FleetRepair, value.PriorStateVersion, value.StateVersion, value.OperationStage, CheckpointMechanic.FleetAssignment),
+            _ => throw new ArgumentException("Unsupported preamble event.", nameof(campaignEvent)),
+        };
+        var key = new CheckpointKey(occurrence, mechanic);
+        var ready = previous == CheckpointMechanic.Invalid
+            ? occurrence == CheckpointOccurrence.Stage2Preamble
+                ? CurrentSecondAssault is { PostCombatPasses.Count: > 0 }
+                : CurrentStageEntrySecondAssault is { PostCombatPasses.Count: > 0 }
+            : RetainedEvents.Find(new CheckpointKey(occurrence, previous))?.Event is not null;
+        if (!ready || stage != (occurrence == CheckpointOccurrence.Stage2Preamble ? 2 : 3)
+            || RetainedEvents.Find(key) is not null || prior != CurrentContacts.AuthorityVersion
+            || contacts.AuthorityVersion != version)
+            throw new InvalidOperationException("Preamble event must advance its retained cut once.");
+        return WithRetainedEvent(key, campaignEvent, contacts);
     }
 
     // S3-1..S3-3 (2026-11-24): Operation Stage 3's own first-acting-side
     // Reserve Designation, Movement + Movement Completion and Breakdown,
     // entered from the Stage 2->3 preamble chain's terminal event
-    // (CurrentThirdStageNoObligationFleetRepair). Same native event types as
+    // (retained Stage 3 Fleet Repair). Same native event types as
     // Stage 2's first side (V43/V44/V45/V46, role-as-data generic); a distinct
     // slot set is required because every CurrentStageEntry* field is already
     // permanently bound to Stage 2's first acting side and no field on this
@@ -1421,7 +1190,7 @@ public sealed partial class ExerciseSession
         ArgumentNullException.ThrowIfNull(reserve);
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentThirdStageNoObligationFleetRepair is null || CurrentThirdStageReserve is { Completed: true }
+        if (RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair) is null || CurrentThirdStageReserve is { Completed: true }
             || reserve.PriorStateVersion != CurrentContacts.AuthorityVersion
             || contacts.AuthorityVersion != reserve.StateVersion
             || reserve.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
@@ -1473,6 +1242,9 @@ public sealed partial class ExerciseSession
         successor.ThirdStageMovePredecessor = this;
         successor.CurrentThirdStageMove = movement;
         successor.CurrentThirdStageMoveWorld = world;
+        if (movement.ReactionWindow is not null)
+            successor.RetainedEvents = RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move),
+                new(movement, this, world));
         successor.CurrentContacts = contacts;
         successor.CurrentHistory = CurrentHistory.Add(movement);
         return successor;
@@ -1736,6 +1508,9 @@ public sealed partial class ExerciseSession
         successor.ThirdStageSecondMovePredecessor = this;
         successor.CurrentThirdStageSecondMove = movement;
         successor.CurrentThirdStageSecondMoveWorld = world;
+        if (movement.ReactionWindow is not null)
+            successor.RetainedEvents = RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move),
+                new(movement, this, world));
         successor.CurrentContacts = contacts;
         successor.CurrentHistory = CurrentHistory.Add(movement);
         return successor;
@@ -1763,7 +1538,7 @@ public sealed partial class ExerciseSession
 
     // MTS-TASK-005 (2026-11-22): the new stage's own first-acting-side Reserve
     // Designation, entered from the six-event preamble chain's terminal
-    // (CurrentNoObligationFleetRepair). Reuses CampaignNativeSecondReserveV43
+    // (retained Stage 2 Fleet Repair). Reuses CampaignNativeSecondReserveV43
     // unchanged -- the type is role-as-data generic as of #518's refactor, so
     // this is a new occurrence of the same event type, not a new one. A
     // distinct ExerciseSession slot is required because CurrentSecondReserve
@@ -1780,7 +1555,7 @@ public sealed partial class ExerciseSession
         ArgumentNullException.ThrowIfNull(reserve);
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentNoObligationFleetRepair is null || CurrentStageEntryReserve is { Completed: true }
+        if (RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair) is null || CurrentStageEntryReserve is { Completed: true }
             || reserve.PriorStateVersion != CurrentContacts.AuthorityVersion
             || contacts.AuthorityVersion != reserve.StateVersion
             || reserve.ResultWorldHash != CampaignNativeCombatPaidWorldV22.Hash(world))
@@ -1845,6 +1620,9 @@ public sealed partial class ExerciseSession
         successor.StageEntryMovePredecessor = this;
         successor.CurrentStageEntryMove = movement;
         successor.CurrentStageEntryMoveWorld = world;
+        if (movement.ReactionWindow is not null)
+            successor.RetainedEvents = RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move),
+                new(movement, this, world));
         successor.CurrentContacts = contacts;
         successor.CurrentHistory = CurrentHistory.Add(movement);
         return successor;
@@ -2105,6 +1883,9 @@ public sealed partial class ExerciseSession
         successor.StageEntrySecondMovePredecessor = this;
         successor.CurrentStageEntrySecondMove = movement;
         successor.CurrentStageEntrySecondMoveWorld = world;
+        if (movement.ReactionWindow is not null)
+            successor.RetainedEvents = RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move),
+                new(movement, this, world));
         successor.CurrentContacts = contacts;
         successor.CurrentHistory = CurrentHistory.Add(movement);
         return successor;
@@ -2247,49 +2028,39 @@ public sealed partial class ExerciseSession
     // E4b: the same resolver without the open-Reaction overlay (stage cut under an open window).
     internal PendingDecision? StagePending => ComputePending(includeReaction: false);
 
-    internal ExerciseSession? TurnBoundaryPredecessor { get; private set; }
-
-    // World retained for the successor-turn head event (V43/V44/V45); the checkpoint itself derives from the head.
-    internal CampaignWorldSnapshotV6? CurrentTurnSuccessorWorld { get; private set; }
-
     // True when the latest accepted event is a successor-turn play event: a play event after a rollover.
     internal bool IsTurnSuccessorHead => CurrentHistory is { Count: > 0 }
         && CurrentHistory[^1] is CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44
             or CampaignNativeSecondMovementCompletedV45
         && CurrentHistory.Any(value => value is CampaignNativeEndOfTurnV55);
 
-    internal ExerciseSession WithTurnSuccessorEvent(object campaignEvent, CampaignWorldSnapshotV6? world,
-        CampaignContactJournal contacts)
+    internal ExerciseSession WithTurnEvent(CheckpointKey key, object campaignEvent,
+        CampaignContactJournal contacts, CampaignWorldSnapshotV6? world = null)
     {
-        if (CurrentHistory.Any(value => value is CampaignNativeEndOfTurnV55) is false
-            || contacts.AuthorityVersion != CurrentContacts.AuthorityVersion + 1)
-            throw new InvalidOperationException("Successor-turn event must advance the current cut after a rollover.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.TurnBoundaryPredecessor = this;
-        successor.CurrentTurnSuccessorWorld = world;
-        successor.CurrentHistory = CurrentHistory.Add(campaignEvent);
-        successor.CurrentContacts = contacts;
-        return successor;
-    }
-
-    internal ExerciseSession WithTurnBoundaryEvent(object campaignEvent, CampaignContactJournal contacts)
-    {
-        var info = CampaignGameTurn.BoundaryInfo(campaignEvent);
-        if (info.CampaignId != CurrentSnapshot.CampaignId || info.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != info.PriorStateVersion + 1 || contacts.CampaignId != info.CampaignId)
-            throw new InvalidOperationException("Turn boundary event must bind the current cut.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.TurnBoundaryPredecessor = this;
-        successor.CurrentHistory = CurrentHistory.Add(campaignEvent);
-        successor.CurrentContacts = contacts;
-        return successor;
+        if (key == CheckpointKey.TurnSuccessor)
+        {
+            if (CurrentHistory.Any(value => value is CampaignNativeEndOfTurnV55) is false
+                || contacts.AuthorityVersion != CurrentContacts.AuthorityVersion + 1
+                || campaignEvent is not (CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44 or CampaignNativeSecondMovementCompletedV45))
+                throw new InvalidOperationException("Successor-turn event must advance the current cut after a rollover.");
+        }
+        else if (key == CheckpointKey.TurnBoundary)
+        {
+            var info = CampaignGameTurn.BoundaryInfo(campaignEvent);
+            if (info.CampaignId != CurrentSnapshot.CampaignId || info.PriorStateVersion != CurrentContacts.AuthorityVersion
+                || contacts.AuthorityVersion != info.PriorStateVersion + 1 || contacts.CampaignId != info.CampaignId)
+                throw new InvalidOperationException("Turn boundary event must bind the current cut.");
+        }
+        else throw new ArgumentException("Unsupported turn event key.", nameof(key));
+        return WithRetainedEvent(OccurrenceEventAddress.ForTurn(key, campaignEvent, CampaignGameTurn.CurrentGameTurn(this)),
+            campaignEvent, contacts, world);
     }
 
     private PendingDecision? ComputePending(bool includeReaction) =>
         PendingFromCursor.Derive(this, includeReaction) switch
         {
-            nameof(TurnBoundaryPending) => new TurnBoundaryPending(TurnBoundaryPredecessor),
-            nameof(TurnSuccessorPending) => new TurnSuccessorPending(TurnBoundaryPredecessor),
+            nameof(TurnBoundaryPending) => new TurnBoundaryPending(RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Predecessor),
+            nameof(TurnSuccessorPending) => new TurnSuccessorPending(RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Predecessor),
             nameof(NativeReactionPending) => new NativeReactionPending(NativeReaction?.OpenPredecessor),
             nameof(ThirdStageSecondAssaultPending) => new ThirdStageSecondAssaultPending(ThirdStageSecondAssaultPredecessor),
             nameof(ThirdStageSecondCombatSelectionPending) => new ThirdStageSecondCombatSelectionPending(ThirdStageSecondCombatSelectionPredecessor),
@@ -2303,12 +2074,12 @@ public sealed partial class ExerciseSession
             nameof(ThirdStageMovementCompletionPending) => new ThirdStageMovementCompletionPending(ThirdStageMovementCompletionPredecessor),
             nameof(ThirdStageMovePending) => new ThirdStageMovePending(ThirdStageMovePredecessor),
             nameof(ThirdStageReservePending) => new ThirdStageReservePending(ThirdStageReservePredecessor),
-            nameof(ThirdStageNoObligationFleetRepairPending) => new ThirdStageNoObligationFleetRepairPending(ThirdStageNoObligationFleetRepairPredecessor),
-            nameof(ThirdStageNoObligationFleetAssignmentPending) => new ThirdStageNoObligationFleetAssignmentPending(ThirdStageNoObligationFleetAssignmentPredecessor),
-            nameof(ThirdStageNoObligationNavalConvoyArrivalPending) => new ThirdStageNoObligationNavalConvoyArrivalPending(ThirdStageNoObligationNavalConvoyArrivalPredecessor),
-            nameof(ThirdStageNoObligationOrganizationPending) => new ThirdStageNoObligationOrganizationPending(ThirdStageNoObligationOrganizationPredecessor),
-            nameof(ThirdStageWeatherPending) => new ThirdStageWeatherPending(ThirdStageWeatherPredecessor),
-            nameof(ThirdStageInitiativeDeclarationPending) => new ThirdStageInitiativeDeclarationPending(ThirdStageInitiativeDeclarationPredecessor),
+            nameof(ThirdStageNoObligationFleetRepairPending) => new ThirdStageNoObligationFleetRepairPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair)),
+            nameof(ThirdStageNoObligationFleetAssignmentPending) => new ThirdStageNoObligationFleetAssignmentPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment)),
+            nameof(ThirdStageNoObligationNavalConvoyArrivalPending) => new ThirdStageNoObligationNavalConvoyArrivalPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival)),
+            nameof(ThirdStageNoObligationOrganizationPending) => new ThirdStageNoObligationOrganizationPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization)),
+            nameof(ThirdStageWeatherPending) => new ThirdStageWeatherPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)),
+            nameof(ThirdStageInitiativeDeclarationPending) => new ThirdStageInitiativeDeclarationPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration)),
             nameof(StageEntrySecondAssaultPending) => new StageEntrySecondAssaultPending(StageEntrySecondAssaultPredecessor),
             nameof(StageEntrySecondCombatSelectionPending) => new StageEntrySecondCombatSelectionPending(StageEntrySecondCombatSelectionPredecessor),
             nameof(StageEntrySecondBreakdownPending) => new StageEntrySecondBreakdownPending(StageEntrySecondBreakdownPredecessor),
@@ -2322,12 +2093,12 @@ public sealed partial class ExerciseSession
             nameof(SecondMovementCompletionPending) => new SecondMovementCompletionPending(SecondMovementCompletionPredecessor),
             nameof(SecondMovePending) => new SecondMovePending(SecondMovePredecessor),
             nameof(SecondReservePending) => new SecondReservePending(SecondReservePredecessor),
-            nameof(NoObligationFleetRepairPending) => new NoObligationFleetRepairPending(NoObligationFleetRepairPredecessor),
-            nameof(NoObligationFleetAssignmentPending) => new NoObligationFleetAssignmentPending(NoObligationFleetAssignmentPredecessor),
-            nameof(NoObligationNavalConvoyArrivalPending) => new NoObligationNavalConvoyArrivalPending(NoObligationNavalConvoyArrivalPredecessor),
-            nameof(NoObligationOrganizationPending) => new NoObligationOrganizationPending(NoObligationOrganizationPredecessor),
-            nameof(StageEntryWeatherPending) => new StageEntryWeatherPending(StageEntryWeatherPredecessor),
-            nameof(InitiativeDeclarationPending) => new InitiativeDeclarationPending(InitiativeDeclarationPredecessor),
+            nameof(NoObligationFleetRepairPending) => new NoObligationFleetRepairPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair)),
+            nameof(NoObligationFleetAssignmentPending) => new NoObligationFleetAssignmentPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment)),
+            nameof(NoObligationNavalConvoyArrivalPending) => new NoObligationNavalConvoyArrivalPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival)),
+            nameof(NoObligationOrganizationPending) => new NoObligationOrganizationPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)),
+            nameof(StageEntryWeatherPending) => new StageEntryWeatherPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)),
+            nameof(InitiativeDeclarationPending) => new InitiativeDeclarationPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)),
             nameof(StageEntryCombatSelectionPending) => new StageEntryCombatSelectionPending(StageEntryCombatSelectionPredecessor),
             nameof(StageEntryBreakdownPending) => new StageEntryBreakdownPending(StageEntryBreakdownPredecessor),
             nameof(StageEntryMovementCompletionPending) => new StageEntryMovementCompletionPending(StageEntryMovementCompletionPredecessor),

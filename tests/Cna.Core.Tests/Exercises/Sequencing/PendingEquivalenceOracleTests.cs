@@ -63,7 +63,7 @@ public sealed class PendingEquivalenceOracleTests
     }
 
     [Theory]
-    [InlineData(nameof(StageEntryWeatherPending), nameof(ExerciseSession.CurrentInitiativeDeclaration))]
+    [InlineData(nameof(StageEntryWeatherPending), "CurrentInitiativeDeclaration")]
     [InlineData(nameof(StageEntryMovePending), nameof(ExerciseSession.CurrentStageEntryReserve))]
     public void EarlierFieldCannotChangeHistoryDerivedPending(string typeName, string field)
     {
