@@ -5,7 +5,7 @@
 Baseline: T2 probe head `f105f748b89e643d17239224157fdf8b81bb3409` (#681), with only
 instrumentation. ARM64 macOS, .NET 10.0.400 SDK / 10.0.11 runtime, Release, server GC,
 SQLite and in-process Host. All packs are generated synthetic content; see
-[T2 measurements](../../tools/Cna.LoadHarness/capacity-probe-results.md) for the shape
+[T2 measurements](2026-11-capacity-probe-results.md) for the shape
 construction and evidence limits. No authoritative byte formats, validators' acceptance criteria,
 HTTP route gates, or protected exercise/session files are changed by the instrumentation.
 
@@ -323,82 +323,13 @@ thread time. Top residual allocation leaves:
 from unnecessary discovery allocation. Baseline had neither a safe cached content result nor
 cached canonical legacy artifact; both now reduce allocation without modifying evidence bytes.
 
-### Remaining hotspots requiring Core ownership coordination
+### Remaining hotspots and deferred design
 
-These proposals are measured follow-ups, **not implemented** in T9. The relevant call sites
-are outside the assigned Core edit scope; `CampaignContactJournal.cs`, `CampaignExercises*.cs`,
-`ExerciseSession.cs`, `PendingDecision.cs`, and `ExerciseCheckpoint.cs` are T3-owned.
-
-1. **Contact adjacency and occupancy index.** `src/Cna.Core/Visibility/CampaignContactAdjacencySource.cs`,
-   `Derive`, repeatedly scans opposing representations, calls `Adjacent` and then
-   `CampaignElementMovedV3Factory.FindEdge` (`src/Cna.Core/Campaigns/CampaignElementMovedV3Factory.cs`),
-   which scans the entire static edge collection by undirected endpoint pair. It also calls
-   `CampaignContactKnowledge.FindPrivateContact` (`src/Cna.Core/Visibility/CampaignContactKnowledge.cs`),
-   which scans all contacts' values by a three-part key. In a coordinated change, build a static
-   immutable endpoint-pair index per validated exact content artifact, and a per-authoritative-world
-   location/representation index; maintain the secondary contact key index alongside `Apply` and
-   `Copy`. Sort outputs in existing ordinal order and keep the same changed-representation,
-   prior/current-state, handle-allocation and duplicate-rejection semantics. The operands must be
-   scoped to their exact immutable content, world and knowledge instances, never just a world
-   version shared across different campaigns or seats. The three contact-related active method
-   leaves account for 9,329 domain samples and the associated safe-point stack for another
-   17,926; target the observed ~6.8 CPU s fixed load cost at medium and 121.3 CPU s at 1,000
-   genesis. These sample fractions are prioritization, not a predicted speedup. Preserve byte
-   equality for contact transitions, snapshot and journal reconstruction on both seats and
-   at every stage; include malformed duplicate, unchanged-world and changed-representation cases.
-2. **Lazy discovery.** `CampaignOpenSeatCatalog.CandidatesFor` in
-   `src/Cna.Core/Hosting/CampaignOpenSeatCatalog.cs` returns the legacy fallback for a null
-   pending subtype; Host `QueryOpenForSeat` therefore tries all registered stage/owned-element
-   pairs. `CampaignExercises.QueryContactOwnerMovementCut` and `QueryContactOwnerCombatCut`
-   in `src/Cna.Core/Exercises/CampaignExercises.cs`, plus the corresponding
-   `CampaignHostAdapter.QueryContactOwnerDraft` / `QueryContactCombatOwnerDraft`, currently
-   project/serialize a full visible cut before `ActionIds.Length` is checked. Add a Core-owned
-   candidate/availability query using the same admissibility checks and private action derivation,
-   before allocating canonical visible bytes. Route discovery through the lightweight query
-   in `CampaignDurableAuthorityJournal.OwnerOpeningQueries.cs`; keep actual opening and submit
-   validation on full cuts. Extend the Core catalog to narrow legacy-stage candidates from its
-   authoritative cursor (never duplicate rule gates in Host). Existing stage/element ordinal
-   order and seat authentication/visibility are mandatory. Compare broad reference discovery to
-   optimized discovery across the retained owner path, both seats and all native/legacy stage
-   forms, including empty/unsupported offerings. Up to 3.873 GB of measured medium discovery
-   allocation (94%) is in the two discarded full-draft stages; that is an upper bound on avoided
-   work, not a guaranteed speedup. The fixed verified load remains even if drafts become free.
-
-### L10b — incremental verified working set (design, not a cheap fix)
-
-`CampaignDurableAuthorityJournal.ReadVerified` opens a new connection and transaction and
-calls `Load`. `Load` reads creation/snapshot/contact/timing evidence and recomputes the genesis
-hash, reads every `accepted_steps` row in sequence, checks bounds/order/prior and record hashes,
-collects commands/events/receipts/checkpoints/contact records, recomputes the head and passes
-the entire prefix into `CampaignHostAdapter.ImportCore` / Core reconstruction. Source streams
-have an analogous verified import and auxiliary authority checks. `QueryOpenForSeat` authenticates
-and reuses the verified head from authentication when available, not a cross-call working set.
-The separate `CampaignExercises.Reconstruct` proof also reconstructs the prefix. After the
-static caches, cold 60 prefix slope is 11.0 MB and 9.6 CPU ms per retained event; extrapolating
-the short measured prefix to 600 events gives ~6.6 GB and ~5.8 CPU s **per call**, not verified
-at that length. At medium, fixed contact reconstruction dominates timing, so a verified-prefix
-cache is not the next smallest measured fix. Revisit after indexing the fixed work.
-
-Design a host-owned immutable verified working set, keyed by storage identity, campaign ID,
-schema and exact genesis/content/ruleset/timing binding, verified sequence and record hash.
-Publish a successor only after durable commit. On a trusted append-only transaction, verify
-suffix bounds/sequence/prior hashes and apply only new accepted records to the validated
-predecessor using Core deterministic replay; compare resulting checkpoint/contact evidence and
-head hash before reuse. Keep the canonical full reconstruction and cold `ReadVerified` as the
-independent proof/audit path. Authenticate seat and derive fresh scoped visible choices on every
-call; never cache a visible cut solely by campaign version/hash. Bounded lifetime, no stale
-version on conflict or failed append, and no model/remote I/O in authoritative logic.
-
-**Do not simply trust a stored head hash to skip prefix validation.** A changed old SQLite row
-with unchanged header must still be detected (existing tamper tests). Use a verified working-set
-lifetime with an explicit backend mutation/revision guarantee, invalidate on external writes,
-rollback, reopen, revision mismatch, different storage identity or schema, and fall back to full
-validation whenever that guarantee cannot be established. In SQLite this needs a coherent
-connection/transaction and mutation detection (not reusing `PRAGMA data_version` across fresh
-handles); in Marten use its committed optimistic revision and verified append-only evidence.
-Test earlier-record tampering with unchanged header, truncated/forked prefixes, genesis/timing
-changes, duplicate sequence, concurrent writes and rejected submissions against full replay.
-Preserve EVT-001, evidence caps, source auxiliary verification, and original full replay errors.
+The measured residual is contact/adjacency indexing and unnecessary full discovery drafts;
+replay still validates every retained prefix. The standalone [L10b verified working-set and Core handoff design](2026-11-l10b-verified-working-set-design.md)
+records exact methods, proposed availability signatures, sample shares, parity requirements and
+safe incremental verification. These follow-ups were not implemented in T9; full-scale content
+is deferred.
 
 Targeted after both caches: `TurnBoundaryIntegrationTests` 21/21 (including pre-rollover byte
 pin), `NativeReactionPendingTests` 26/26, Host `*OpenForSeat*` 3/3 and
