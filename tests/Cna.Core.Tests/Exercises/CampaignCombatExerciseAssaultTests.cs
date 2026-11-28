@@ -98,7 +98,7 @@ public sealed class CampaignCombatExerciseAssaultTests
         var assault = CampaignExercises.QueryWithCombat(entry, CampaignActionAudience.Axis).ActionSet!
             .Candidates.OfType<SelectContactAssaultAction>().Single(value => value.ActingElementId == "axis-infantry");
         var (_, session) = Drive(entry, assault.ActionId, finishSecondSideWithoutAttack: true);
-        Assert.NotNull(session.CurrentSecondNoAttackCompletion);
+        Assert.NotNull(session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack));
         var result = session.CurrentHistory.OfType<CampaignNativeCombatAssaultResultV22>().Last();
         var release = CampaignExercises.CompleteNativeReserveRelease(session);
         Assert.True(release.IsAccepted, release.RejectionReason.ToString());
@@ -245,7 +245,7 @@ public sealed class CampaignCombatExerciseAssaultTests
                 ?? (finishSecondSideWithoutAttack
                     ? set.Candidates.OfType<CompleteReserveDesignationAction>().FirstOrDefault()
                     : null)
-                ?? (finishSecondSideWithoutAttack && session.CurrentSecondBreakdown is not null
+                ?? (finishSecondSideWithoutAttack && session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null
                     ? set.Candidates.OfType<FinishCombatWithoutAttackAction>().FirstOrDefault()
                     : null)
                 ?? set.Candidates.OrderBy(value => value.ActionId, StringComparer.Ordinal).First();

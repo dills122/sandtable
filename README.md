@@ -133,7 +133,9 @@ Combat entry; bounded Combat adoption (Tasks 020–023) is a separate developer 
 full HTTP play or a six-turn Runner. The sequence executor now selects checkpoint and
 reconstruction payloads by a shared history-derived occurrence/mechanic key (S4). S5a retains
 preamble, turn-boundary, successor-turn and native Reaction events in an immutable occurrence-keyed
-store; the other occurrence families and direct runtime consumers remain to migrate.
+store. S5b moves the Stage 1 second-side family into that store, including the
+associated in-memory runtime state and World. Later-stage families, legacy tails, and direct
+runtime routing remain to migrate.
 
 The historical [October 24 baseline evidence matrix](docs/work/reviews/2026-10-24-rc-baseline-evidence.md)
 separates these paths from original P01 certification and remaining release gates.

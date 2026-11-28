@@ -57,14 +57,14 @@ public sealed class CampaignStageThreeEntryVerificationTests
         session = SubmitFinishWithoutAttack(session, stage1FirstAudience, stage1FirstElementId,
             CampaignExercises.CompleteNativeCombatNoAttack);
         session = FinishCycleThroughPostCombatPasses(session, stage1FirstAudience);
-        Assert.Null(session.CurrentSecondAssault);
+        Assert.Null(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
 
         // Operation Stage 1's second (and last) acting side: the newer
         // (role-as-data generic) V43-V47 chain, same shape Stage 2 itself
         // reuses unchanged.
         session = CloseOutSecondSideChain(session, stage1SecondAudience, stage1SecondElementId);
-        Assert.NotNull(session.CurrentSecondAssault);
-        Assert.True(session.CurrentSecondAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
         Assert.Equal("land.position.operation-2.initiative-declaration",
             CampaignExercises.QueryCheckpoint(session).PositionId);
 

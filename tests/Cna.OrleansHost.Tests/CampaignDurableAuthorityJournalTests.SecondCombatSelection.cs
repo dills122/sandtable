@@ -3,6 +3,7 @@ using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Hosting;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.OrleansHost.Api;
 
 namespace Cna.OrleansHost.Tests;
@@ -72,7 +73,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         const System.Reflection.BindingFlags hidden =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
                 | System.Reflection.BindingFlags.Public;
-        var decision = typeof(ExerciseSession).GetProperty(decisionPropertyName, hidden)!.GetValue(session);
+        var decision = PendingOracleAssertions.ReadRetainedMember(session, decisionPropertyName);
         if (decision is null) return null;
         var choice = decision.GetType().GetProperty("Decision", hidden)!.GetValue(decision);
         return (string?)choice!.GetType().GetProperty("Choice", hidden)!.GetValue(choice);
@@ -87,7 +88,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         const System.Reflection.BindingFlags hidden =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
                 | System.Reflection.BindingFlags.Public;
-        var decision = typeof(ExerciseSession).GetProperty(decisionPropertyName, hidden)!.GetValue(session);
+        var decision = PendingOracleAssertions.ReadRetainedMember(session, decisionPropertyName);
         if (decision is null) return null;
         var choice = decision.GetType().GetProperty("Decision", hidden)!.GetValue(decision);
         return (string?)choice!.GetType().GetProperty(factName, hidden)!.GetValue(choice);
@@ -222,19 +223,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         // predecessors) survives rather than being dropped.
         const System.Reflection.BindingFlags hidden =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var secondDecisionProperty = typeof(ExerciseSession).GetProperty(
-            "CurrentSecondCombatDecision", hidden)!;
-        var secondBreakdownProperty = typeof(ExerciseSession).GetProperty(
-            "CurrentSecondBreakdown", hidden)!;
-        var secondNoAttackProperty = typeof(ExerciseSession).GetProperty(
-            "CurrentSecondNoAttackCompletion", hidden)!;
-        Assert.NotNull(secondDecisionProperty.GetValue(verified));
-        Assert.NotNull(secondBreakdownProperty.GetValue(verified));
+        Assert.NotNull(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondCombatDecision"));
+        Assert.NotNull(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondBreakdown"));
         Assert.Equal("finish-combat-without-attack",
             DecisionChoice(verified, "CurrentSecondCombatDecision"));
         Assert.Equal("finish-combat-without-attack",
             DecisionChoice(verified, "CurrentCombatDecision"));
-        Assert.NotSame(secondDecisionProperty.GetValue(verified),
+        Assert.NotSame(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondCombatDecision"),
             typeof(ExerciseSession).GetProperty("CurrentCombatDecision", hidden)!.GetValue(verified));
 
         // #394 extra-3: the Host auto-completes the second side's own
@@ -242,7 +237,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         // the side-correct check/command pair -- it must land on the new
         // CurrentSecondNoAttackCompletion field, not silently read or
         // mutate the first side's.
-        Assert.NotNull(secondNoAttackProperty.GetValue(verified));
+        Assert.NotNull(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondNoAttackCompletion"));
         Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId,
             "native-second-combat-no-attack"));
         // The second side's no-attack now opens its own Reserve Release
@@ -357,19 +352,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         // field is untouched.
         const System.Reflection.BindingFlags hidden =
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var secondDecisionProperty = typeof(ExerciseSession).GetProperty(
-            "CurrentSecondCombatDecision", hidden)!;
-        var secondBreakdownProperty = typeof(ExerciseSession).GetProperty(
-            "CurrentSecondBreakdown", hidden)!;
-        var secondNoAttackProperty = typeof(ExerciseSession).GetProperty(
-            "CurrentSecondNoAttackCompletion", hidden)!;
-        Assert.NotNull(secondDecisionProperty.GetValue(verified));
-        Assert.NotNull(secondBreakdownProperty.GetValue(verified));
+        Assert.NotNull(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondCombatDecision"));
+        Assert.NotNull(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondBreakdown"));
         Assert.Equal("select-contact-assault",
             DecisionChoice(verified, "CurrentSecondCombatDecision"));
         Assert.Equal("finish-combat-without-attack",
             DecisionChoice(verified, "CurrentCombatDecision")); // the first side's own unrelated voluntary finish.
-        Assert.NotSame(secondDecisionProperty.GetValue(verified),
+        Assert.NotSame(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondCombatDecision"),
             typeof(ExerciseSession).GetProperty("CurrentCombatDecision", hidden)!.GetValue(verified));
 
         // The real target binding -- the whole point of this test over the
@@ -384,7 +373,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         // voluntary-no-attack auto-completion -- that only fires for
         // "finish-combat-without-attack" (see
         // SecondSideVoluntaryFinishIsLegalPersistedColdReplayableAndRetried).
-        Assert.Null(secondNoAttackProperty.GetValue(verified));
+        Assert.Null(PendingOracleAssertions.ReadRetainedMember(verified, "CurrentSecondNoAttackCompletion"));
         Assert.Equal(noAttackCountBeforeAssault, CountAcceptedStep(fixture.Path, request.CampaignId,
             "native-second-combat-no-attack"));
     }

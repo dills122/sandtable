@@ -7,6 +7,33 @@ namespace Cna.Core.Tests.Exercises;
 // exact replacement slots; still mutate the same retained payload or predecessor.
 internal static class RetainedSlotTestAccess
 {
+    internal enum Member { Event, Predecessor, World, State }
+
+    internal static (CheckpointKey Key, Member Member)? SecondSlot(string name)
+    {
+        (CheckpointMechanic Mechanic, Member Member)? slot = name switch
+        {
+            "CurrentSecondReserve" => (CheckpointMechanic.Reserve, Member.Event),
+            "SecondReservePredecessor" => (CheckpointMechanic.Reserve, Member.Predecessor),
+            "CurrentSecondReserveWorld" => (CheckpointMechanic.Reserve, Member.World),
+            "CurrentSecondMove" => (CheckpointMechanic.Move, Member.Event),
+            "SecondMovePredecessor" => (CheckpointMechanic.Move, Member.Predecessor),
+            "CurrentSecondMoveWorld" => (CheckpointMechanic.Move, Member.World),
+            "CurrentSecondMovementCompletion" => (CheckpointMechanic.MovementCompletion, Member.Event),
+            "SecondMovementCompletionPredecessor" => (CheckpointMechanic.MovementCompletion, Member.Predecessor),
+            "CurrentSecondBreakdown" => (CheckpointMechanic.Breakdown, Member.Event),
+            "SecondBreakdownPredecessor" => (CheckpointMechanic.Breakdown, Member.Predecessor),
+            "CurrentSecondCombatDecision" => (CheckpointMechanic.CombatSelection, Member.State),
+            "SecondCombatSelectionPredecessor" => (CheckpointMechanic.CombatSelection, Member.Predecessor),
+            "CurrentSecondAssault" => (CheckpointMechanic.Assault, Member.State),
+            "SecondAssaultPredecessor" => (CheckpointMechanic.Assault, Member.Predecessor),
+            "CurrentSecondNoAttackCompletion" => (CheckpointMechanic.NoAttack, Member.Event),
+            "SecondNoAttackPredecessor" => (CheckpointMechanic.NoAttack, Member.Predecessor),
+            _ => null,
+        };
+        return slot is { } value ? (new(CheckpointOccurrence.Second, value.Mechanic), value.Member) : null;
+    }
+
     internal static (CheckpointKey Key, bool Predecessor)? PreambleSlot(string name) => name switch
     {
         "CurrentInitiativeDeclaration" => (new(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration), false),

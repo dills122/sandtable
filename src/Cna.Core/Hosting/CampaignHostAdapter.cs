@@ -1189,7 +1189,7 @@ public static class CampaignHostAdapter
     private static CampaignNativeRepeatAssaultRuntime? CurrentOccurrenceAssault(ExerciseSession? session) =>
         session?.Pending switch
         {
-            SecondCombatSelectionPending or SecondAssaultPending => session.CurrentSecondAssault,
+            SecondCombatSelectionPending or SecondAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault),
             StageEntryCombatSelectionPending or StageEntryAssaultPending => session.CurrentStageEntryAssault,
             StageEntrySecondCombatSelectionPending or StageEntrySecondAssaultPending => session.CurrentStageEntrySecondAssault,
             ThirdStageCombatSelectionPending or ThirdStageAssaultPending => session.CurrentThirdStageAssault,
@@ -1295,7 +1295,7 @@ public static class CampaignHostAdapter
     private static string? CurrentSecondSideCombatChoice(ExerciseSession session) =>
         session.Pending switch
         {
-            SecondCombatSelectionPending => session.CurrentSecondCombatDecision!.Decision.Choice,
+            SecondCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!.Decision.Choice,
             StageEntrySecondCombatSelectionPending => session.CurrentStageEntrySecondCombatDecision!.Decision.Choice,
             ThirdStageSecondCombatSelectionPending => session.CurrentThirdStageSecondCombatDecision!.Decision.Choice,
             _ => null,
@@ -1418,8 +1418,8 @@ public static class CampaignHostAdapter
                 && successor.CurrentStageEntrySecondNoAttackCompletion is not null,
             ThirdStageSecondCombatSelectionPending => predecessor.CurrentThirdStageSecondCombatDecision is not null
                 && successor.CurrentThirdStageSecondNoAttackCompletion is not null,
-            _ => predecessor.CurrentSecondCombatDecision is not null
-                && successor.CurrentSecondNoAttackCompletion is not null,
+            _ => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not null
+                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack) is not null,
         };
 
     /// <summary>Deterministic System command retained alongside the no-attack event.</summary>
@@ -3099,7 +3099,7 @@ public static class CampaignHostAdapter
         ExerciseSession predecessor, ExerciseStepResult accepted)
     {
         ArgumentNullException.ThrowIfNull(predecessor);
-        if (!accepted.IsAccepted || accepted.SuccessorSession?.CurrentSecondBreakdown is null)
+        if (!accepted.IsAccepted || accepted.SuccessorSession?.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is null)
             throw new ArgumentException("Accepted second Breakdown completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
         return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,

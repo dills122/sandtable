@@ -5,9 +5,9 @@ using Cna.Core.Visibility;
 namespace Cna.Core.Exercises.Sequencing;
 
 // In-memory only; never enumerated for canonical serialization. Each entry owns precisely
-// one retained event, predecessor and (where needed) its associated World.
+// one retained event, predecessor and (where needed) its associated World or runtime state.
 internal sealed record RetainedOccurrenceEvent(object? Event, ExerciseSession? Predecessor,
-    CampaignWorldSnapshotV6? World = null);
+    CampaignWorldSnapshotV6? World = null, object? State = null);
 
 // Initial-turn families have one catalog occurrence per session. Shared turn dispatch families
 // need the chronological turn and catalog position in their retained address as well.

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Cna.Core.Content;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Rules;
 
 namespace Cna.Core.Campaigns;
@@ -38,13 +39,13 @@ internal sealed record CampaignNativeSecondBreakdownV46(
 
     private static readonly Slot SecondSlot = new(
         "Second ",
-        session => session.CurrentSecondMovementCompletion,
-        session => session.CurrentSecondBreakdown is not null,
-        session => session.SecondMovementCompletionPredecessor,
+        session => session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion),
+        session => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null,
+        session => session.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion),
         session => session.CurrentSnapshot.OperationStageOrders,
         CampaignExercises.QuerySecondMovementSource,
-        cursor => cursor.SecondMovePredecessor,
-        cursor => cursor.CurrentSecondMoveWorld);
+        cursor => cursor.RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Move),
+        cursor => cursor.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move));
 
     private static readonly Slot StageEntrySlot = new(
         "Stage Entry ",
