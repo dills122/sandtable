@@ -71,19 +71,21 @@ internal static class ContentPackV6Validator
         var facts = definition.ElementCombatFacts.GroupBy(value => value.ElementId, StringComparer.Ordinal)
             .Where(group => group.Count() == 1)
             .ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
+        var childrenByFormation = legacy.Elements.ToLookup(element => element.ParentFormationId, StringComparer.Ordinal);
         foreach (var formation in legacy.Formations)
         {
-            var children = legacy.Elements.Where(element => element.ParentFormationId == formation.FormationId).ToArray();
+            var children = childrenByFormation[formation.FormationId];
             if (formation.ParentFormationId is not null
                 || formation.OrganizationId != "land.organization.battalion"
-                || children.Length != 1
-                || children[0].PlacementMode != ContentPlacementMode.Independent)
+                || children.Count() != 1
+                || children.Single().PlacementMode != ContentPlacementMode.Independent)
             {
                 Add(issues, BreakdownCapabilityDiagnostics.Organization, $"/formations/{formation.FormationId}",
                     "Every formation must be a root battalion with exactly one independent child.");
             }
         }
 
+        var terrainMobility = new ContentTerrainMobilityIndex(legacy.Locations);
         foreach (var element in legacy.Elements)
         {
             var path = $"/elements/{element.ElementId}";
@@ -130,13 +132,10 @@ internal static class ContentPackV6Validator
                     "Only Trucks use motorized movement in this profile.");
             }
 
-            foreach (var location in legacy.Locations)
+            foreach (var location in terrainMobility.UnsupportedLocations(element.MobilityId))
             {
-                if (!Cna1979Movement.LookupTerrain(location.TerrainId, element.MobilityId).IsSupported)
-                {
-                    Add(issues, BreakdownCapabilityDiagnostics.Facts, $"/locations/{location.LocationId}",
-                        "Every static terrain/mobility pair requires supported movement facts.");
-                }
+                Add(issues, BreakdownCapabilityDiagnostics.Facts, $"/locations/{location.LocationId}",
+                    "Every static terrain/mobility pair requires supported movement facts.");
             }
         }
 
