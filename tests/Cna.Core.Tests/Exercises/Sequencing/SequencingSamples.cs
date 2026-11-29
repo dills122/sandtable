@@ -252,7 +252,8 @@ internal static class SequencingScenarios
         CampaignActionAudience audience, string tag, Func<ExerciseSession, ExerciseStepResult> completeNoAttack)
     {
         var element = audience == CampaignActionAudience.Axis ? "axis-infantry" : "commonwealth-infantry";
-        if (session.CurrentSnapshot.Setup.SetupId == Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId)
+        if (session.CurrentSnapshot.Setup.SetupId is Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId
+            or Cna1979BreakdownSetupCatalog.RaceToTheWellsContactLabSetupId)
             element = audience == CampaignActionAudience.Axis ? "north-rifle-10" : "south-rifle-13";
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var submission = new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,

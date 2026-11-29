@@ -174,6 +174,23 @@ public sealed class CampaignReserveReleaseRulesTests
             completedRelease, session.Context, contactCut, firstSide);
         Assert.Equal([CampaignNativeCycleControlChoiceV28.Repeat,
             CampaignNativeCycleControlChoiceV28.Finish], controlCut.Choices);
+        var secondSideRelease = completedRelease with
+        {
+            Position = Cna1979LandSequenceV4.CreateTurn(1).Single(position =>
+                position.OperationStage == 1
+                && position.ActorRole == LandActorRole.SecondActingSide
+                && position.SegmentId == LandSegmentIds.ReserveRelease),
+        };
+        Assert.NotNull(CampaignCycleContinuationMovementWitnessV28.Find(
+            secondSideRelease, session.Context, contactCut));
+        Assert.Throws<CampaignRuleNotImplementedException>(() => CampaignNativeCycleControlV28.Create(
+            secondSideRelease, session.Context, contactCut, CampaignNativeCycleControlChoiceV28.Repeat));
+        var secondSideCut = CampaignCycleControlOwnerCutV28.Project(
+            secondSideRelease, session.Context, contactCut, firstSide);
+        Assert.Equal([CampaignNativeCycleControlChoiceV28.Finish], secondSideCut.Choices);
+        Assert.Equal(controlCut.ActionIds[1], Assert.Single(secondSideCut.ActionIds));
+        foreach (var choice in secondSideCut.Choices)
+            CampaignNativeCycleControlV28.Create(secondSideRelease, session.Context, contactCut, choice);
         var withoutResultCursor = completedRelease with
         {
             HasRetainedCombatRandomCursor = false,

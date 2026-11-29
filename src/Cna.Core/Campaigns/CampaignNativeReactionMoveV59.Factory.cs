@@ -13,28 +13,15 @@ internal sealed partial record CampaignNativeReactionMoveV59
         var option = cut.MoveOptions(opportunity).SingleOrDefault(x => x.DestinationLocationId == destinationLocationId)
             ?? throw new InvalidOperationException("The Reaction destination is not currently legal.");
         var elementId = opportunity.ReactingRepresentation.BoundElementIds.Single();
-        var element = world.Elements.Single(x => x.ElementId == elementId);
-        var representation = world.Representations.Single(x => x.RepresentationId == opportunity.ReactingRepresentation.RepresentationId);
-        var definition = cut.Artifact.Definition.LegacyDefinition;
-        var content = definition.Elements.Single(x => x.ElementId == elementId);
-        var edge = CampaignElementMovedV3Factory.FindEdge(definition, option.OriginLocationId, destinationLocationId)!;
-        var destination = definition.Locations.Single(x => x.LocationId == destinationLocationId);
-        var movement = CampaignElementMovedV3Factory.CalculateMovement(world, definition, content, element, edge,
-            destination, option.OriginLocationId, destinationLocationId);
-        var accounting = cut.Accounting(content, element, edge, destination);
-        var moved = new CampaignMapRepresentationState(representation.RepresentationId, destinationLocationId,
-            representation.BindingKind, representation.BoundElementIds);
-        var projected = CampaignElementMovedV3Factory.ProjectMoveForAuthority(world, element, moved,
-            movement.ExpendedAfter, accounting, element.OperationalState.MovementEnded);
-        if (CampaignElementMovedV3Factory.FindAdjacentCombatRepresentations(projected, cut.Artifact,
-                window.PhasingSide, destinationLocationId).Length != 0)
+        var (projected, cost, wouldOpenWindow) = cut.ProjectMove(opportunity, option);
+        if (wouldOpenWindow)
             throw new CampaignRuleNotImplementedException("A Reaction move cannot open another Reaction window yet.");
         if (!CampaignWorldV6Validator.IsValid(projected, cut.Artifact, cut.Scenario))
             throw new InvalidOperationException("Native Reaction move would leave invalid World authority.");
         var after = CampaignReactingElementMovedV2Factory.ActivateParticipant(window, opportunityId);
         return (new(CurrentContractVersion, cut.CampaignId, cut.Version, cut.PriorEventHash, gameTurn,
             windowId, window.ReactingSide, cut.WorldHash, CampaignNativeCombatPaidWorldV22.Hash(projected),
-            opportunityId, elementId, option.OriginLocationId, destinationLocationId, movement.Cost, after), projected);
+            opportunityId, elementId, option.OriginLocationId, destinationLocationId, cost, after), projected);
     }
 
     internal CampaignWorldSnapshotV6 Replay(object predecessor, CampaignWorldSnapshotV6 world, CampaignContentContext context,

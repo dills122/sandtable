@@ -21,6 +21,8 @@ internal static class CampaignNativeReactionActions
         var windowId = window.WindowId.Value;
         var unresolved = window.FrozenOpportunities
             .Where(value => !window.ResolvedOpportunityIds.Contains(value.OpportunityId)).ToArray();
+        // V60 closure uses source eligibility, not supported move count. Keep Decline (or
+        // Complete for an active participant) available even if D6 filters every move.
         var anyOptions = unresolved.Any(value => cut.MoveOptions(value).Length > 0);
         var active = window.ActiveOpportunityId;
         if (audience == CampaignActionAudience.System)
@@ -32,8 +34,11 @@ internal static class CampaignNativeReactionActions
         var candidates = new List<CampaignActionCandidate>();
         foreach (var opportunity in unresolved)
             foreach (var option in cut.MoveOptions(opportunity))
+            {
+                if (cut.ProjectMove(opportunity, option).WouldOpenWindow) continue;
                 candidates.Add(new MoveReactingElementAction(windowId, opportunity.OpportunityId.Value,
                     option.OriginLocationId, option.DestinationLocationId, option.CostBreakdown));
+            }
         if (active is null)
         {
             if (anyOptions) candidates.Add(new DeclineReactionWindowAction(windowId));

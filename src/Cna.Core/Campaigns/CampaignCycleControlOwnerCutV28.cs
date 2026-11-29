@@ -10,17 +10,21 @@ namespace Cna.Core.Campaigns;
 internal sealed class CampaignCycleControlOwnerCutV28
 {
     private CampaignCycleControlOwnerCutV28(string campaignId, LandSide side,
-        int cycleOrdinal, IReadOnlyList<CampaignNativeCycleControlChoiceV28> choices)
+        int cycleOrdinal, IReadOnlyList<CampaignNativeCycleControlChoiceV28> choices,
+        bool repeatSupported)
     {
         CampaignId = campaignId;
         Side = side;
         CycleOrdinal = cycleOrdinal;
-        Choices = Array.AsReadOnly(choices.ToArray());
-        VisibleBytes = SerializeVisible(lowercaseSide: true);
+        Choices = Array.AsReadOnly(choices.Where(choice => repeatSupported
+            || choice != CampaignNativeCycleControlChoiceV28.Repeat).ToArray());
+        VisibleBytes = SerializeVisible(lowercaseSide: true, Choices);
         // CMB-CON-005 successor freeze (2026-11-20): outward bytes spell the side lowercase like every
         // other owner cut. The private action-ID preimage keeps the original enum spelling, so action
         // IDs in retained contact-cycle-control commands and receipts still replay (DET-001).
-        var actionPreimage = SerializeVisible(lowercaseSide: false);
+        // #719: also retain the original (pre-filter) choice list in the private preimage.
+        // A formerly offered but unsupported Repeat must not invalidate accepted Finish commands.
+        var actionPreimage = SerializeVisible(lowercaseSide: false, choices);
         ActionIds = Array.AsReadOnly(Choices.Select(choice =>
             "sha256:" + Convert.ToHexStringLower(SHA256.HashData(
                 (byte[])[.. actionPreimage, 0, .. Encoding.UTF8.GetBytes(choice.ToString())])))
@@ -52,10 +56,11 @@ internal sealed class CampaignCycleControlOwnerCutV28
                 release, context, contacts) is not null)
             choices.Add(CampaignNativeCycleControlChoiceV28.Repeat);
         choices.Add(CampaignNativeCycleControlChoiceV28.Finish);
-        return new(release.CampaignId, side, release.CycleOrdinal, choices);
+        return new(release.CampaignId, side, release.CycleOrdinal, choices,
+            repeatSupported: release.Position.ActorRole != LandActorRole.SecondActingSide);
     }
 
-    private byte[] SerializeVisible(bool lowercaseSide)
+    private byte[] SerializeVisible(bool lowercaseSide, IReadOnlyList<CampaignNativeCycleControlChoiceV28> choices)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -68,7 +73,7 @@ internal sealed class CampaignCycleControlOwnerCutV28
                 ? CampaignSnapshotSerializer.FormatSide(Side) : Side.ToString());
             writer.WriteNumber("cycleOrdinal", CycleOrdinal);
             writer.WriteStartArray("choices");
-            foreach (var choice in Choices)
+            foreach (var choice in choices)
                 writer.WriteStringValue(choice.ToString());
             writer.WriteEndArray();
             writer.WriteEndObject();

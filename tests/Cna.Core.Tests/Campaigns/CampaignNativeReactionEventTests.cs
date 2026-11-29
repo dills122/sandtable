@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Content;
 using Cna.Core.Rules;
@@ -186,6 +187,11 @@ public sealed class CampaignNativeReactionEventTests
             weather.GameTurn, rulesetHash, weather, window.WindowId, b.OpportunityId, "reactor-b-end");
         Assert.Throws<CampaignRuleNotImplementedException>(() => CampaignNativeReactionMoveV59.Create(move, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, b.OpportunityId, "reactor-b-start"));
+        var cut = CampaignNativeReactionCut.Bind(move, result, context, weather.GameTurn,
+            rulesetHash, weather, window.WindowId);
+        var offers = CampaignNativeReactionActions.Derive(cut, CampaignActionAudience.Commonwealth);
+        var complete = Assert.IsType<CompleteReactionParticipantAction>(Assert.Single(offers));
+        Assert.Equal(b.OpportunityId.Value, complete.OpportunityId);
         Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(move, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, a.OpportunityId, "reactor-a-end"));
         var close = CampaignNativeReactionClosedV60.Create(move, result, context,
