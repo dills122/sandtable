@@ -26,7 +26,7 @@ internal static class LegacyReleaseControlOracle
         ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.ActiveThirdStageAssault is { } thirdStageAssault)
+        if (LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is { } thirdStageAssault)
             return thirdStageAssault.Release
                 ?? throw new InvalidOperationException("Stage 3 Reserve Release is not open.");
         if (IsStageThreeCombatUnwired(session))
@@ -39,7 +39,7 @@ internal static class LegacyReleaseControlOracle
             return secondSide;
         if (session.CurrentPostRepeat is { } later)
             return later.Release;
-        if (session.CurrentRepeatAssault?.Release is { } repeated)
+        if (LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is { } repeated)
             return repeated;
         if (session.CurrentCombatDecision is { } initial)
         {
@@ -91,8 +91,8 @@ internal static class LegacyReleaseControlOracle
                     CampaignActionSubmissionRejectionReason.InvalidAuthority);
             var (nextState, emitted) = state.Choose(session.Context, elementId, choice);
             var contacts = session.CurrentContacts.AdvanceNativeReserveRelease(emitted);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(emitted, contacts)
+            var next = LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is not null
+                ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, emitted, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
                 ? session.WithStageEntrySecondAssaultEvent(emitted, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
@@ -101,8 +101,8 @@ internal static class LegacyReleaseControlOracle
                 ? session.WithSecondAssaultEvent(emitted, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(emitted, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(emitted, contacts)
+                : LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is not null
+                    ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, emitted, contacts)
                     : session.WithReserveReleaseEvent(emitted, contacts);
             var bytes = emitted.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(state.CampaignId,
@@ -130,8 +130,8 @@ internal static class LegacyReleaseControlOracle
                     CampaignActionSubmissionRejectionReason.InvalidAuthority);
             var (nextState, emitted) = state.Complete(session.Context);
             var contacts = session.CurrentContacts.AdvanceNativeReserveRelease(emitted);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(emitted, contacts)
+            var next = LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is not null
+                ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, emitted, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
                 ? session.WithStageEntrySecondAssaultEvent(emitted, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
@@ -140,8 +140,8 @@ internal static class LegacyReleaseControlOracle
                 ? session.WithSecondAssaultEvent(emitted, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(emitted, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(emitted, contacts)
+                : LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is not null
+                    ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, emitted, contacts)
                     : session.WithReserveReleaseEvent(emitted, contacts);
             var bytes = emitted.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(state.CampaignId,
@@ -161,7 +161,7 @@ internal static class LegacyReleaseControlOracle
     internal static CampaignNativeReserveReleaseStateV27 QueryPendingNativeCycleControl(ExerciseSession session)
     {
         var release = QueryNativeReserveReleaseState(session);
-        if ((session.ActiveThirdStageAssault is { } thirdStageControl
+        if ((LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is { } thirdStageControl
                 ? thirdStageControl.Control
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { } stageEntrySecondControl
                 ? stageEntrySecondControl.Control
@@ -169,8 +169,8 @@ internal static class LegacyReleaseControlOracle
                 ? stageEntryControl.Control
                 : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
                 ? secondSideControl.Control
-                : session.CurrentRepeatAssault?.Release is not null
-                ? session.CurrentRepeatAssault.Control
+                : LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is not null
+                ? LegacyTailRoutingOracle.CurrentRepeatAssault(session)!.Control
                 : session.CurrentPostRepeat is not null
                     ? session.CurrentPostRepeat.Control
                     : session.CurrentCycleControl) is not null
@@ -210,8 +210,8 @@ internal static class LegacyReleaseControlOracle
                 openedAtUnixMilliseconds, deadlineUnixMilliseconds, highWaterUnixMilliseconds,
                 cancelledAtUnixMilliseconds, reason);
             var contacts = session.CurrentContacts.AdvanceNativeReserveRelease(control);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(control, contacts)
+            var next = LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is not null
+                ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, control, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
                 ? session.WithStageEntrySecondAssaultEvent(control, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
@@ -220,8 +220,8 @@ internal static class LegacyReleaseControlOracle
                 ? session.WithSecondAssaultEvent(control, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(control, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(control, contacts)
+                : LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is not null
+                    ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, control, contacts)
                     : session.WithReserveReleaseEvent(control, contacts);
             var bytes = control.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(release.CampaignId,
@@ -258,8 +258,8 @@ internal static class LegacyReleaseControlOracle
                 openedAtUnixMilliseconds, deadlineUnixMilliseconds, highWaterUnixMilliseconds,
                 cancelledAtUnixMilliseconds, reason);
             var contacts = session.CurrentContacts.AdvanceNativeCycleControl(control);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(control, contacts)
+            var next = LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is not null
+                ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, control, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
                 ? session.WithStageEntrySecondAssaultEvent(control, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
@@ -268,8 +268,8 @@ internal static class LegacyReleaseControlOracle
                 ? session.WithSecondAssaultEvent(control, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(control, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(control, contacts)
+                : LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is not null
+                    ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, control, contacts)
                     : session.WithCycleControlEvent(control, contacts);
             var bytes = control.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(release.CampaignId,
@@ -293,7 +293,7 @@ internal static class LegacyReleaseControlOracle
             var release = QueryNativeReserveReleaseState(session);
             var expectedAudience = release.ActingSide == LandSide.Axis
                 ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
-            if ((session.ActiveThirdStageAssault is { } thirdStageSideControl
+            if ((LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is { } thirdStageSideControl
                     ? thirdStageSideControl.Control
                     : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { } stageEntrySecondSideControl
                     ? stageEntrySecondSideControl.Control
@@ -301,8 +301,8 @@ internal static class LegacyReleaseControlOracle
                     ? stageEntrySideControl.Control
                     : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
                     ? secondSideControl.Control
-                    : session.CurrentRepeatAssault?.Release is not null
-                    ? session.CurrentRepeatAssault.Control
+                    : LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is not null
+                    ? LegacyTailRoutingOracle.CurrentRepeatAssault(session)!.Control
                     : session.CurrentPostRepeat is not null
                         ? session.CurrentPostRepeat.Control
                         : session.CurrentCycleControl) is not null
@@ -323,8 +323,8 @@ internal static class LegacyReleaseControlOracle
                     CampaignActionSubmissionRejectionReason.RuleNotImplemented);
             }
             var contacts = session.CurrentContacts.AdvanceNativeCycleControl(control);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(control, contacts)
+            var next = LegacyTailRoutingOracle.ActiveThirdStageAssault(session) is not null
+                ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, control, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
                 ? session.WithStageEntrySecondAssaultEvent(control, contacts)
                 : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
@@ -333,8 +333,8 @@ internal static class LegacyReleaseControlOracle
                 ? session.WithSecondAssaultEvent(control, contacts)
                 : session.CurrentPostRepeat is not null
                 ? session.WithPostRepeatEvent(control, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(control, contacts)
+                : LegacyTailRoutingOracle.CurrentRepeatAssault(session)?.Release is not null
+                    ? LegacyTailRoutingOracle.WithRepeatAssaultEvent(session, control, contacts)
                     : session.WithCycleControlEvent(control, contacts);
             var bytes = control.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(release.CampaignId,
