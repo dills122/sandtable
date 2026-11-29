@@ -25,6 +25,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     internal const string SetupId = "rules-lab.breakdown.reaction.combat-infantry.v1";
     internal const string TurnBoundarySetupId = "rules-lab.breakdown.turn-boundary.gt1.v1";
     internal const string CombatGt1SetupId = "rules-lab.breakdown.turn-boundary.combat.gt1.v1";
+    internal const string RaceToTheWellsSetupId = "tp.race-to-the-wells.v1";
     internal const ulong LabSeed = 12345;
     internal const int BudgetMs = 3_600_000;
     internal const string Boundary = "land.position.operation-2.initiative-declaration";
@@ -92,9 +93,15 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
         s.UseInMemoryReminderService();
     }
 
-    internal static (CampaignCreationRequest Request, CampaignDecisionTimingConfigurationV1 Timing) Creation(HarnessConfig config, string id)
+    internal static (CampaignCreationRequest Request, CampaignDecisionTimingConfigurationV1 Timing) Creation(HarnessConfig config, string id, int ordinal = 0)
     {
-        var request = config.CombatGt1
+        var request = config.RaceToTheWells
+            ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, EngineSeed(config, ordinal), RaceToTheWellsSetupId,
+                "sha256:d61102e6537885077a8a6a6914a2f08af13cec4b2b0b5ef69e5f68149834f518",
+                "rules-lab.content.race-to-the-wells.v1",
+                "sha256:c302d76fe7c024e9fe3c8b8bbf3c42fbf415a941af4df929b6f75cc392c3800e",
+                "race-to-the-wells")
+            : config.CombatGt1
             ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, LabSeed, CombatGt1SetupId,
                 "sha256:f5e5b4a48ca9da4f7bbfa48e56183a9ca3f22b1acb735a8500a78a0b241083d4",
                 "rules-lab.content.breakdown-turn-boundary.combat.gt1.v1",
@@ -120,6 +127,9 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
                 new("retreat", BudgetMs, "refuse-retreat"), new("selection", BudgetMs, "no-selection")]);
         return (request, timing);
     }
+
+    internal static ulong EngineSeed(HarnessConfig config, int ordinal) =>
+        config.RaceToTheWells ? checked(config.RootSeed + (ulong)ordinal) : LabSeed;
 
     public async Task<CampaignSeatCredential[]> CreateAsync(string id)
     {

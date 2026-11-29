@@ -55,6 +55,42 @@ from a `--campaigns 1` run. The output directory must not already exist.
   incomplete campaign(s); exit 2 means invalid CLI configuration. Ctrl+C stops
   at the next owner step and records incomplete campaigns where possible.
 
+## Race to the Wells scenario smoke (S3)
+
+The opt-in `--race-to-the-wells` selector uses the original synthetic setup
+`tp.race-to-the-wells.v1` with `--driver inproc --policy random-legal-full
+--until turn2-reserve`. It is mutually exclusive with `--combat-gt1` and does not
+change the existing policy, setup defaults, or HTTP gate.
+
+Run 20 distinct authoritative engine seeds in two batches (the in-process campaign
+limit is 16). For this selector only, the engine seed equals the root seed plus the
+zero-based campaign ordinal; the controller seed ledger is unchanged.
+
+```sh
+dotnet build tools/Cna.LoadHarness/Cna.LoadHarness.csproj -c Release
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll \
+  --race-to-the-wells --driver inproc --policy random-legal-full --until turn2-reserve \
+  --root-seed 100 --campaigns 10 --hot-pool 2 --output /tmp/wells-100
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll \
+  --race-to-the-wells --driver inproc --policy random-legal-full --until turn2-reserve \
+  --root-seed 110 --campaigns 10 --hot-pool 2 --output /tmp/wells-110
+```
+
+`summary.json` records each campaign's actual engine seed, terminal status, and
+coverage. `attempts/*.jsonl` additionally records the selected owner-visible
+movement destination for this selector only; it contains no private opposing state
+or action references. A nonzero exit remains an incomplete smoke, not success.
+The checkpoint is Turn 2's open Reserve (not the scenario's Turn 3 finish),
+since later-turn continuation is separately being migrated.
+
+S3 baseline on main `b2c41f06`: seeds 100–119 reached 0/20 Turn 2 Reserve
+checkpoints. All 20 partial histories replayed, with 422 accepted decisions and
+33 accepted moves. Each run stopped on a published movement offer into an occupied
+same-side hex (`invalid-authority`: 13 initial Movement, 7 second Movement);
+tracked in [#704](https://github.com/dills122/sandtable/issues/704). A diagnostic
+repeat preserved each decision fingerprint. This is a measured engine gap, not a
+harness success criterion; re-run after the engine fix.
+
 ## Full owner-action bot (Bot S1)
 
 ```sh
