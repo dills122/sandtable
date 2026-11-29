@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Cna.LoadHarness;
 
 // Interpret only the owner-visible choices. Never write contact handles or opaque refs.
-internal sealed record VisibleChoice(string Kind, decimal MoveCp)
+internal sealed record VisibleChoice(string Kind, decimal MoveCp, string? DestinationLocationId = null)
 {
     internal static VisibleChoice Read(JsonElement cut, string stage, int index, int count)
     {
@@ -27,7 +27,9 @@ internal sealed record VisibleChoice(string Kind, decimal MoveCp)
                 && breakdown.TryGetProperty("totalCost", out var total))
                 cost = total.GetProperty("numerator").GetDecimal() / total.GetProperty("denominator").GetDecimal();
         }
-        return new(kind, cost);
+        var destination = choice.ValueKind == JsonValueKind.Object && choice.TryGetProperty("destinationLocationId", out var location)
+            && location.ValueKind == JsonValueKind.String ? location.GetString() : null;
+        return new(kind, cost, destination);
     }
 
     internal bool IsMove => Kind is "move-element" or "move-and-stop" or "move";
