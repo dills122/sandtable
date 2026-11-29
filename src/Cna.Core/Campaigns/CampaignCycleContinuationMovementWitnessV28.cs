@@ -107,7 +107,9 @@ internal static class CampaignCycleContinuationMovementWitnessV28
             {
                 var destination = edge.FirstLocationId == owner.CurrentLocationId
                     ? edge.SecondLocationId : edge.FirstLocationId;
-                if (occupied.Contains(destination)) continue;
+                if (occupied.Contains(destination)
+                    || !CampaignMovementActionCostDerivation.PermitsV6CombatStack(own, subject, destination))
+                    continue;
                 var cost = CampaignMovementActionCostDerivation.TryCalculate(
                     locations, own, subject, edge, destination);
                 if (cost is not null)
