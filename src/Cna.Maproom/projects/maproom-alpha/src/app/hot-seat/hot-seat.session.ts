@@ -1,6 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { STAGE_CATALOG } from '../v2/stage-catalog';
+import {
+  LAYOUT_PROVIDER,
+  LayoutResponse,
+  projectLayout,
+  validateLayout,
+  validateScenario,
+} from './layout-provider';
 import { humanize } from '../v2/opening-model';
 import {
   ActionOutcome,
@@ -35,6 +42,15 @@ export const seatLabel = (seat: Audience): string => (seat === 'axis' ? 'Axis' :
 @Injectable()
 export class HotSeatSession {
   private readonly client = inject(CampaignV2Client);
+  private readonly layoutProvider = inject(LAYOUT_PROVIDER);
+  readonly scenario = signal<LayoutResponse | null>(null);
+  readonly map = computed(() => {
+    const scenario = this.scenario();
+    const observation = this.observation();
+    if (!scenario || !observation) return null;
+    const layout = projectLayout(scenario.layout, observation, scenario.tally);
+    return layout.hexes.length ? layout : null;
+  });
   #seats: Partial<Record<Audience, SeatCredential>> = {};
   #generation = 0;
 
@@ -81,6 +97,7 @@ export class HotSeatSession {
     this.#generation++;
     this.openings.set([]);
     this.observation.set(null);
+    this.scenario.set(null);
     this.observationError.set('');
     this.outcome.set(null);
     this.error.set('');
@@ -108,6 +125,7 @@ export class HotSeatSession {
     this.#generation++;
     this.openings.set([]);
     this.observation.set(null);
+    this.scenario.set(null);
     this.observationError.set('');
     this.outcome.set(null);
     this.error.set('');
@@ -132,6 +150,7 @@ export class HotSeatSession {
     this.outcome.set(null);
     this.openings.set([]);
     this.observation.set(null);
+    this.scenario.set(null);
     this.observationError.set('');
     this.unsupported.set([]);
     this.searched.set(false);
@@ -156,6 +175,12 @@ export class HotSeatSession {
               element,
             );
             if (generation !== this.#generation) return;
+            if (
+              opening.audience !== credential.audience ||
+              opening.campaignId !== credential.campaignId ||
+              opening.actingElementId !== element
+            )
+              continue;
             found.push({ entry: { title, actionStage: candidate.actionStage }, opening });
           } catch (cause) {
             if (generation !== this.#generation) return;
@@ -187,12 +212,22 @@ export class HotSeatSession {
   }
 
   /** Submits one choice for the active seat. Reply for a prior seat is discarded. */
-  async choose(found: FoundOpening, publicActionRef: string): Promise<void> {
+  async choose(found: FoundOpening, publicActionRef: string, rediscover = false): Promise<void> {
     const credential = this.credential();
-    if (!credential || this.busy()) return;
+    if (
+      !credential ||
+      this.busy() ||
+      found.opening.audience !== credential.audience ||
+      found.opening.campaignId !== credential.campaignId ||
+      !this.openings().includes(found) ||
+      !found.opening.publicActionRefs.includes(publicActionRef)
+    )
+      return;
     const generation = this.#generation;
     this.busy.set(true);
     this.error.set('');
+    const refreshOpenings = rediscover || this.map() !== null;
+    let accepted = false;
     try {
       const result = await this.client.submitAction(
         credential,
@@ -202,21 +237,47 @@ export class HotSeatSession {
       );
       if (generation !== this.#generation) return;
       this.outcome.set({ opening: found.opening, result });
-      if (result.kind === 'accepted') await this.refreshObservation(credential, generation);
+      if (result.kind === 'accepted') {
+        accepted = true;
+        if (!refreshOpenings) await this.refreshObservation(credential, generation);
+      }
     } catch (cause) {
       if (generation !== this.#generation) return;
       this.recordError(cause);
     } finally {
       if (generation === this.#generation) this.busy.set(false);
     }
+    if (refreshOpenings && generation === this.#generation) {
+      if (accepted) await this.findDecisions();
+      else {
+        this.openings.set([]);
+        this.error.set(this.error() || 'Choice unavailable. Find your decisions again.');
+      }
+    }
   }
   private async refreshObservation(credential: SeatCredential, generation: number): Promise<void> {
     if (generation !== this.#generation) return;
     this.observation.set(null);
+    this.scenario.set(null);
     this.observationError.set('');
     try {
       const observation = await this.client.queryObservation(credential);
-      if (generation === this.#generation) this.observation.set(observation);
+      if (
+        generation !== this.#generation ||
+        observation.campaignId !== credential.campaignId ||
+        observation.audience !== credential.audience
+      )
+        return;
+      this.observation.set(observation);
+      try {
+        const response = await this.layoutProvider.load(observation, credential);
+        if (generation !== this.#generation || this.observation() !== observation) return;
+        const layout = validateLayout(response?.layout, observation);
+        if (layout && response)
+          this.scenario.set({ layout, ...validateScenario(response, observation) });
+      } catch {
+        /* Optional provider failure must not hide current observation. */
+      }
     } catch (cause) {
       if (generation !== this.#generation) return;
       if (cause instanceof CampaignV2Error && cause.status === 401) throw cause;
@@ -229,6 +290,7 @@ export class HotSeatSession {
     if (cause instanceof CampaignV2Error && cause.status === 401) {
       this.openings.set([]);
       this.observation.set(null);
+      this.scenario.set(null);
       this.observationError.set('');
       this.outcome.set(null);
       this.unsupported.set([]);

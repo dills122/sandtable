@@ -35,7 +35,7 @@ export interface HexLayout {
 
 export interface AllowedDestination {
   readonly hexId: string;
-  readonly cpCost: number;
+  readonly cpCost: number | string;
   readonly costBreakdown: readonly string[];
 }
 

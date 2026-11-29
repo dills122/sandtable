@@ -106,9 +106,20 @@ as such. Missing data is never inferred from proposed choices.
 The T6 observation is coordinate-free: it includes visible location IDs,
 labels, topology, own-element locations and audience-safe contact summaries,
 but no stable tile coordinates. Maproom retains only the panel fields. A map
-would require audience-safe stable map coordinates in the observation; no
-decorative or guessed positions are substituted. No Host route or hidden-state
-projection is changed by this UI integration.
+requires an audience-safe layout resource; no decorative or guessed positions
+are substituted. Regular `/hot-seat` uses the unavailable provider and remains
+read-only for geography. No Host route or hidden-state projection is changed.
+
+### Mock Wells hot-seat (development only)
+
+`/hot-seat-wells` uses the invented fixture layout for fake campaign ID
+`campaign-wells-fixture`. It is intended for the fake Host in `e2e/hot-seat.spec.ts`,
+not for arbitrary connected campaigns. Only observed locations and own counters
+are placed. Select a counter, choose an offered destination, review its exact
+CP cost and confirm a specific ref. End my moves appears only for an offered
+completion. The mock tally/card and well holders are labelled sample data. See
+[scenario UI contract](../../docs/design/maproom-scenario-ui-contract.md) for
+the future Host exposure boundary.
 
 ## Hex map lab (development only)
 

@@ -113,6 +113,18 @@
       @if (session.observationError()) {
         <fa-status tone="warning">{{ session.observationError() }}</fa-status>
       }
+      @if (session.map(); as layout) {
+        <mr-seat-map
+          [layout]="layout"
+          [audience]="session.seat()!"
+          [openings]="session.openings()"
+          [busy]="session.busy()"
+          (confirmed)="confirmMap($event)"
+        />
+        @if (session.scenario(); as scenario) {
+          <mr-scenario-panel [tally]="scenario.tally" [card]="scenario.turnCard" />
+        }
+      }
       <div class="decision-with-state">
         @if (state(); as state) {
           <fa-panel heading="State of play" eyebrow="Read only">
@@ -146,8 +158,10 @@
             </dl>
             <p class="fa-muted">
               @if (session.observation()) {
-                Current seat-filtered Host observation. Coordinates are not exposed, so no map is
-                shown.
+                Current seat-filtered Host observation.
+                @if (!session.map()) {
+                  Layout unavailable; no map is shown.
+                }
               } @else {
                 Opening-specific facts. Refresh to read current state.
               }

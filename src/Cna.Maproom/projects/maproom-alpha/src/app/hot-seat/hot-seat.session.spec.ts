@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { CampaignV2Error, ObservationView, OpeningView, SeatCredential } from '../v2/types';
+import { LAYOUT_PROVIDER, LayoutProvider, FixtureLayoutProvider } from './layout-provider';
 import { HotSeatSession } from './hot-seat.session';
 
 const cred = (audience: 'axis' | 'commonwealth'): SeatCredential => ({
@@ -78,10 +79,16 @@ class FakeClient {
 describe('HotSeatSession', () => {
   let session: HotSeatSession;
   let client: FakeClient;
+  let provider: LayoutProvider;
   beforeEach(() => {
     client = new FakeClient();
+    provider = { load: async () => null };
     TestBed.configureTestingModule({
-      providers: [HotSeatSession, { provide: CampaignV2Client, useValue: client }],
+      providers: [
+        HotSeatSession,
+        { provide: CampaignV2Client, useValue: client },
+        { provide: LAYOUT_PROVIDER, useValue: provider },
+      ],
     });
     session = TestBed.inject(HotSeatSession);
   });
@@ -118,6 +125,40 @@ describe('HotSeatSession', () => {
     session.handoffTo('commonwealth');
     release();
     await pending;
+    expect(session.observation()).toBeNull();
+  });
+
+  it('discards a late layout response after handoff', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let started!: () => void;
+    const loading = new Promise<void>((resolve) => (started = resolve));
+    const original = client.queryObservation.bind(client);
+    client.queryObservation = async (credential) => ({
+      ...(await original(credential)),
+      worldAvailable: true,
+      visibleLocations: [{ locationId: 'c01-r01', label: 'Visible' }],
+    });
+    provider.load = async (observation) => {
+      started();
+      await gate;
+      const response = await new FixtureLayoutProvider().load({
+        ...observation,
+        campaignId: 'campaign-wells-fixture',
+      });
+      return response
+        ? { ...response, layout: { ...response.layout, campaignId: observation.campaignId } }
+        : null;
+    };
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    const pending = session.findDecisions();
+    await loading;
+    session.handoffTo('commonwealth');
+    release();
+    await pending;
+    expect(session.map()).toBeNull();
+    expect(session.scenario()).toBeNull();
     expect(session.observation()).toBeNull();
   });
 
