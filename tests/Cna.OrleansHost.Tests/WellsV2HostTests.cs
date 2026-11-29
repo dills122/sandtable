@@ -10,13 +10,14 @@ namespace Cna.OrleansHost.Tests;
 
 public sealed partial class CampaignDurableAuthorityJournalTests
 {
-    [Fact]
-    public async Task WellsV2DirectedContactReplaysThroughHttp()
+    [Theory]
+    [InlineData(66ul)]
+    [InlineData(6ul)]
+    public async Task WellsV2DirectedContactReplaysThroughHttp(ulong seed)
     {
-        const ulong seed = 66;
         var request = new CampaignCreationRequest(1, "campaign-wells-v2", Cna1979Ruleset.Manifest.Hash, seed,
-            "tp.race-to-the-wells.v2", "sha256:211a31dd6b296a315b76dcdfe18b2de492411c691508d40e6397ae9ab08dc749",
-            "rules-lab.content.race-to-the-wells.v2", "sha256:6364d94a0c46e5fcc2e8e21929823d0755aa1c3d1ad6904fbc296e580160f3ce",
+            "tp.race-to-the-wells.v2", "sha256:57ca00e4c329fcea5ed1c5efdb1073d2847eb01adbe2f5ee7c30f00dd035dc8e",
+            "rules-lab.content.race-to-the-wells.v2", "sha256:d8acd7cc8f5ea1dcacdc3166a8caf1981b79ce40e23acba5f8b47df7a886e360",
             "race-to-the-wells-v2");
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
@@ -31,10 +32,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var rows = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["north-rifle-01"] = 3,
-            ["south-rifle-01"] = 33,
+            ["south-rifle-01"] = 11,
         };
         var declarations = 0;
-        int? contactReadyDeclaration = null;
+        bool contactReady = false;
+        string? firstMover = null;
         var selected = false;
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var trace = new List<string>();
@@ -54,7 +56,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         foreach (var element in entry.Elements.Where(rows.ContainsKey))
                         {
                             var north = element.StartsWith("north-", StringComparison.Ordinal);
-                            var target = north ? 17 : 18;
+                            firstMover ??= element;
+                            var target = element == firstMover ? 7 : north ? 6 : 8;
                             if (rows[element] == target) continue;
                             var next = rows[element] + (north ? 1 : -1);
                             var destination = $"c02-r{next.ToString("D2", CultureInfo.InvariantCulture)}";
@@ -66,8 +69,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                             Assert.True(submission.Status == HttpStatusCode.OK, submission.Body);
                             rows[element] = next;
                             moved = true;
-                            if (rows["north-rifle-01"] == 17 && rows["south-rifle-01"] == 18)
-                                contactReadyDeclaration = declarations + 1;
+                            contactReady = Math.Abs(rows["north-rifle-01"] - rows["south-rifle-01"]) == 1;
                             break;
                         }
                         if (moved) break;
@@ -88,7 +90,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             {
                 Assert.Contains("force-assignment:Axis", visited);
                 Assert.Contains("force-assignment:Commonwealth", visited);
-                Assert.True(visited.Contains("custody") || visited.Contains("post-assault-retreat"), string.Join(',', visited));
+                Assert.Contains("retreat-before-assault", visited);
+                Assert.InRange(declarations, 1, 3);
                 var live = journal.ReadVerified(request.CampaignId);
                 var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
                 AssertPendingPrefixParity(live, cold);
@@ -98,6 +101,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.True(actual.IsVerified, actual.FailureReason.ToString());
                 Assert.Equal(expected.EventStreamHash, actual.EventStreamHash);
                 Assert.Equal(expected.ReconstructedSnapshotBytes, actual.ReconstructedSnapshotBytes);
+                // These first-turn paths have no optional settlement opening.
+                // The separate contact lab pins positive retreat and custody witnesses.
+                Assert.DoesNotContain("custody", visited);
+                Assert.DoesNotContain("post-assault-retreat", visited);
+                TestContext.Current.TestOutputHelper?.WriteLine($"Wells v2 seed {seed}: stage {declarations}, both force rounds, cold replay {actual.EventStreamHash}");
                 return;
             }
             var opening = await QueryOpeningForOpenSeatTest(outward, candidate.Seat, candidate.Element, stage);
@@ -109,7 +117,15 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     .Select(choice => choice.GetProperty("kind").GetString()).ToArray();
                 reference = opening.Refs[Array.IndexOf(choices, "complete")];
             }
-            if (stage == "combat-selection" && !selected && contactReadyDeclaration <= declarations && opening.Refs.Length > 1)
+            if (stage == "reaction")
+            {
+                var choices = opening.Visible.GetProperty("choices").EnumerateArray()
+                    .Select(choice => choice.GetProperty("kind").GetString()).ToArray();
+                var decline = Array.IndexOf(choices, "decline");
+                Assert.True(decline >= 0);
+                reference = opening.Refs[decline];
+            }
+            if (stage == "combat-selection" && !selected && contactReady && opening.Refs.Length > 1)
             {
                 reference = opening.Refs[0];
                 selected = true;

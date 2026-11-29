@@ -63,18 +63,22 @@ public sealed class RaceToTheWellsMovementTests
     }
 
     [Theory]
-    [InlineData(2, 3, 4, 70)]
-    [InlineData(6, 1, 5, 84)]
-    [InlineData(10, 1, 5, 81)]
-    public void V2BoardRoutesReachWellsDuringTurnTwo(int column, int firstRow, int expectedStages, int expectedHalfPoints)
+    [InlineData(2, 3, 2, 21)]
+    [InlineData(6, 3, 2, 21)]
+    [InlineData(10, 3, 2, 21)]
+    [InlineData(2, 1, 2, 29)]
+    [InlineData(6, 1, 2, 31)]
+    [InlineData(10, 1, 2, 33)]
+    [InlineData(1, 3, 2, 28)] // The non-pass ridge costs 3.5 more than the pass.
+    public void V2BoardRouteGoldensReachLedgeDuringTurnOne(int column, int firstRow, int expectedStages, int expectedHalfPoints)
     {
         var board = Cna1979BreakdownContentCatalog.RaceToTheWellsV2Artifact.Definition.LegacyDefinition;
         var foot = board.Elements.Single(element => element.ElementId == "north-rifle-01");
         Assert.Equal(10, foot.BaseCapabilityPointAllowance);
         for (var reflected = 0; reflected <= 1; reflected++)
         {
-            var route = Enumerable.Range(firstRow, 19 - firstRow).Select(row =>
-                FormattableString.Invariant($"c{column:D2}-r{(reflected == 0 ? row : 36 - row):D2}")).ToArray();
+            var route = Enumerable.Range(firstRow, 8 - firstRow).Select(row =>
+                FormattableString.Invariant($"c{column:D2}-r{(reflected == 0 ? row : 14 - row):D2}")).ToArray();
             var stages = 1;
             var used = CapabilityPointAmount.Zero;
             var total = CapabilityPointAmount.Zero;

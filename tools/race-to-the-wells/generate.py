@@ -44,6 +44,7 @@ class ScenarioConfig:
     end_stage: int = 3
     pack_id: str = PACK_ID
     scenario_id: str = SCENARIO_ID
+    approach_tracks: bool = True
 
     @property
     def ledge_row(self) -> int:
@@ -54,8 +55,8 @@ class ScenarioConfig:
         return tuple(location_id(column, self.ledge_row) for column in self.pass_columns)
 
 
-V2_CONFIG = ScenarioConfig(rows=35, clear_pairs=95, foot_cp=10, stronger_count=0,
-                           pack_id=V2_PACK_ID, scenario_id=V2_SCENARIO_ID)
+V2_CONFIG = ScenarioConfig(rows=13, clear_pairs=26, foot_cp=10, stronger_count=0, stronger_rating=1,
+                           pack_id=V2_PACK_ID, scenario_id=V2_SCENARIO_ID, approach_tracks=False)
 
 
 def build_map(config: ScenarioConfig) -> tuple[list[dict], list[dict], list[dict]]:
@@ -103,7 +104,7 @@ def build_map(config: ScenarioConfig) -> tuple[list[dict], list[dict], list[dict
                     # Diagonal connections must also have a ridge; otherwise they
                     # introduce unintended unmarked crossings adjacent to a pass.
                     feature = "track" if c == nc and c in config.pass_columns else "ridge"
-                elif c == nc and c in config.pass_columns and (r, nr) in (
+                elif config.approach_tracks and c == nc and c in config.pass_columns and (r, nr) in (
                         (config.ledge_row - 2, config.ledge_row - 1),
                         (config.ledge_row + 1, config.ledge_row + 2)):
                     feature = "track"
