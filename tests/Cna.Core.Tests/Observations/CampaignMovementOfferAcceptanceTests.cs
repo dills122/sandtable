@@ -53,7 +53,7 @@ public sealed class CampaignMovementOfferAcceptanceTests
         var firstMovement = samples.First(sample => sample.Session.CurrentSnapshot.CurrentPosition.SequenceContext.SegmentId
             == LandSegmentIds.Movement);
         var firstCombat = samples.First(sample => sample.Session.CurrentSnapshot.CurrentPosition.SequenceContext is
-            { SegmentId: LandSegmentIds.Combat, StepId: LandStepIds.PositionDetermination });
+        { SegmentId: LandSegmentIds.Combat, StepId: LandStepIds.PositionDetermination });
         AssertOffers(firstMovement.Session, LandSide.Axis, false, false, false);
         AssertOffers(firstCombat.Session, LandSide.Axis, false, false, true);
         string[] nativeCuts = ["op1.second", "op2.first", "op2.second", "op3.first", "op3.second"];
