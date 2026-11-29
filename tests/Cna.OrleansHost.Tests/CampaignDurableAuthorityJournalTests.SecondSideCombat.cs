@@ -306,7 +306,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     // in its legal set with a real action ref, and submitting it is refused
     // over HTTP as a rule not yet implemented; Finish remains accepted.
     [Fact]
-    public async Task SecondSideRepeatIsOfferedButRefusedAsRuleNotImplemented()
+    public async Task SecondSideCycleControlOffersOnlyFinishAndAcceptsItThroughHttp()
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
@@ -332,22 +332,21 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         {
             var choices = visible.RootElement.GetProperty("choices").EnumerateArray()
                 .Select(value => value.GetString()).ToArray();
-            Assert.Equal(["Repeat", "Finish"], choices);
+            Assert.Equal(["Finish"], choices);
         }
-        Assert.Equal(2, control.PublicActionRefs.Count);
+        var finish = Assert.Single(control.PublicActionRefs);
         await using (var outward = await OwnerHttpHarness.Start(journal, request.CampaignId))
         {
-            var refused = await outward.SubmitResponse(commonwealth, control.ActingElementId, "cycle-control",
-                control.Revision, control.PublicActionRefs[0]);
-            Assert.Equal(System.Net.HttpStatusCode.Conflict, refused.Status);
-            using var body = JsonDocument.Parse(refused.Body);
-            Assert.Equal("rule-not-implemented", body.RootElement.GetProperty("code").GetString());
+            var accepted = await outward.SubmitResponse(commonwealth, control.ActingElementId, "cycle-control",
+                control.Revision, finish);
+            Assert.Equal(System.Net.HttpStatusCode.OK, accepted.Status);
         }
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
-        Assert.Equal(27, CampaignExercises.QueryCheckpoint(cold).ContractVersion);
+        Assert.Equal(28, CampaignExercises.QueryCheckpoint(cold).ContractVersion);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.False(fixture.Open(clock).SubmitOwnerCycleControl(commonwealth, control.Revision,
-            control.PublicActionRefs[0]).IsAccepted);
+        var acceptedCount = CountAcceptedStep(fixture.Path, request.CampaignId, "contact-cycle-control");
+        Assert.True(fixture.Open(clock).SubmitOwnerCycleControl(commonwealth, control.Revision, finish).IsAccepted);
+        Assert.Equal(acceptedCount, CountAcceptedStep(fixture.Path, request.CampaignId, "contact-cycle-control"));
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
     }
 
