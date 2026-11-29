@@ -119,8 +119,8 @@ The standalone [Cna.LoadHarness](tools/Cna.LoadHarness/README.md) exercises actu
 grains or the Development loopback HTTP surface with SQLite or Postgres. Its open-seat discovery
 uses the current Pending occurrence without changing state; optional HTTP verification reads and
 reconstructs the persisted history without grain activation or writes (#660). The current
-synthetic checkpoint spans all three stages and the next-turn prelude, stopping before accepting
-Turn 2 Reserve; stage/turn identity comes from accepted history and stage CP accounting rolls
+synthetic checkpoint spans all three stages and the next-turn prelude. A1 extends the in-process
+stop point through the successor first-side Movement completion; stage/turn identity comes from accepted history and stage CP accounting rolls
 forward through native Reserve V58. The [roadmap](docs/roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates)
 owns current coverage and open Reaction/executor/real-content gates. The separate
 [content-pack design](docs/work/plans/2026-11-25-content-pack-separation-design.md) describes

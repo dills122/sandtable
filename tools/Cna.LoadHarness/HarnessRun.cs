@@ -133,7 +133,7 @@ internal static class HarnessRun
             }) : (object)fingerprintOutput);
         var diagnostics = results.SelectMany(r => r.Diagnostics).ToArray();
         File.WriteAllText(Path.Combine(config.Output, "diagnostics.jsonl"), Lines(diagnostics));
-        var completed = results.Count(r => r.Status == (config.Until == "stage2" ? "stage-2-boundary" : "turn2-reserve"));
+        var completed = results.Count(r => r.Status == (config.Until == "stage2" ? "stage-2-boundary" : config.Until));
         var steps = results.Sum(r => r.Steps);
         var summary = new
         {
@@ -223,7 +223,7 @@ internal static class HarnessRun
         if (full) { File.WriteAllText(attemptsPath, ""); File.WriteAllText(decisionPath, ""); }
         var status = "step-limit";
         var previous = "";
-        var longRun = config.Until == "turn2-reserve";
+        var longRun = config.Until != "stage2";
         var declarations = 0;
         var endOfTurnVerified = false;
         var created = false;
@@ -246,6 +246,14 @@ internal static class HarnessRun
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (config.Until == "turn2-movement-complete" && declarations == 4
+                    && previous == "stage-entry-movement-completion")
+                {
+                    status = endOfTurnVerified && await driver.AtBoundaryAsync(id,
+                        "land.position.operation-1.first-player.movement-and-combat.breakdown-determination").ConfigureAwait(false)
+                        ? config.Until : "boundary-not-verified";
+                    break;
+                }
                 var openings = new List<Opening>();
                 var boundaryAdvertised = false;
                 foreach (var seat in seats)
@@ -322,7 +330,7 @@ internal static class HarnessRun
                 {
                     if (!full && openings.Select(o => (o.Seat.Audience, o.Stage)).Distinct().Count() != 1)
                     { status = "ambiguous-opening"; break; }
-                    if (declarations == 4 && selected.Stage == "stage-entry-reserve")
+                    if (config.Until == "turn2-reserve" && declarations == 4 && selected.Stage == "stage-entry-reserve")
                     {
                         status = (worker is not null || endOfTurnVerified) && (worker is not null
                             ? Position(selected.Cut, "land.position.operation-1.first-player.reserve-designation")

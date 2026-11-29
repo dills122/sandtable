@@ -114,7 +114,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
                 "rules-lab.content.breakdown-turn-boundary.combat.gt1.v1",
                 "sha256:37724a4ae5e69acdd71e30e458029a9d74bb93df90caca7d922c259014cdde04",
                 "breakdown-turn-boundary-combat-gt1")
-            : config.Until == "turn2-reserve"
+            : config.Until != "stage2"
             ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, LabSeed, TurnBoundarySetupId,
                 "sha256:e6f9d8de65a7f01fec9089d3f58e8f94871214a7d628c52508c9aecadca68dc6",
                 "rules-lab.content.breakdown-turn-boundary.gt1.v1",

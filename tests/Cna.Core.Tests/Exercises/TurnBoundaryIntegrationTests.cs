@@ -101,7 +101,8 @@ public sealed class TurnBoundaryIntegrationTests
         // TurnSuccessorPlayTests owns its continuation and negative rows.
         Assert.IsType<CampaignNativeSecondReserveV43>(
             CampaignExercises.SubmitWithCombat(boundary[^1].Session, reserveSubmission).SuccessorSession!.CurrentHistory[^1]);
-        Assert.Null(CampaignExercises.QueryWithCombat(boundary[^1].Session, firstAudience).ActionSet);
+        Assert.Contains(CampaignExercises.QueryWithCombat(boundary[^1].Session, firstAudience).ActionSet!.Candidates,
+            candidate => candidate.ActionId == reserveSubmission.ActionId);
     }
 
     // Canonical prefix digests independently captured from d82af0f5 (before D-B).

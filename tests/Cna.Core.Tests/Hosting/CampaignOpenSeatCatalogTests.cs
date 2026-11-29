@@ -28,6 +28,13 @@ public sealed class CampaignOpenSeatCatalogTests
         foreach (var (key, row) in CampaignOpenSeatCatalog.Rows)
         {
             var oldRow = oldRows.Single(pair => pair.Key.Name == key.PendingName).Value;
+            if (key == CheckpointKey.TurnSuccessor)
+            {
+                Assert.Empty(oldRow.StageNames);
+                Assert.Equal(["stage-entry-reserve", "stage-entry-movement", "stage-entry-movement-completion"], row.StageNames);
+                Assert.Null(row.ExceptionReason);
+                continue;
+            }
             Assert.Equal(oldRow.StageNames, row.StageNames);
             Assert.Equal(oldRow.ExceptionReason, row.ExceptionReason);
         }
@@ -111,7 +118,7 @@ public sealed class CampaignOpenSeatCatalogTests
     [Theory]
     [InlineData(2)]
     [InlineData(13)]
-    public void LaterTurnCatalogExposesOnlyTheTwoSupportedOwnerPositions(int gameTurn)
+    public void LaterTurnCatalogExposesOnlyTheSupportedOwnerPositions(int gameTurn)
     {
         foreach (var position in Cna1979LandSequence.CreateTurn(gameTurn))
         {
@@ -119,6 +126,7 @@ public sealed class CampaignOpenSeatCatalogTests
             {
                 "land.position.operation-1.initiative-declaration" => new[] { "stage-entry-initiative-declaration" },
                 "land.position.operation-1.first-player.reserve-designation" => new[] { "stage-entry-reserve" },
+                "land.position.operation-1.first-player.movement-and-combat.movement" => new[] { "stage-entry-movement", "stage-entry-movement-completion" },
                 _ => Array.Empty<string>(),
             };
             Assert.Equal(expected, CampaignOpenSeatCatalog.StagesAt(position, false));

@@ -31,8 +31,11 @@ from a `--campaigns 1` run. The output directory must not already exist.
   (same lab seed). Follows the synthetic discovery path through all three
   operation stages, verifies the End of Turn checkpoint before opening Turn 2's
   declaration, and stops at the verified, open but unaccepted Turn 2 Reserve.
+  `--until turn2-movement-complete` (in-process only) continues through the
+  successor first-side owner openings and verifies the retained Movement completion
+  at Breakdown entry. It does not attempt to advance Breakdown.
   The step limit defaults to 112 (range 1–112) for checkpoint policies. The additive
-  `--combat-gt1` variant (#669) requires `--until turn2-reserve`, selects the combat-capable synthetic
+  `--combat-gt1` variant (#669) requires a Turn 2 stop point, selects the combat-capable synthetic
   setup for either driver, and records that setup in the manifest. Both paths use a one-hour decision
   budget to exclude timeouts from determinism measurements.
 - Seats and discovery entries are visited in stable L1 order. The last available
@@ -59,7 +62,7 @@ from a `--campaigns 1` run. The output directory must not already exist.
 
 The opt-in `--race-to-the-wells` selector uses the original synthetic setup
 `tp.race-to-the-wells.v1` with `--driver inproc --policy random-legal-full
---until turn2-reserve`. It is mutually exclusive with `--combat-gt1` and does not
+--until turn2-reserve` or `--until turn2-movement-complete`. It is mutually exclusive with `--combat-gt1` and does not
 change the existing policy, setup defaults, or HTTP gate.
 
 Run 20 distinct authoritative engine seeds in two batches (the in-process campaign

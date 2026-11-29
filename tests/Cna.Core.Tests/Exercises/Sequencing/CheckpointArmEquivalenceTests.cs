@@ -23,15 +23,37 @@ public sealed class CheckpointArmEquivalenceTests
         Assert.Equal(PendingFromCursor.DeriveKey(session), queryKey);
         var oldCandidates = LegacyOpenSeatCatalogOracle.CandidatesFor(session);
         var candidates = Cna.Core.Hosting.CampaignOpenSeatCatalog.CandidatesFor(session);
-        Assert.Equal((oldCandidates.IsLegacyChain, oldCandidates.ExceptionReason),
-            (candidates.IsLegacyChain, candidates.ExceptionReason));
-        Assert.Equal(oldCandidates.Stages, candidates.Stages);
+        // A1 deliberately exposes previously Core-only successor heads. Keep the frozen
+        // oracle unchanged and continue exact parity for every other occurrence.
+        if (queryKey == CheckpointKey.TurnSuccessor)
+        {
+            Assert.False(candidates.IsLegacyChain);
+            var expectedStages = checkpoint.PositionId switch
+            {
+                "land.position.operation-1.first-player.reserve-designation" => new[] { "stage-entry-reserve" },
+                "land.position.operation-1.first-player.movement-and-combat.movement" => new[] { "stage-entry-movement", "stage-entry-movement-completion" },
+                _ => Array.Empty<string>(),
+            };
+            Assert.Equal(expectedStages, candidates.Stages);
+        }
+        else
+        {
+            Assert.Equal((oldCandidates.IsLegacyChain, oldCandidates.ExceptionReason),
+                (candidates.IsLegacyChain, candidates.ExceptionReason));
+            Assert.Equal(oldCandidates.Stages, candidates.Stages);
+        }
         foreach (var audience in new[] { Cna.Core.Actions.CampaignActionAudience.Axis, Cna.Core.Actions.CampaignActionAudience.Commonwealth })
         {
             var expectedObservation = LegacyHostObservationOracle.Query(session, audience);
             var actualObservation = Cna.Core.Hosting.CampaignHostObservation.Query(session, audience);
-            Assert.Equal(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(expectedObservation),
-                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(actualObservation));
+            if (queryKey == CheckpointKey.TurnSuccessor)
+            {
+                Assert.Equal(expectedObservation.Position, actualObservation.Position);
+                Assert.True(actualObservation.WorldAvailable);
+            }
+            else
+                Assert.Equal(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(expectedObservation),
+                    System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(actualObservation));
         }
         if (session.Pregame is not null) return (checkpoint, queryKey, null);
         var expected = LegacyCheckpointOracle.ReconstructOne(session);

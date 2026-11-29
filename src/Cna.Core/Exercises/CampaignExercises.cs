@@ -3931,17 +3931,17 @@ public static partial class CampaignExercises
 
     /// <summary>
     /// Task 022A (#448): <see cref="Query"/> plus the first-cycle Combat steps the trusted in-process
-    /// Exercise harness can drive (first-side Selection and the System step that follows it).
-    /// Outside that range it returns exactly what <see cref="Query"/> returns. Test-harness
-    /// capability only: the Host does not call it, and it is not Combat activation or certification.
+    /// Exercise harness can drive (first-side Selection and the System step that follows it),
+    /// and the successor-turn first-side Reserve cut. Outside these ranges it returns exactly
+    /// what <see cref="Query"/> returns. This is not Combat activation or certification.
     /// </summary>
     public static CampaignLegalActionQueryResult QueryWithCombat(
         ExerciseSession session,
         CampaignActionAudience audience)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
-            return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidState);
+        if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
+            return QueryTurnStartReserveActions(session, audience);
         return CampaignCombatExerciseActions.Query(session, audience) ?? Query(session, audience);
     }
 
@@ -3955,7 +3955,7 @@ public static partial class CampaignExercises
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(submission);
-        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
+        if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
             return SubmitTurnStartReserve(session, submission)
                 ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         return CampaignCombatExerciseActions.Submit(session, submission) ?? Submit(session, submission);
