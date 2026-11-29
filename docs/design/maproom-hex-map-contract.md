@@ -1,6 +1,6 @@
 # Maproom hex layout proposal
 
-Status: prototype only; no Host route, schema, rules or connected hot-seat change.
+Status: prototype plus development-only mocked hot-seat integration; no Host route, schema or rules change. See [scenario UI contract](maproom-scenario-ui-contract.md).
 
 ## Rendering contract
 
@@ -14,7 +14,7 @@ contains only audience-approved display facts:
 | `hexsides[]: {from,to,kind}` | Two adjacent visible hex IDs; ridge, track or road |
 | `markers[]: {hexId,kind,label}` | Visible objective marker (v1: well) |
 | `units[]: {id,hexId,side,label,strength?}` | Visible counter; own side selectable; optional strength only when authorized |
-| `allowedDestinations[]: {hexId,cpCost,costBreakdown}` | Explicit display offer for selected own unit; cost breakdown is an array of approved strings |
+| `allowedDestinations[]: {hexId,cpCost,costBreakdown}` | Explicit display offer for selected own unit; `cpCost` is a fixture number or exact Host-approved display string; cost breakdown is an array of approved strings |
 
 One counter per cell is assumed in this prototype. Pointy-top, **one-based odd-row
 offset** matches the committed invented pack's generator: odd rows are shifted
@@ -112,7 +112,8 @@ not opposing placements or source-derived content. The scenario draft describes
 a larger earlier version; the committed pack is authoritative for this lab
 (three wells on row 8, infantry-only roster). Forward counters have explicit
 canned offers; selection produces intent only. Full turn/tally, holder, weather
-and handover features are intentionally outside this isolated prototype.
+and handover features are outside the isolated lab and exercised by the separate
+mock hot-seat route.
 Storybook: Workspace / Hex map.
 
 The lab's benchmark toggle creates a synthetic 100 × 70 grid. Run

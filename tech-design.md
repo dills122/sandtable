@@ -136,6 +136,8 @@ protobuf. SignalR carries audience-safe change hints; HTTP readback recovers aft
 The server grants seats and revalidates every submitted legal action. Browser caches, drafts and
 late responses are isolated by seat generation. The durable [seat observation v2 contract](docs/specs/campaign-seat-observation-v2.md)
 reads a single committed head, exposes owner world rows only, and does not create openings or timers.
+The [scenario UI contract](docs/design/maproom-scenario-ui-contract.md) defines optional,
+revision-bound layout and preview facts exercised by a mocked provider; no new Host authority.
 
 The first connected test uses an explicitly temporary synthetic rules-lab session. Durable
 publication and restore are later contract/provider gates, with external I/O coordinated outside

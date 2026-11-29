@@ -113,6 +113,34 @@
       @if (session.observationError()) {
         <fa-status tone="warning">{{ session.observationError() }}</fa-status>
       }
+      <div role="status" class="notice">
+        @if (session.mapReceipt(); as receipt) {
+          @if (receipt.kind === 'accepted') {
+            <fa-status tone="success">Choice accepted.</fa-status>
+          } @else {
+            <fa-status tone="warning">
+              @if (receipt.code === 'rule-not-implemented') {
+                This choice is legal under the source rules but is not built yet. Find your
+                decisions again.
+              } @else {
+                This opening is no longer current. Refresh to see the current choices.
+              }
+            </fa-status>
+          }
+        }
+      </div>
+      @if (session.map(); as layout) {
+        <mr-seat-map
+          [layout]="layout"
+          [audience]="session.seat()!"
+          [openings]="session.openings()"
+          [busy]="session.busy()"
+          (confirmed)="confirmMap($event)"
+        />
+        @if (session.scenario(); as scenario) {
+          <mr-scenario-panel [tally]="scenario.tally" [card]="scenario.turnCard" />
+        }
+      }
       <div class="decision-with-state">
         @if (state(); as state) {
           <fa-panel heading="State of play" eyebrow="Read only">
@@ -146,8 +174,10 @@
             </dl>
             <p class="fa-muted">
               @if (session.observation()) {
-                Current seat-filtered Host observation. Coordinates are not exposed, so no map is
-                shown.
+                Current seat-filtered Host observation.
+                @if (!session.map()) {
+                  Layout unavailable; no map is shown.
+                }
               } @else {
                 Opening-specific facts. Refresh to read current state.
               }

@@ -324,6 +324,8 @@ URL-backed `?mode=campaign` local read mode using the same map presentation. `/c
 remains a development deep link to the read-only operations view of one authorized initial
 campaign cut through the generated client and loopback proxy; it is
 not a command surface, a second authority, full hot-seat play or durable campaign resume.
+The development-only `/hot-seat-wells` lane uses a mock layout provider and preview cards
+with the same v2 owner action boundary as `/hot-seat`; the mock is not campaign authority.
 **Operations workspace** describes Maproom's map, order inspector and linked formation records;
 it adds no authority layer. The formation ledger is a player-view table, distinct from Chronicle's
 authoritative event journal. War Diary entries may locate permitted formations without exposing

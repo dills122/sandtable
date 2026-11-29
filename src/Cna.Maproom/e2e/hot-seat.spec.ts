@@ -28,11 +28,17 @@ interface Seen {
   stage: string;
   secret: string;
   kind: 'openings' | 'actions' | 'observation';
+  publicActionRef?: string;
+  openingRevision?: number;
 }
 
-async function fakeHost(page: Page): Promise<Seen[]> {
+async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<Seen[]> {
   const seen: Seen[] = [];
   let axisInitiativeDone = false;
+  let movesEnded = false;
+  const campaignId = wells ? 'campaign-wells-fixture' : 'campaign-local-simulator';
+  const otherRef = 'act.' + 'b'.repeat(64);
+  const endRef = 'act.' + 'c'.repeat(64);
   await page.route('**/api/v2/campaigns/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -41,13 +47,20 @@ async function fakeHost(page: Page): Promise<Seen[]> {
       stage: string;
       openingRevision?: number;
       publicActionRef?: string;
+      actingElementId?: string;
     };
     const kind = path.endsWith('/observation')
       ? 'observation'
       : path.endsWith('/actions')
         ? 'actions'
         : 'openings';
-    seen.push({ stage: body.stage, secret: body.credential.secret, kind });
+    seen.push({
+      stage: body.stage,
+      secret: body.credential.secret,
+      kind,
+      publicActionRef: body.publicActionRef,
+      openingRevision: body.openingRevision,
+    });
     const unavailable = {
       status: 409,
       json: { contractVersion: 2, code: 'unavailable', requestId: 'rq' },
@@ -56,9 +69,9 @@ async function fakeHost(page: Page): Promise<Seen[]> {
       await route.fulfill({
         json: {
           contractVersion: 2,
-          campaignId: 'campaign-local-simulator',
+          campaignId,
           audience: body.credential.audience,
-          observationRevision: 'a'.repeat(64),
+          observationRevision: (axisInitiativeDone ? 'b' : 'a').repeat(64),
           position: {
             gameTurn: 1,
             operationStage: 1,
@@ -70,11 +83,20 @@ async function fakeHost(page: Page): Promise<Seen[]> {
           ownElements: [
             {
               elementId: body.credential.audience + '-own',
-              currentLocationId: 'mock-location',
+              currentLocationId: wells
+                ? axisInitiativeDone && body.credential.audience === 'axis'
+                  ? 'c02-r04'
+                  : 'c01-r01'
+                : 'mock-location',
               displayLabel: body.credential.audience + '-own',
             },
           ],
-          visibleLocations: [{ locationId: 'mock-location', label: 'Mock location' }],
+          visibleLocations: wells
+            ? ['c01-r01', 'c02-r04', 'c02-r08'].map((locationId) => ({
+                locationId,
+                label: locationId,
+              }))
+            : [{ locationId: 'mock-location', label: 'Mock location' }],
           visibleEdges: [],
           apparentContacts: [],
         },
@@ -85,10 +107,30 @@ async function fakeHost(page: Page): Promise<Seen[]> {
       await route.fulfill({
         json: {
           contractVersion: 2,
-          campaignId: 'campaign-local-simulator',
+          campaignId,
           audience: body.credential.audience,
-          open:
-            body.credential.audience === 'axis' && !axisInitiativeDone
+          open: wells
+            ? body.credential.audience === 'axis' && !movesEnded
+              ? [
+                  ...(!axisInitiativeDone
+                    ? [
+                        {
+                          openingStage: 'movement',
+                          actionStage: 'movement',
+                          actingElementIds: ['axis-own'],
+                          ruleNotImplemented: false,
+                        },
+                      ]
+                    : []),
+                  {
+                    openingStage: 'movement-segment-completion',
+                    actionStage: 'movement-segment-completion',
+                    actingElementIds: ['completion'],
+                    ruleNotImplemented: false,
+                  },
+                ]
+              : []
+            : body.credential.audience === 'axis' && !axisInitiativeDone
               ? [
                   {
                     openingStage: 'initiative-order',
@@ -98,6 +140,66 @@ async function fakeHost(page: Page): Promise<Seen[]> {
                   },
                 ]
               : [],
+        },
+      });
+      return;
+    }
+    if (wells && kind === 'actions') {
+      if (rejectMove) {
+        await route.fulfill({
+          status: 409,
+          json: { contractVersion: 2, code: 'rule-not-implemented', requestId: 'rq' },
+        });
+        return;
+      }
+      if (
+        body.credential.audience !== 'axis' ||
+        ![AXIS_REF, otherRef, endRef].includes(body.publicActionRef ?? '')
+      ) {
+        await route.fulfill(unavailable);
+        return;
+      }
+      if (body.publicActionRef === endRef) movesEnded = true;
+      else axisInitiativeDone = true;
+      await route.fulfill({
+        json: {
+          contractVersion: 2,
+          accepted: true,
+          openingRevision: 1,
+          publicActionRef: body.publicActionRef,
+        },
+      });
+      return;
+    }
+    if (
+      wells &&
+      body.credential.audience === 'axis' &&
+      ['movement', 'movement-segment-completion'].includes(body.stage)
+    ) {
+      const move = body.stage === 'movement';
+      await route.fulfill({
+        json: {
+          contractVersion: 2,
+          campaignId,
+          audience: 'axis',
+          stage: body.stage,
+          actingElementId: move ? 'axis-own' : 'completion',
+          revision: 1,
+          visibleCutBase64: cut(
+            move
+              ? {
+                  movementOffers: [3, 4].map((totalCostNumerator) => ({
+                    elementId: 'axis-own',
+                    originLocationId: 'c01-r01',
+                    destinationLocationId: 'c02-r04',
+                    totalCostNumerator,
+                    totalCostDenominator: 2,
+                    costBreakdown: ['Fixture cost'],
+                  })),
+                }
+              : { choices: ['complete'] },
+          ),
+          publicActionRefs: move ? [AXIS_REF, otherRef] : [endRef],
         },
       });
       return;
@@ -148,10 +250,22 @@ async function fakeHost(page: Page): Promise<Seen[]> {
 const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
 
-async function startSession(page: Page) {
-  await page.goto('/hot-seat');
-  await page.getByLabel('Axis seat credential (JSON)').fill(axisCredential);
-  await page.getByLabel('Commonwealth seat credential (JSON)').fill(cwCredential);
+async function startSession(page: Page, wells = false) {
+  await page.goto(wells ? '/hot-seat-wells' : '/hot-seat');
+  await page
+    .getByLabel('Axis seat credential (JSON)')
+    .fill(
+      wells
+        ? axisCredential.replace('campaign-local-simulator', 'campaign-wells-fixture')
+        : axisCredential,
+    );
+  await page
+    .getByLabel('Commonwealth seat credential (JSON)')
+    .fill(
+      wells
+        ? cwCredential.replace('campaign-local-simulator', 'campaign-wells-fixture')
+        : cwCredential,
+    );
   await page.getByRole('button', { name: 'Start session' }).click();
 }
 
@@ -281,4 +395,94 @@ test('ending the session forgets the credentials', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Start a hot-seat session' })).toBeVisible();
   expect(await page.content()).not.toContain(AXIS_SECRET);
   expect(seen).toEqual([]);
+});
+
+test('fixture map reviews explicit offers, completes movement and clears seat facts', async ({
+  page,
+}) => {
+  const seen = await fakeHost(page, true);
+  await startSession(page, true);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  await page.getByRole('button', { name: 'Find my decisions' }).click();
+  await expect(page.locator('mr-hex-map')).toBeVisible();
+  await expect(page.getByText('Turn 1 of 3')).toBeVisible();
+  await expect(page.locator('[data-hex-id]')).toHaveCount(3);
+  await expect(
+    page.locator('mr-hex-map').getByText('north-rifle-01', { exact: false }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: /axis-own, own unit/ }).click();
+  const offer = page.getByRole('button', { name: /c02-r04, 3\/2 or 4\/2 CP/ });
+  await expect(offer).toBeVisible();
+  await offer.click();
+  await expect(page.getByRole('button', { name: 'Confirm choice' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Choose alternative 2' }).click();
+  expect(seen.filter((s) => s.kind === 'actions')).toHaveLength(0);
+  expect((await axe(page)).violations).toEqual([]);
+  await page.getByRole('button', { name: 'Confirm choice' }).click();
+  await expect(page.getByRole('button', { name: /axis-own, own unit, c02-r04/ })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Choice accepted.' })).toBeVisible();
+  expect(seen.filter((s) => s.kind === 'actions')[0]).toMatchObject({
+    publicActionRef: 'act.' + 'b'.repeat(64),
+    openingRevision: 1,
+  });
+  await page.getByRole('button', { name: 'End my moves' }).click();
+  await page.getByRole('button', { name: 'Confirm choice' }).click();
+  await expect(page.getByRole('button', { name: 'End my moves' })).toHaveCount(0);
+  expect(seen.filter((s) => s.kind === 'actions').map((s) => s.stage)).toEqual([
+    'movement',
+    'movement-segment-completion',
+  ]);
+  await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
+  await expect(page.locator('mr-hex-map, mr-scenario-panel, mr-seat-map')).toHaveCount(0);
+  expect(await page.content()).not.toContain('axis-own');
+  await page.getByRole('button', { name: /I am the Commonwealth player/ }).click();
+  await page.getByRole('button', { name: 'Find my decisions' }).click();
+  await expect(page.getByRole('button', { name: /commonwealth-own, own unit/ })).toBeVisible();
+  expect(await page.content()).not.toContain('axis-own');
+  await expect(page.getByRole('button', { name: 'Confirm choice' })).toHaveCount(0);
+  expect((await axe(page)).violations).toEqual([]);
+});
+
+test('handoff destroys open map review and offers without submitting', async ({ page }) => {
+  const seen = await fakeHost(page, true);
+  await startSession(page, true);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  await page.getByRole('button', { name: 'Find my decisions' }).click();
+  await page.getByRole('button', { name: /axis-own, own unit/ }).click();
+  await page.getByRole('button', { name: /c02-r04, 3\/2 or 4\/2 CP/ }).click();
+  await page.getByRole('button', { name: 'Choose alternative 1' }).click();
+  await expect(page.getByRole('region', { name: 'Review choice' })).toBeVisible();
+  await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
+  await expect(page.locator('mr-seat-map, mr-hex-map, mr-scenario-panel')).toHaveCount(0);
+  for (const text of ['axis-own', 'Fixture cost', 'Review before submitting', AXIS_REF])
+    expect(await page.content()).not.toContain(text);
+  expect(seen.filter((s) => s.kind === 'actions')).toHaveLength(0);
+  await page.getByRole('button', { name: /I am the Commonwealth player/ }).click();
+  await page.getByRole('button', { name: 'Find my decisions' }).click();
+  await expect(page.getByRole('button', { name: /commonwealth-own, own unit/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Review choice' })).toHaveCount(0);
+  await expect(page.locator('.destination, .tooltip')).toHaveCount(0);
+  expect(await page.content()).not.toContain('axis-own');
+});
+
+test('rejected map choice displays Host rejection and invalidates offers', async ({ page }) => {
+  await fakeHost(page, true, true);
+  await startSession(page, true);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  await page.getByRole('button', { name: 'Find my decisions' }).click();
+  await page.getByRole('button', { name: /axis-own, own unit/ }).click();
+  await page.getByRole('button', { name: /c02-r04, 3\/2 or 4\/2 CP/ }).click();
+  await page.getByRole('button', { name: 'Choose alternative 1' }).click();
+  await page.getByRole('button', { name: 'Confirm choice' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /not built yet/ })).toBeVisible();
+  await expect(page.getByText(/No decision is open for the Axis seat/)).toHaveCount(0);
+  await expect(page.locator('.destination')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'End my moves' })).toHaveCount(0);
+  await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
+  await expect(
+    page.getByRole('heading', { name: /Pass the device to the Commonwealth player/ }),
+  ).toBeVisible();
+  await expect(page.locator('mr-seat-map, mr-hex-map, mr-scenario-panel')).toHaveCount(0);
+  expect(await page.content()).not.toContain('not built yet');
 });

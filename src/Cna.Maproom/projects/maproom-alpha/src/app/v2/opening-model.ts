@@ -30,7 +30,7 @@ export interface OpeningDescription {
 }
 
 const HIDDEN_KEYS = new Set(['contractVersion', 'campaignId']);
-const PREFERRED_CHOICE_KEYS = ['choices', 'options', 'offers'];
+const PREFERRED_CHOICE_KEYS = ['movementOffers', 'choices', 'options', 'offers'];
 const LABEL_KEYS = ['label', 'title', 'name', 'description', 'summary', 'action', 'kind'];
 const MAX_DEPTH = 6;
 const MAX_NODES = 1500;
@@ -228,4 +228,61 @@ export function describeOpening(opening: OpeningView): OpeningDescription {
     aligned: entries !== undefined || refs.length === 0,
     truncated: budget.truncated,
   };
+}
+
+/** Explicit movement shape only. Generic array heuristics are not sufficient for map intent. */
+export interface MapMovementChoice extends ChoiceView {
+  readonly hexId: string;
+  readonly originHexId: string;
+  readonly cost: string;
+  readonly costBreakdown: readonly string[];
+}
+export function mapMovementChoices(opening: OpeningView): readonly MapMovementChoice[] {
+  if (!['movement', 'second-movement'].includes(opening.stage) || !isRecord(opening.visibleCut))
+    return [];
+  const entries = opening.visibleCut['movementOffers'];
+  if (
+    !Array.isArray(entries) ||
+    entries.length !== opening.publicActionRefs.length ||
+    new Set(opening.publicActionRefs).size !== entries.length
+  )
+    return [];
+  const description = describeOpening(opening);
+  if (!description.aligned || description.truncated) return [];
+  return entries.flatMap((entry, index) => {
+    if (
+      !isRecord(entry) ||
+      entry['elementId'] !== opening.actingElementId ||
+      typeof entry['destinationLocationId'] !== 'string' ||
+      typeof entry['originLocationId'] !== 'string'
+    )
+      return [];
+    const num = entry['totalCostNumerator'];
+    const den = entry['totalCostDenominator'];
+    if (
+      typeof num !== 'number' ||
+      !Number.isSafeInteger(num) ||
+      num < 0 ||
+      typeof den !== 'number' ||
+      !Number.isSafeInteger(den) ||
+      den <= 0
+    )
+      return [];
+    const choice = description.choices[index];
+    const displayFacts = (facts: readonly Fact[]): string[] =>
+      facts.flatMap((f) => [
+        ...(f.value === undefined ? [] : [`${f.label}: ${f.value}`]),
+        ...(f.items?.map((item) => `${f.label}: ${item}`) ?? []),
+        ...displayFacts(f.children ?? []),
+      ]);
+    return [
+      {
+        ...choice,
+        hexId: entry['destinationLocationId'],
+        originHexId: entry['originLocationId'],
+        cost: den === 1 ? String(num) : `${num}/${den}`,
+        costBreakdown: displayFacts(choice.details),
+      },
+    ];
+  });
 }

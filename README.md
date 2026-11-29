@@ -364,7 +364,8 @@ after 60 accepted owner submissions through all three stages. This is one
 supported synthetic path, not proof of every legal branch. The state-of-play
 panel reads the current seat-filtered v2 observation and falls back to opening
 facts if unavailable. The observation is coordinate-free, so a map is not
-invented.
+invented. A separate development-only mocked Wells hot-seat route demonstrates
+seat-bound layout and scenario cards pending Host exposure.
 See [Maproom](src/Cna.Maproom/README.md#hot-seat-v2-lane-hot-seat) for
 credential renewal, the opt-in connected browser test, and nightly evidence.
 
