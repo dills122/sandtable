@@ -113,6 +113,22 @@
       @if (session.observationError()) {
         <fa-status tone="warning">{{ session.observationError() }}</fa-status>
       }
+      <div role="status" class="notice">
+        @if (session.mapReceipt(); as receipt) {
+          @if (receipt.kind === 'accepted') {
+            <fa-status tone="success">Choice accepted.</fa-status>
+          } @else {
+            <fa-status tone="warning">
+              @if (receipt.code === 'rule-not-implemented') {
+                This choice is legal under the source rules but is not built yet. Find your
+                decisions again.
+              } @else {
+                This opening is no longer current. Refresh to see the current choices.
+              }
+            </fa-status>
+          }
+        }
+      </div>
       @if (session.map(); as layout) {
         <mr-seat-map
           [layout]="layout"

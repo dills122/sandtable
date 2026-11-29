@@ -32,7 +32,7 @@ interface Seen {
   openingRevision?: number;
 }
 
-async function fakeHost(page: Page, wells = false): Promise<Seen[]> {
+async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<Seen[]> {
   const seen: Seen[] = [];
   let axisInitiativeDone = false;
   let movesEnded = false;
@@ -145,6 +145,13 @@ async function fakeHost(page: Page, wells = false): Promise<Seen[]> {
       return;
     }
     if (wells && kind === 'actions') {
+      if (rejectMove) {
+        await route.fulfill({
+          status: 409,
+          json: { contractVersion: 2, code: 'rule-not-implemented', requestId: 'rq' },
+        });
+        return;
+      }
       if (
         body.credential.audience !== 'axis' ||
         ![AXIS_REF, otherRef, endRef].includes(body.publicActionRef ?? '')
@@ -414,6 +421,7 @@ test('fixture map reviews explicit offers, completes movement and clears seat fa
   await page.getByRole('button', { name: 'Confirm choice' }).click();
   await expect(page.getByRole('button', { name: /axis-own, own unit, c02-r04/ })).toBeVisible();
   await expect(offer).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Choice accepted.' })).toBeVisible();
   expect(seen.filter((s) => s.kind === 'actions')[0]).toMatchObject({
     publicActionRef: 'act.' + 'b'.repeat(64),
     openingRevision: 1,
@@ -456,4 +464,20 @@ test('handoff destroys open map review and offers without submitting', async ({ 
   await expect(page.getByRole('region', { name: 'Review choice' })).toHaveCount(0);
   await expect(page.locator('.destination, .tooltip')).toHaveCount(0);
   expect(await page.content()).not.toContain('axis-own');
+});
+
+test('rejected map choice displays Host rejection and invalidates offers', async ({ page }) => {
+  await fakeHost(page, true, true);
+  await startSession(page, true);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  await page.getByRole('button', { name: 'Find my decisions' }).click();
+  await page.getByRole('button', { name: /axis-own, own unit/ }).click();
+  await page.getByRole('button', { name: /c02-r04, 3\/2 or 4\/2 CP/ }).click();
+  await page.getByRole('button', { name: 'Choose alternative 1' }).click();
+  await page.getByRole('button', { name: 'Confirm choice' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /not built yet/ })).toBeVisible();
+  await expect(page.locator('.destination')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'End my moves' })).toHaveCount(0);
+  await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
+  expect(await page.content()).not.toContain('not built yet');
 });

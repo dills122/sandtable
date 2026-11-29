@@ -61,6 +61,8 @@ export class HotSeatSession {
   readonly observation = signal<ObservationView | null>(null);
   readonly observationError = signal('');
   readonly outcome = signal<{ opening: OpeningView; result: ActionOutcome } | null>(null);
+  /** Action receipt survives automatic rediscovery, not handoff or a new manual lookup. */
+  readonly mapReceipt = signal<ActionOutcome | null>(null);
   readonly unsupported = signal<readonly string[]>([]);
   readonly error = signal('');
   readonly busy = signal(false);
@@ -100,6 +102,7 @@ export class HotSeatSession {
     this.scenario.set(null);
     this.observationError.set('');
     this.outcome.set(null);
+    this.mapReceipt.set(null);
     this.error.set('');
     this.busy.set(false);
     this.searched.set(false);
@@ -128,6 +131,7 @@ export class HotSeatSession {
     this.scenario.set(null);
     this.observationError.set('');
     this.outcome.set(null);
+    this.mapReceipt.set(null);
     this.error.set('');
     this.busy.set(false);
     this.searched.set(false);
@@ -141,13 +145,14 @@ export class HotSeatSession {
   }
 
   /** Read-only discovery identifies the active seat's candidates; only those openings are fetched. */
-  async findDecisions(): Promise<void> {
+  async findDecisions(preserveMapReceipt = false): Promise<void> {
     const credential = this.credential();
     if (!credential || this.busy()) return;
     const generation = this.#generation;
     this.busy.set(true);
     this.error.set('');
     this.outcome.set(null);
+    if (!preserveMapReceipt) this.mapReceipt.set(null);
     this.openings.set([]);
     this.observation.set(null);
     this.scenario.set(null);
@@ -227,6 +232,7 @@ export class HotSeatSession {
     this.busy.set(true);
     this.error.set('');
     const refreshOpenings = rediscover || this.map() !== null;
+    this.mapReceipt.set(null);
     let accepted = false;
     try {
       const result = await this.client.submitAction(
@@ -236,7 +242,8 @@ export class HotSeatSession {
         found.entry.actionStage,
       );
       if (generation !== this.#generation) return;
-      this.outcome.set({ opening: found.opening, result });
+      if (refreshOpenings) this.mapReceipt.set(result);
+      else this.outcome.set({ opening: found.opening, result });
       if (result.kind === 'accepted') {
         accepted = true;
         if (!refreshOpenings) await this.refreshObservation(credential, generation);
@@ -248,10 +255,11 @@ export class HotSeatSession {
       if (generation === this.#generation) this.busy.set(false);
     }
     if (refreshOpenings && generation === this.#generation) {
-      if (accepted) await this.findDecisions();
+      if (accepted) await this.findDecisions(true);
       else {
         this.openings.set([]);
-        this.error.set(this.error() || 'Choice unavailable. Find your decisions again.');
+        if (!this.mapReceipt())
+          this.error.set(this.error() || 'Choice unavailable. Find your decisions again.');
       }
     }
   }
@@ -293,6 +301,7 @@ export class HotSeatSession {
       this.scenario.set(null);
       this.observationError.set('');
       this.outcome.set(null);
+      this.mapReceipt.set(null);
       this.unsupported.set([]);
       this.error.set(
         'Host rejected the seat credential (401). End session and re-issue credentials using the operator setup form.',

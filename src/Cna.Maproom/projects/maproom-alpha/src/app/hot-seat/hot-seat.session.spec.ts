@@ -172,6 +172,21 @@ describe('HotSeatSession', () => {
     expect(session.observation()?.audience).toBe('axis');
   });
 
+  it('preserves map acceptance across rediscovery, then clears it on handoff or manual lookup', async () => {
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order', true);
+    expect(session.mapReceipt()?.kind).toBe('accepted');
+    expect(client.discoveries).toEqual(['axis', 'axis']);
+    await session.findDecisions();
+    expect(session.mapReceipt()).toBeNull();
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order', true);
+    session.handoffTo('commonwealth');
+    expect(session.mapReceipt()).toBeNull();
+  });
+
   it('keeps opening-specific facts when the observation contract is unavailable', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
     client.queryObservation = async () => {
