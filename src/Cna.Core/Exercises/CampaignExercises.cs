@@ -4939,15 +4939,9 @@ public static partial class CampaignExercises
 
     // Resolve only the current retained Breakdown occurrence. Earlier cuts are never reset.
     private static CampaignNativeSecondBreakdownV46? PendingSelectionBreakdown(ExerciseSession session) =>
-        session.PendingCheckpoint?.Key switch
-        {
-            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown),
-            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown),
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown),
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown),
-            { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown),
-            _ => null,
-        };
+        session.PendingCheckpoint?.Key is { IsRetainedRole: true, Mechanic: CheckpointMechanic.Breakdown } key
+            ? session.RetainedEvent<CampaignNativeSecondBreakdownV46>(key.Occurrence, key.Mechanic)
+            : null;
 
     private static (CampaignWorldSnapshotV6 World, LandSequencePosition Position)
         QueryPendingSelectionWorldAndPosition(ExerciseSession session) => session.PendingCheckpoint?.Key switch

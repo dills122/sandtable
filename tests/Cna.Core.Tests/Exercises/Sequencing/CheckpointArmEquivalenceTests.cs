@@ -10,7 +10,7 @@ public sealed class CheckpointArmEquivalenceTests
     public void NativeReactionOpeningUsesSameArmAsDerivedPending() =>
         AssertEquivalent(NativeReactionPendingTests.OpenWindowFixture(), "reaction-opening");
 
-    internal static (ExerciseCheckpoint Checkpoint, CheckpointKey Key, ExerciseReconstructionResult? Replay) AssertEquivalent(ExerciseSession session, string label)
+    internal static (ExerciseCheckpoint Checkpoint, CheckpointKey Key, ExerciseReconstructionResult? Replay) AssertEquivalent(ExerciseSession session, string label, string? captureAddress = null)
     {
         var oldCheckpoint = LegacyCheckpointOracle.QueryCheckpoint(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session, out var queryKey);
@@ -45,6 +45,29 @@ public sealed class CheckpointArmEquivalenceTests
         Assert.Equal(expected.ReconstructedSnapshotHash, actual.ReconstructedSnapshotHash);
         Assert.Equal(expected.EventStreamHash, actual.EventStreamHash);
         Assert.Equal(expected.ReconstructedSnapshotBytes, actual.ReconstructedSnapshotBytes);
+        var address = captureAddress ?? $"{label}/{checkpoint.CampaignId}/{actual.EventStreamHash}";
+        // The exact persisted-prefix loop supplies an address for every live and
+        // cold cut. Other HTTP predecessor walks still prove checkpoint parity,
+        // but do not multiply the builder probes for those same cuts.
+        if (captureAddress is not null || label is not ("live HTTP prefix" or "cold HTTP prefix"))
+            HostBuilderEquivalenceAssertions.AssertEquivalent(session, detail, address);
+        if (S7cPrefixCapture.Enabled)
+            S7cPrefixCapture.Write("checkpoint", address, new
+            {
+                QueryKey = queryKey,
+                ReplayKey = replayKey,
+                checkpoint.ContractVersion,
+                checkpoint.CampaignId,
+                checkpoint.StateVersion,
+                checkpoint.RulesetHash,
+                checkpoint.PositionId,
+                actual.FailureReason,
+                actual.ExpectedSnapshotHash,
+                actual.ReconstructedSnapshotHash,
+                actual.ReconstructedSnapshotBytes,
+                actual.EventStreamHash,
+                Snapshot = CampaignCurrentSnapshotSerializer.Serialize(session.CurrentSnapshot, session.Context),
+            });
 
         var oldSelection = LegacyCheckpointOracle.ReconstructionSelection(session);
         var oldPending = LegacyPendingOracle.Resolve(session)?.GetType().Name;

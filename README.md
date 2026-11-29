@@ -160,7 +160,9 @@ associated in-memory runtime state and World. S5c adds both Stage 2 role familie
 their opening Move World separately from subsequent native Reaction updates. S5d migrates both
 Stage 3 role families using the same retained store. S5e moves the standalone Stage 1 first-side
 tail pairs into that store; the other five tails remain owned by their occurrence runtime.
-Legacy first-side runtime and direct runtime routing remain to migrate.
+Shared runtime routing and the Host system-command builders now select retained ownership
+by typed occurrence keys (S7a–c), preserving the separate legacy first-side fallback. Legacy
+first-side storage and compatibility-subtype removal remain separate follow-on work.
 
 The historical [October 24 baseline evidence matrix](docs/work/reviews/2026-10-24-rc-baseline-evidence.md)
 separates these paths from original P01 certification and remaining release gates.

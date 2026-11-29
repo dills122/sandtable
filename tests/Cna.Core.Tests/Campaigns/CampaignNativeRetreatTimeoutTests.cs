@@ -7,6 +7,7 @@ using Cna.Core.Hosting;
 using Cna.Core.Observations;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.Core.Visibility;
 
 namespace Cna.Core.Tests.Campaigns;
@@ -29,6 +30,7 @@ public sealed class CampaignNativeRetreatTimeoutTests
         Assert.Null(evidence.ActionId);
         Assert.Equal(CampaignActionAudience.System, accepted.Evidence!.Receipt.Audience);
         Assert.Equal(CampaignActionAudience.System, CampaignHostAdapter.NativeCombatRetreatTimeoutCommand(session, accepted).Audience);
+        HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(session, accepted, CampaignHostAcceptedStep.NativeCombatRetreatTimeoutKind);
         Assert.Equal(37, CampaignExercises.QueryCheckpoint(next).ContractVersion);
         Assert.Equal(session.CurrentSnapshot.RandomState, next.CurrentSnapshot.RandomState);
         Assert.True(CampaignExercises.Reconstruct(next).IsVerified);
