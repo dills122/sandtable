@@ -2,17 +2,36 @@ Sandtable
 Copyright 2026 Sandtable contributors
 
 This product includes software developed by the Sandtable contributors.
-The original source code is licensed under the Apache License, Version 2.0
-(see the LICENSE file). Source-derived game data and related research notes,
+The original source code and original documentation are licensed under the
+Apache License, Version 2.0 (see the LICENSE file). Source-derived game data
+and related research notes,
 identified under "Material not licensed under Apache-2.0" in the README, are
 not licensed under Apache-2.0. Provisional position, not legal advice.
 
-Non-affiliation
+DISCLAIMER
 
-Sandtable is an independent, unofficial implementation. It is not affiliated
-with, endorsed by, or sponsored by SPI or any current or former rights holder
-of "The Campaign for North Africa". Names are used only to identify the game
-that Sandtable implements.
+Sandtable is an independent, unofficial, non-commercial fan project. It is
+not affiliated with, endorsed by, or sponsored by the publisher or any rights
+holder of "The Campaign for North Africa". Sandtable does not own, and makes
+no claim to own, the third-party game, its name, rules text, tables, map,
+artwork, counters, or data. Game and product names are trademarks of their
+respective owners.
+
+The current demo and synthetic CI play fixtures use invented scenario
+content only; some rules data and development and conformance tests still
+use source-derived material. Some repository files contain material
+transcribed from the third-party game for development purposes. This
+material remains the property of its respective owners, is not covered by
+Apache-2.0, and is not offered for reuse. See the source-derived inventory
+(docs/work/2026-11-source-derived-inventory.md) and the license carve-out
+above and in README.md. Only Sandtable's original code and original
+documentation are licensed under Apache-2.0 (LICENSE). The project is
+provided as is, without warranty.
+
+If you are a rights holder and want material removed or changed, tell us
+through GitHub private vulnerability reporting (Security tab -> Report a
+vulnerability; see SECURITY.md) or by opening an issue. We take such requests
+seriously and will respond promptly.
 
 The repository contains no original box art, logos, counter art, map or chart
 images, scans, or rulebook pages. It does contain transcribed charts and

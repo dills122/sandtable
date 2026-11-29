@@ -18,6 +18,27 @@ repository. They stay with the published game. Transcribed charts, tables, roste
 derived from third-party data are part of this repository; see
 [IP and non-affiliation](#ip-and-non-affiliation).
 
+## DISCLAIMER
+
+Sandtable is an independent, unofficial, non-commercial fan project. It is not affiliated with,
+endorsed by, or sponsored by the publisher or any rights holder of *The Campaign for North Africa*.
+Sandtable does not own, and makes no claim to own, the third-party game, its name, rules text,
+tables, map, artwork, counters, or data. Game and product names are trademarks of their respective
+owners.
+
+The current demo and synthetic CI play fixtures use invented scenario content only; some rules
+data and development and conformance tests still use source-derived material. Some repository
+files contain material transcribed from the third-party game for development purposes. This
+material remains the property of its respective owners, is **not covered by Apache-2.0**, and is
+not offered for reuse. See the [source-derived inventory](docs/work/2026-11-source-derived-inventory.md),
+[NOTICE](NOTICE), and [license carve-out](#material-not-licensed-under-apache-20).
+Only Sandtable's original code and original documentation are licensed under [Apache-2.0](LICENSE).
+The project is provided as is, without warranty.
+
+If you are a rights holder and want material removed or changed, tell us through GitHub private
+vulnerability reporting (Security tab → Report a vulnerability; see [SECURITY.md](SECURITY.md))
+or by opening an issue. We take such requests seriously and will respond promptly.
+
 ## How a game plays
 
 A campaign runs through a digital Umpire. Players issue orders. The Umpire checks whether each
@@ -580,8 +601,8 @@ Not licensed under Apache-2.0 (provisional):
   `docs/research/combat-source-freeze-v1.md`, `docs/specs/graziani-*.md`,
   `docs/specs/weather-determination-v1.md`, `docs/specs/combat-weather-v1.md`
 
-Apache-2.0 applies to everything else, including the remainder of `docs/` (design, contracts,
-roadmap, runbooks, and CI notes), `.planning/` (internal working notes with no game content),
+Apache-2.0 applies to other original Sandtable material, including original content in `docs/`
+(design, contracts, roadmap, runbooks, and CI notes), `.planning/` (internal working notes with no game content),
 `scenarios/`, the synthetic rules-lab fixtures in `src/Cna.Core/Content/Fixtures/`, and the
 `*ContentCatalog.cs` loaders. Third-party fonts and icons (Newsreader, IBM Plex Sans, Lucide) are
 distributed under their own licenses; texts are in `src/Cna.Maproom/projects/field-atlas/licenses/`.
