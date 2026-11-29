@@ -7,6 +7,7 @@ Research and reviews record their dated checkpoints; they are not competing stat
 
 ## Start here
 
+- [Rights and non-ownership disclaimer](../README.md#disclaimer)
 - [First-release audit](research/2026-10-05-first-release-audit.md): October 5 evidence and release exit gates
 - [Roadmap checkpoint and next gates](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates)
 - [Angular workspace and Storybook](../src/Cna.Maproom/README.md): implementation setup, components, patterns and checks
