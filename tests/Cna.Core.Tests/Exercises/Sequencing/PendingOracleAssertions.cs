@@ -84,6 +84,8 @@ public static class PendingOracleAssertions
         CampaignHostAcceptedStep step, string address) =>
         HostBuilderEquivalenceAssertions.AssertPersistedStep(predecessor, successor, step, address);
 
+    public static void AssertHostBuilderHistoryGolden(string address) => HostBuilderRoleGoldens.AssertHistory(address);
+
     public static int HistoryCount(ExerciseSession session) => session.CurrentHistory.Count;
 
     public static CampaignHostImportResult ResumeOne(ExerciseSession session, CampaignHostAcceptedStep step,

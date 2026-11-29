@@ -95,6 +95,7 @@ internal static class HostBuilderEquivalenceAssertions
                 result = ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
             }
             var command = Compare(builder, session, result!, detail);
+            HostBuilderRoleGoldens.AssertCommand(captureAddress, builder.Kind, command, result!.Evidence);
             if (builder.Kind == CampaignHostAcceptedStep.NativeCombatForceCancellationKind && command is not null)
                 AssertCancelledBranch(result!.SuccessorSession!, detail, captureAddress);
             captured?.Add(new
@@ -137,6 +138,7 @@ internal static class HostBuilderEquivalenceAssertions
             Assert.True(result.IsAccepted, $"{detail}/cancelled branch/{kind}: {result.RejectionReason}");
             var bytes = Compare(builder, session, result, $"{detail}/cancelled branch");
             Assert.NotNull(bytes);
+            HostBuilderRoleGoldens.AssertCommand(address is null ? null : $"{address}/{kind}", kind, bytes, result.Evidence);
             if (address is not null)
                 S7cPrefixCapture.Write("cancelled-branch", $"{address}/{kind}", new
                 {

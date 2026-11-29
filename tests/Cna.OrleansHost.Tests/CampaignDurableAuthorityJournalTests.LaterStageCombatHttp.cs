@@ -1,6 +1,7 @@
 using System.Net;
 using Cna.Core.Actions;
 using Cna.Core.Exercises;
+using Cna.Core.Hosting;
 using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.OrleansHost.Api;
 
@@ -35,13 +36,23 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Contains("cycle-repeat", result.Visited);
     }
 
-    private static async Task<(byte[] CanonicalBytes, string[] Visited)> DriveLaterStageCombatHttp(int stage, string role, ulong seed, bool repeatAtCycleControl = false)
+    [Theory]
+    [InlineData(2, 66ul)]
+    [InlineData(3, 83ul)]
+    public async Task LaterStageSecondRoleReserveReleaseBuilderMatchesLegacy(int stage, ulong seed)
+    {
+        var result = await DriveLaterStageCombatHttp(stage, "second-player", seed, designateTargetReserve: true);
+        Assert.Contains("reserve-release", result.Visited);
+    }
+
+    private static async Task<(byte[] CanonicalBytes, string[] Visited)> DriveLaterStageCombatHttp(int stage, string role, ulong seed,
+        bool repeatAtCycleControl = false, bool designateTargetReserve = false)
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
         var journal = fixture.Create(clock);
         var request = PositiveCombatRequest(seed);
-        if (repeatAtCycleControl)
+        if (repeatAtCycleControl || designateTargetReserve)
             request = PendingOracleAssertions.DoubleFreshRequest(seed);
         await using var outward = await OwnerHttpHarness.Start(journal, request.CampaignId);
         await outward.CreateCampaign(request, Timing(request), OperatorSecret);
@@ -67,7 +78,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Contains("post-combat-pass", visited);
                 VerifyReplay(live, position);
                 var canonical = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
-                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, live);
+                var prefixes = designateTargetReserve
+                    ? await fixture.AssertEveryPersistedPendingPrefix(request, live, "s7c-later-second-release", buildersOnly: true)
+                    : await fixture.AssertEveryPersistedPendingPrefix(request, live);
                 TestContext.Current.TestOutputHelper?.WriteLine($"{target} seed {seed}: {prefixes} persisted prefixes");
                 return (canonical.SelectMany(value => value).ToArray(), visited.Order().ToArray());
             }
@@ -99,7 +112,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var choices = opening.Visible.GetProperty("choices").EnumerateArray()
                     .Select(choice => choice.GetProperty("kind").GetString()).ToArray();
                 reference = opening.Refs[Array.IndexOf(choices, "complete")];
-                if (repeatAtCycleControl && !designated && candidate.Opening == "stage-entry-reserve"
+                if ((repeatAtCycleControl || designateTargetReserve) && !designated && candidate.Opening == "stage-entry-reserve"
                     && CampaignExercises.QueryCheckpoint(journal.ReadVerified(request.CampaignId)).PositionId.StartsWith(target, StringComparison.Ordinal))
                 {
                     var options = opening.Visible.GetProperty("choices").EnumerateArray().ToArray();
@@ -122,6 +135,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 PendingOracleAssertions.AssertSecondRoleRepeatRefused(head, candidate.Seat.Audience);
                 AssertPendingPair(head, fixture.Open(clock).ReadVerified(request.CampaignId));
             }
+            if (designateTargetReserve && selected && candidate.Opening == "reserve-release")
+                Assert.True(CampaignHostAdapter.TimeoutNativeReserveRelease(live, null,
+                    -1, -1, -1, null, "reserve-release-unavailable").IsAccepted);
             if (repeatAtCycleControl && selected && candidate.Opening == "reserve-release") reference = opening.Refs[0];
             if (repeatAtCycleControl && selected && candidate.Opening == "cycle-control")
             {

@@ -2533,6 +2533,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var terminalPosition = CampaignExercises.QueryCheckpoint(terminal).PositionId;
             var oldAddress = $"{request.CampaignId}/{request.Seed}/{terminalPosition}/{steps.Count + 1}/{label}";
             var historyAddress = $"{oldAddress}/{terminalHash}";
+            PendingOracleAssertions.AssertHostBuilderHistoryGolden(historyAddress);
             S7cPrefixCapture.Write("manifest", oldAddress, new { Prefixes = steps.Count + 1 });
             S7cPrefixCapture.Write("exact-manifest", historyAddress, new { Prefixes = steps.Count + 1 });
             for (var prefix = 0; prefix <= steps.Count; prefix++)
