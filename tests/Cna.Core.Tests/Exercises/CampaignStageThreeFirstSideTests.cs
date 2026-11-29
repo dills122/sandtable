@@ -43,10 +43,10 @@ public sealed class CampaignStageThreeFirstSideTests
 
     private static string OwnRecordProperty(string typeName) => typeName switch
     {
-        nameof(ThirdStageReservePending) => nameof(ExerciseSession.CurrentThirdStageReserve),
-        nameof(ThirdStageMovementCompletionPending) => nameof(ExerciseSession.CurrentThirdStageMovementCompletion),
-        nameof(ThirdStageBreakdownPending) => nameof(ExerciseSession.CurrentThirdStageBreakdown),
-        nameof(ThirdStageCombatSelectionPending) => nameof(ExerciseSession.CurrentThirdStageCombatDecision),
+        nameof(ThirdStageReservePending) => "CurrentThirdStageReserve",
+        nameof(ThirdStageMovementCompletionPending) => "CurrentThirdStageMovementCompletion",
+        nameof(ThirdStageBreakdownPending) => "CurrentThirdStageBreakdown",
+        nameof(ThirdStageCombatSelectionPending) => "CurrentThirdStageCombatDecision",
         _ => throw new ArgumentOutOfRangeException(nameof(typeName)),
     };
 
@@ -169,9 +169,9 @@ public sealed class CampaignStageThreeFirstSideTests
     public void ReserveMovementAndBreakdownRetainTheirNativeEventsInOrder()
     {
         var f = Fixture.Value;
-        Assert.Same(f.PreambleTerminal.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair), f.AfterReserve.ThirdStageReservePredecessor!
+        Assert.Same(f.PreambleTerminal.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair), f.AfterReserve.RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)!
             .RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair));
-        Assert.True(f.AfterReserve.CurrentThirdStageReserve!.Completed);
+        Assert.True(f.AfterReserve.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)!.Completed);
         Assert.IsType<CampaignNativeSecondReserveV43>(f.AfterReserve.CurrentHistory[^1]);
         Assert.IsType<CampaignNativeSecondMovementCompletedV45>(f.AfterMovementCompletion.CurrentHistory[^1]);
         Assert.IsType<CampaignNativeSecondBreakdownV46>(f.AfterBreakdown.CurrentHistory[^1]);
@@ -180,11 +180,11 @@ public sealed class CampaignStageThreeFirstSideTests
         Assert.Same(f.PreambleTerminal.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown), f.AfterBreakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown));
         Assert.Equal(f.PreambleTerminal.CurrentHistory.Count + 3, f.AfterBreakdown.CurrentHistory.Count);
         Assert.Equal(3, Cna1979LandSequenceV4.CreateTurn(f.AfterBreakdown.CurrentSnapshot.Setup.InitialGameTurn)
-            .Single(value => value.PositionId == f.AfterBreakdown.CurrentThirdStageBreakdown!.PositionId).OperationStage);
-        Assert.Equal(f.StageThreeFirstSide, f.AfterBreakdown.CurrentThirdStageBreakdown!.Side);
+            .Single(value => value.PositionId == f.AfterBreakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)!.PositionId).OperationStage);
+        Assert.Equal(f.StageThreeFirstSide, f.AfterBreakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)!.Side);
         // Canonical bytes round-trip (EVT-001: the events are the existing V43-V46 types, unchanged).
-        foreach (object value in new object[] { f.AfterReserve.CurrentThirdStageReserve!,
-            f.AfterMovementCompletion.CurrentThirdStageMovementCompletion!, f.AfterBreakdown.CurrentThirdStageBreakdown! })
+        foreach (object value in new object[] { f.AfterReserve.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)!,
+            f.AfterMovementCompletion.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.MovementCompletion)!, f.AfterBreakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)! })
         {
             var bytes = CampaignCurrentEventSerializer.Serialize(value);
             Assert.Equal(bytes, CampaignCurrentEventSerializer.Serialize(CampaignCurrentEventSerializer.Deserialize(bytes)));
@@ -253,16 +253,16 @@ public sealed class CampaignStageThreeFirstSideTests
         var cut = CampaignExercises.QueryContactOwnerCombatCut(session,
             f.StageThreeFirstSide, f.FirstElementId);
         Assert.Equal(finish, cut.FinishOffer?.ActionId);
-        var decision = f.AfterCombatDecision.CurrentThirdStageCombatDecision!.Decision;
+        var decision = f.AfterCombatDecision.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)!.Decision;
         Assert.Equal(f.StageThreeFirstSide, decision.Side);
         Assert.Equal(f.FirstElementId, decision.ActingElementId);
         Assert.Contains("operation-3", decision.PositionId, StringComparison.Ordinal);
-        Assert.Equal(f.AfterBreakdown.CurrentThirdStageBreakdown!.NextPositionId, decision.PositionId);
-        Assert.Same(f.AfterBreakdown, f.AfterCombatDecision.ThirdStageCombatSelectionPredecessor);
+        Assert.Equal(f.AfterBreakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)!.NextPositionId, decision.PositionId);
+        Assert.Same(f.AfterBreakdown, f.AfterCombatDecision.RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection));
 
         // Dice cursor (#593): selection does not draw, and the state carries the retained history's latest cursor.
         var expectedCursor = ExerciseSession.LatestCursor(session.CurrentSnapshot.RandomState, session.CurrentHistory);
-        Assert.Equal(expectedCursor, f.AfterCombatDecision.CurrentThirdStageCombatDecision!.RandomState);
+        Assert.Equal(expectedCursor, f.AfterCombatDecision.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)!.RandomState);
         Assert.NotEqual(session.CurrentSnapshot.RandomState, expectedCursor);
 
         // Selection opens at Breakdown; the tail and legacy action classifier remain closed.
@@ -288,13 +288,13 @@ public sealed class CampaignStageThreeFirstSideTests
         Assert.Throws<InvalidOperationException>(() =>
             CampaignExercises.QueryContactOwnerCombatCut(session, f.StageThreeFirstSide, f.FirstElementId));
         Assert.Throws<InvalidOperationException>(() => session.WithThirdStageCombatSelection(
-            session.CurrentThirdStageCombatDecision!, session.CurrentContacts));
+            session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)!, session.CurrentContacts));
         // Stage 3's runtime is active (zero events); the stale Stage 2 runtimes stay bound to Stage 2.
-        Assert.NotNull(session.CurrentThirdStageAssault);
-        Assert.Empty(session.CurrentThirdStageAssault!.Events);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault));
+        Assert.Empty(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!.Events);
         // The fixture's Decision is a voluntary finish (IsSecondSideFinish), so CurrentRepeatAssault is null:
-        // crucially it is not the stale Stage 2 runtime. Every Tier-2 method reads CurrentThirdStageAssault directly.
-        Assert.True(session.CurrentThirdStageAssault.IsSecondSideFinish);
+        // crucially it is not the stale Stage 2 runtime. Tier-2 methods read the exact Stage 3 runtime directly.
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!.IsSecondSideFinish);
         Assert.Null(session.CurrentRepeatAssault);
         Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
         Assert.Same(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
@@ -326,12 +326,12 @@ public sealed class CampaignStageThreeFirstSideTests
         Assert.Equal(typeof(ThirdStageCombatSelectionPending), f.AfterCombatDecision.Pending!.GetType());
         // The No-Attack completion installs a non-empty runtime, so every later cut resolves to the Assault arm.
         Assert.All(chain.Skip(1), session => Assert.IsType<ThirdStageAssaultPending>(session.Pending));
-        Assert.NotNull(f.AfterNoAttack.CurrentThirdStageNoAttackCompletion);
+        Assert.NotNull(f.AfterNoAttack.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.NoAttack));
         Assert.IsType<CampaignNativeCombatNoAttackCompletionV13>(f.AfterNoAttack.CurrentHistory[^1]);
-        Assert.NotNull(f.AfterReserveRelease.CurrentThirdStageAssault!.Release);
-        Assert.Equal(CampaignNativeCycleControlChoiceV28.Finish, f.AfterCycleControl.CurrentThirdStageAssault!.Control!.Choice);
-        Assert.NotNull(f.AfterTruckConvoy.CurrentThirdStageAssault!.TruckConvoyPass);
-        Assert.Equal(4, f.AfterPostCombatPasses.CurrentThirdStageAssault!.PostCombatPasses.Count);
+        Assert.NotNull(f.AfterReserveRelease.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!.Release);
+        Assert.Equal(CampaignNativeCycleControlChoiceV28.Finish, f.AfterCycleControl.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!.Control!.Choice);
+        Assert.NotNull(f.AfterTruckConvoy.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!.TruckConvoyPass);
+        Assert.Equal(4, f.AfterPostCombatPasses.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!.PostCombatPasses.Count);
         // Each step appended history and advanced the contact authority version.
         for (var index = 1; index < chain.Length; index++)
         {
@@ -344,7 +344,7 @@ public sealed class CampaignStageThreeFirstSideTests
         // Stage 2's own slots and runtimes are unchanged by the whole Stage 3 chain.
         Assert.Same(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault), f.AfterPostCombatPasses.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
         Assert.Same(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), f.AfterPostCombatPasses.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
-        Assert.Null(f.PreambleTerminal.CurrentThirdStageAssault);
+        Assert.Null(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault));
         // Once Stage 3's own chain finished no runtime is active (never the stale Stage 2 one).
         Assert.Null(f.AfterPostCombatPasses.CurrentRepeatAssault);
         // EVT-001: the retained events are the existing types and round-trip canonically.
@@ -370,7 +370,7 @@ public sealed class CampaignStageThreeFirstSideTests
         foreach (var session in cuts.Where(value => value.Pending is ThirdStageAssaultPending))
         {
             var result = CampaignExercises.Reconstruct(session);
-            Assert.True(result.IsVerified, "assault step " + session.CurrentThirdStageAssault!.Events.Count + ": " + result.FailureReason);
+            Assert.True(result.IsVerified, "assault step " + session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!.Events.Count + ": " + result.FailureReason);
             Assert.NotNull(result.EventStreamHash);
             Assert.Equal(CampaignCurrentEventSerializer.Serialize(session.CurrentHistory[^1], session.Context),
                 result.ReconstructedSnapshotBytes);
@@ -404,7 +404,7 @@ public sealed class CampaignStageThreeFirstSideTests
         for (var cursor = f.AfterPostCombatPasses; cursor.Pending is { } pending && pending.Predecessor is not null; cursor = pending.Predecessor)
             chain.Add(cursor);
         var target = chain.Single(value => value.Pending is ThirdStageCombatSelectionPending);
-        var rebuilt = TamperOwnRecord(target, nameof(ExerciseSession.CurrentThirdStageCombatDecision));
+        var rebuilt = TamperOwnRecord(target, "CurrentThirdStageCombatDecision");
         for (var index = chain.IndexOf(target) - 1; index >= 0; index--)
             rebuilt = Repoint(chain[index], rebuilt);
         var result = CampaignExercises.Reconstruct(rebuilt);
@@ -441,7 +441,7 @@ public sealed class CampaignStageThreeFirstSideTests
     private static ExerciseSession TamperAssaultLastEvent(ExerciseSession session)
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        var runtime = session.CurrentThirdStageAssault!;
+        var runtime = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)!;
         var last = runtime.Events[^1];
         var bytes = CampaignCurrentEventSerializer.Serialize(last, session.Context);
         for (var index = bytes.Length - 1; index >= 0; index--)
@@ -460,8 +460,7 @@ public sealed class CampaignStageThreeFirstSideTests
             var events = new List<object>(runtime.Events) { [runtime.Events.Count - 1] = replacement };
             eventsField.SetValue(runtimeClone, events);
             var clone = Clone(session);
-            typeof(ExerciseSession).GetProperty(nameof(ExerciseSession.CurrentThirdStageAssault), any)!
-                .SetValue(clone, runtimeClone);
+            SessionTamper.Set(clone, "CurrentThirdStageAssault", runtimeClone);
             return clone;
         }
         throw new InvalidOperationException("No one-byte flip of the Stage 3 assault event still deserializes.");
@@ -512,8 +511,7 @@ public sealed class CampaignStageThreeFirstSideTests
     private static ExerciseSession TamperOwnRecord(ExerciseSession session, string propertyName)
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        var property = typeof(ExerciseSession).GetProperty(propertyName, any)!;
-        var current = property.GetValue(session)!;
+        var current = SessionTamper.Get(session, propertyName)!;
         if (current is CampaignNativeSecondCombatDecisionStateV47 state)
         {
             // The retained V47 state wraps a byte-addressable Decision; flip one byte of it.
@@ -529,7 +527,7 @@ public sealed class CampaignStageThreeFirstSideTests
                 { continue; }
                 if (replacement.Equals(state.Decision)) continue;
                 var tamperedClone = Clone(session);
-                property.SetValue(tamperedClone, state with { Decision = replacement });
+                SessionTamper.Set(tamperedClone, propertyName, state with { Decision = replacement });
                 return tamperedClone;
             }
             throw new InvalidOperationException("No one-byte flip of the Stage 3 Combat Decision still deserializes.");
@@ -547,7 +545,7 @@ public sealed class CampaignStageThreeFirstSideTests
             catch (TargetInvocationException) { continue; }
             if (replacement is null || replacement.Equals(current)) continue;
             var clone = Clone(session);
-            property.SetValue(clone, replacement);
+            SessionTamper.Set(clone, propertyName, replacement);
             return clone;
         }
         throw new InvalidOperationException("No one-byte flip of " + propertyName + " still deserializes.");

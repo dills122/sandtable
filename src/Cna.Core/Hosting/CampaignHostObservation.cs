@@ -146,13 +146,13 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
         if (session.NativeReaction is { } reaction) return reaction.World;
         if (session.Pending is TurnBoundaryPending)
         {
-            return session.CurrentThirdStageSecondAssault?.Release?.World;
+            return session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;
         }
-        return AssaultWorld(session.CurrentThirdStageSecondAssault)
-            ?? session.CurrentThirdStageSecondCombatDecision?.World
-            ?? session.CurrentThirdStageSecondMoveWorld ?? session.CurrentThirdStageSecondReserveWorld
-            ?? AssaultWorld(session.CurrentThirdStageAssault) ?? session.CurrentThirdStageCombatDecision?.World
-            ?? session.CurrentThirdStageMoveWorld ?? session.CurrentThirdStageReserveWorld
+        return AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
+            ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)?.World
+            ?? session.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)
+            ?? AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)) ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)?.World
+            ?? session.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)
             ?? AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault))
             ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)?.World
             ?? session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)

@@ -94,14 +94,13 @@ public sealed partial class ExerciseSession
         CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
     {
         var successor = WithRetainedEvent(new CheckpointKey(slot, CheckpointMechanic.NativeReaction), campaignEvent, contacts, world);
-        // Stage 3 readers still own these World fields until S5d.
         switch (slot)
         {
             case CheckpointOccurrence.Second: break;
             case CheckpointOccurrence.StageEntry: break;
             case CheckpointOccurrence.StageEntrySecond: break;
-            case CheckpointOccurrence.ThirdStage: successor.CurrentThirdStageMoveWorld = world; break;
-            case CheckpointOccurrence.ThirdStageSecond: successor.CurrentThirdStageSecondMoveWorld = world; break;
+            case CheckpointOccurrence.ThirdStage: break;
+            case CheckpointOccurrence.ThirdStageSecond: break;
             default: throw new InvalidOperationException("Unsupported Reaction slot.");
         }
         return successor;

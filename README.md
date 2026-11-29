@@ -135,8 +135,9 @@ reconstruction payloads by a shared history-derived occurrence/mechanic key (S4)
 preamble, turn-boundary, successor-turn and native Reaction events in an immutable occurrence-keyed
 store. S5b moves the Stage 1 second-side family into that store, including the
 associated in-memory runtime state and World. S5c adds both Stage 2 role families, retaining
-their opening Move World separately from subsequent native Reaction updates. Stage 3 families,
-legacy tails, and direct runtime routing remain to migrate.
+their opening Move World separately from subsequent native Reaction updates. S5d migrates both
+Stage 3 role families using the same retained store. Legacy tails and direct runtime routing remain
+to migrate.
 
 The historical [October 24 baseline evidence matrix](docs/work/reviews/2026-10-24-rc-baseline-evidence.md)
 separates these paths from original P01 certification and remaining release gates.

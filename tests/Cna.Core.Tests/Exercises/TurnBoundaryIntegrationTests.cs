@@ -77,7 +77,7 @@ public sealed class TurnBoundaryIntegrationTests
         Assert.Equal(4, orders.Count);
         Assert.Equal(repair.ToOrder(), orders.Single(order => order.GameTurn == initialTurn + 1 && order.OperationStage == 1));
         Assert.Equal(terminalPass.WorldHash, CampaignNativeCombatPaidWorldV22.Hash(world));
-        Assert.Same(lastInitial.CurrentThirdStageSecondAssault!.Release!.World, world);
+        Assert.Same(lastInitial.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)!.Release!.World, world);
         var (reserve, rolled) = CampaignNativeSecondReserveV43.Create(repair, world, boundary[^1].Session.Context,
             orders, repair.FirstSide, null, initialTurn + 1, repair.StateVersion);
         Assert.Equal(CampaignNativeSecondReserveV43.LedgerRolloverContractVersion, reserve.ContractVersion);
@@ -178,8 +178,8 @@ public sealed class TurnBoundaryIntegrationTests
         {
             (2, false) => session.WithStageEntryEvent(CheckpointOccurrence.StageEntry, candidate, contacts, projected),
             (2, true) => session.WithStageEntryEvent(CheckpointOccurrence.StageEntrySecond, candidate, contacts, projected),
-            (3, false) => session.WithThirdStageMove(candidate, projected, contacts),
-            _ => session.WithThirdStageSecondMove(candidate, projected, contacts),
+            (3, false) => session.WithThirdStageEvent(CheckpointOccurrence.ThirdStage, candidate, contacts, projected),
+            _ => session.WithThirdStageEvent(CheckpointOccurrence.ThirdStageSecond, candidate, contacts, projected),
         };
         Assert.True(CampaignExercises.Reconstruct(detached).IsVerified);
         var accepted = (stage, second) switch
@@ -214,7 +214,7 @@ public sealed class TurnBoundaryIntegrationTests
         foreach (var stage in new[] { 2, 3 })
         {
             var fresh = samples.Single(s => s.Label == $"op{stage}.first.reserve").Session;
-            var world = stage == 2 ? fresh.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)! : fresh.CurrentThirdStageReserveWorld!;
+            var world = stage == 2 ? fresh.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)! : fresh.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)!;
             Assert.All(world.Elements, element =>
             {
                 Assert.Equal(1, element.OperationalState.LedgerGameTurn);
@@ -228,12 +228,12 @@ public sealed class TurnBoundaryIntegrationTests
             var cut = stage == 2 ? CampaignExercises.QueryStageEntryMovementCut(fresh, reserve.Side, movement.ElementId)
                 : CampaignExercises.QueryThirdStageMovementCut(fresh, reserve.Side, movement.ElementId);
             Assert.NotEmpty(cut.MovementOffers);
-            var spent = stage == 2 ? move.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)! : move.CurrentThirdStageMoveWorld!;
+            var spent = stage == 2 ? move.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)! : move.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move)!;
             var state = spent.Elements.Single(element => element.ElementId == movement.ElementId).OperationalState;
             Assert.Equal(stage, state.LedgerOperationStage);
             Assert.True(state.CapabilityPointsExpended > CapabilityPointAmount.Zero);
             var second = samples.Single(s => s.Label == $"op{stage}.second.reserve").Session;
-            var secondWorld = stage == 2 ? second.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)! : second.CurrentThirdStageSecondReserveWorld!;
+            var secondWorld = stage == 2 ? second.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)! : second.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)!;
             Assert.Equal(CampaignNativeSecondReserveV43.CurrentContractVersion,
                 Assert.IsType<CampaignNativeSecondReserveV43>(second.CurrentHistory[^1]).ContractVersion);
             Assert.Equal(state.CapabilityPointsExpended,
