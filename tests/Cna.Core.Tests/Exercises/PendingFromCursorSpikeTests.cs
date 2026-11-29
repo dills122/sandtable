@@ -4,6 +4,7 @@ using System.Text;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
@@ -142,7 +143,7 @@ public sealed class PendingFromCursorSpikeTests
         // NoAttack: no-attack completion also installs the Assault runtime, whose Events
         // are non-empty, and the Assault arm is checked first -> never observable.
         // NativeReaction: an overlay derived from the last V44/V59/V60, not from the catalog cursor.
-        "NativeReactionPending",
+        "NativeReactionPending", "TurnSuccessorPending",
         "SecondNoAttackPending", "StageEntryNoAttackPending", "StageEntrySecondNoAttackPending", "ThirdStageNoAttackPending", "ThirdStageSecondNoAttackPending",
     ];
 
@@ -162,6 +163,13 @@ public sealed class PendingFromCursorSpikeTests
             .Count(p => p.Name.StartsWith("Current", StringComparison.Ordinal)
                 && p.PropertyType.Name.StartsWith("CampaignNative", StringComparison.Ordinal)
                 && p.GetValue(session) is not null);
+        // S5 moved the old parallel fields into exact occurrence slots. Count the
+        // surviving legacy fields and retained payloads, not just reflected properties.
+        nonNull += (from occurrence in Enum.GetValues<CheckpointOccurrence>()
+                    from mechanic in Enum.GetValues<CheckpointMechanic>()
+                    let retained = session.RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))
+                    where retained?.Event is not null || retained?.State is not null
+                    select retained).Count();
         samples.Add(new Sample(label, pending, position, nonNull, CampaignGameTurn.CurrentGameTurn(session)));
     }
 
@@ -182,7 +190,7 @@ public sealed class PendingFromCursorSpikeTests
 
         Assert.Empty(mismatches.Select(m => $"{m.sample.Label}: actual={m.sample.Pending} derived={m.derived}"));
         Assert.True(rows.Count > 50);
-        // Staleness really was exercised: many states carry >1 never-reset Current* fields.
+        // Staleness really was exercised: many states carry multiple retained occurrence payloads.
         Assert.Contains(rows, r => r.sample.NonNullCurrentFields >= 5 && r.derived == r.sample.Pending);
     }
 
@@ -219,7 +227,7 @@ public sealed class PendingFromCursorSpikeTests
     {
         var subtypes = typeof(PendingDecision).Assembly.GetTypes()
             .Where(t => t.BaseType == typeof(PendingDecision)).Select(t => t.Name).Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(51, subtypes.Count); // 29 + 6 Stage 3 preamble + 7 per Stage 3 acting side + 1 native Reaction.
+        Assert.Equal(52, subtypes.Count); // 29 + 6 Stage 3 preamble + 7 per Stage 3 acting side + 1 native Reaction + 1 successor-turn head.
 
         var turn = Cna1979LandSequenceV4.CreateTurn(1);
         var later = Cna1979LandSequenceV4.CreateTurn(2);
@@ -282,21 +290,21 @@ public sealed class PendingFromCursorSpikeTests
         session = declared.SuccessorSession!;
         Rec("op2.initiative-declaration", session);
 
-        var weather = CampaignNativeWeatherDeterminationV50.Create(session.CurrentInitiativeDeclaration!,
+        var weather = CampaignNativeWeatherDeterminationV50.Create(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!,
             session.CurrentSnapshot.RandomState, gameTurn, session.CurrentContacts.AuthorityVersion);
-        session = session.WithStageEntryWeather(weather, session.CurrentContacts.AdvanceWeatherDetermination(weather));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, weather, session.CurrentContacts.AdvanceWeatherDetermination(weather));
         Rec("op2.weather", session);
         var org = CampaignNativeNoObligationOrganizationV51.Create(weather, weather.StateVersion);
-        session = session.WithNoObligationOrganization(org, session.CurrentContacts.AdvanceNoObligationOrganization(org));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, org, session.CurrentContacts.AdvanceNoObligationOrganization(org));
         Rec("op2.organization", session);
         var convoy = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(org, session.Context, org.StateVersion);
-        session = session.WithNoObligationNavalConvoyArrival(convoy, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoy));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, convoy, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoy));
         Rec("op2.naval-convoy-arrival", session);
         var assign = CampaignNativeNoObligationFleetAssignmentV53.Create(convoy, convoy.StateVersion);
-        session = session.WithNoObligationFleetAssignment(assign, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, assign, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign));
         Rec("op2.fleet-assignment", session);
         var repair = CampaignNativeNoObligationFleetRepairV54.Create(assign, assign.StateVersion);
-        session = session.WithNoObligationFleetRepair(repair, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, repair, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair));
         Rec("op2.fleet-repair", session);
 
         session = CloseOutStageEntrySide(session, holderAud, holderEl, isSecondSide: false);
@@ -304,27 +312,27 @@ public sealed class PendingFromCursorSpikeTests
 
         // Stage 3 preamble (retained by #570), same construction as
         // CampaignStageThreeEntryVerificationTests.
-        var terminal = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var terminal = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var declared3 = CampaignNativeInitiativeDeclarationV49.Create(terminal, holder, actFirst: false, gameTurn, terminal.StateVersion);
-        session = session.WithThirdStageInitiativeDeclaration(declared3, session.CurrentContacts.AdvanceInitiativeDeclaration(declared3));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, declared3, session.CurrentContacts.AdvanceInitiativeDeclaration(declared3));
         Rec("op3.initiative-declaration", session);
         var initialRandom = session.CurrentSnapshot.RandomState;
         var random = new RandomStreamState(initialRandom.ContractVersion, initialRandom.AlgorithmId,
             initialRandom.Seed, weather.ResultRandomCursor);
         var weather3 = CampaignNativeWeatherDeterminationV50.Create(declared3, random, gameTurn, session.CurrentContacts.AuthorityVersion);
-        session = session.WithThirdStageWeather(weather3, session.CurrentContacts.AdvanceWeatherDetermination(weather3));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, weather3, session.CurrentContacts.AdvanceWeatherDetermination(weather3));
         Rec("op3.weather", session);
         var org3 = CampaignNativeNoObligationOrganizationV51.Create(weather3, weather3.StateVersion);
-        session = session.WithThirdStageNoObligationOrganization(org3, session.CurrentContacts.AdvanceNoObligationOrganization(org3));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, org3, session.CurrentContacts.AdvanceNoObligationOrganization(org3));
         Rec("op3.organization", session);
         var arrival3 = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(org3, session.Context, org3.StateVersion);
-        session = session.WithThirdStageNoObligationNavalConvoyArrival(arrival3, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(arrival3));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, arrival3, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(arrival3));
         Rec("op3.naval-convoy-arrival", session);
         var assign3 = CampaignNativeNoObligationFleetAssignmentV53.Create(arrival3, arrival3.StateVersion);
-        session = session.WithThirdStageNoObligationFleetAssignment(assign3, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign3));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, assign3, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign3));
         Rec("op3.fleet-assignment", session);
         var repair3 = CampaignNativeNoObligationFleetRepairV54.Create(assign3, assign3.StateVersion);
-        session = session.WithThirdStageNoObligationFleetRepair(repair3, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair3));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, repair3, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair3));
         Rec("op3.fleet-repair", session);
     }
 

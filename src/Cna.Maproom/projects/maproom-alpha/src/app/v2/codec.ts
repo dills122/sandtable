@@ -2,8 +2,10 @@ import {
   Audience,
   ActionOutcome,
   CampaignV2Error,
+  DiscoveredOpening,
   JsonValue,
   OpeningKindsView,
+  ObservationView,
   OpeningView,
   SeatCredential,
   SeatGrant,
@@ -80,6 +82,102 @@ export function parseSeatResponse(raw: unknown): SeatCredential {
   const o = obj(raw, 'seat response');
   version(o);
   return seatShape(o['credential'], 'credential');
+}
+
+export function parseDiscoveredOpenings(
+  raw: unknown,
+  credential: SeatCredential,
+): readonly DiscoveredOpening[] {
+  const o = obj(raw, 'open discovery response');
+  version(o);
+  if (
+    str(o, 'campaignId') !== credential.campaignId ||
+    audience(o, 'audience') !== credential.audience
+  )
+    return fail('discovery identity');
+  const entries = o['open'];
+  if (!Array.isArray(entries) || entries.length > MAX_REFS) return fail('open');
+  return entries.map((rawEntry) => {
+    const entry = obj(rawEntry, 'open entry');
+    const ids = entry['actingElementIds'];
+    const unsupported = entry['ruleNotImplemented'];
+    if (
+      !Array.isArray(ids) ||
+      ids.length > MAX_REFS ||
+      ids.some((id) => typeof id !== 'string' || !id || id.length > 4096) ||
+      typeof unsupported !== 'boolean'
+    )
+      return fail('open entry');
+    return {
+      openingStage: str(entry, 'openingStage'),
+      actionStage: str(entry, 'actionStage'),
+      actingElementIds: ids as string[],
+      ruleNotImplemented: unsupported,
+    };
+  });
+}
+
+export function parseObservation(raw: unknown, credential: SeatCredential): ObservationView {
+  const o = obj(raw, 'observation');
+  version(o);
+  const campaignId = str(o, 'campaignId');
+  const seat = audience(o, 'audience');
+  if (campaignId !== credential.campaignId || seat !== credential.audience)
+    return fail('observation identity');
+  const observationRevision = str(o, 'observationRevision');
+  if (!/^[a-f0-9]{64}$/.test(observationRevision)) return fail('observation revision');
+  const worldAvailable = o['worldAvailable'];
+  if (typeof worldAvailable !== 'boolean') return fail('worldAvailable');
+  const rawPosition = o['position'];
+  const p = rawPosition === null ? null : obj(rawPosition, 'position');
+  const position = p
+    ? {
+        gameTurn: int(p, 'gameTurn'),
+        operationStage: int(p, 'operationStage'),
+        positionId: str(p, 'positionId'),
+        activeSide: p['activeSide'] === null ? null : audience(p, 'activeSide'),
+      }
+    : null;
+  if (position && (position.gameTurn < 0 || position.operationStage < 0)) return fail('position');
+  const deadline = o['deadline'] === null ? null : int(o, 'deadline');
+  if (deadline !== null && (deadline < 1 || deadline > 8.64e15)) return fail('deadline');
+  const own = o['ownElements'];
+  const locations = o['visibleLocations'];
+  if (
+    !Array.isArray(own) ||
+    own.length > 4096 ||
+    !Array.isArray(locations) ||
+    locations.length > 4096
+  )
+    return fail('observation world');
+  if (!worldAvailable && (own.length || locations.length)) return fail('unavailable world');
+  const ownElements = own.map((rawElement) => {
+    const element = obj(rawElement, 'own element');
+    return {
+      elementId: str(element, 'elementId'),
+      currentLocationId: str(element, 'currentLocationId'),
+      displayLabel: str(element, 'displayLabel'),
+    };
+  });
+  const visibleLocations = locations.map((rawLocation) => {
+    const location = obj(rawLocation, 'visible location');
+    return { locationId: str(location, 'locationId'), label: str(location, 'label') };
+  });
+  if (
+    new Set(ownElements.map((e) => e.elementId)).size !== ownElements.length ||
+    new Set(visibleLocations.map((l) => l.locationId)).size !== visibleLocations.length
+  )
+    return fail('observation duplicate identities');
+  return {
+    campaignId,
+    audience: seat,
+    observationRevision,
+    position,
+    deadline,
+    worldAvailable,
+    ownElements,
+    visibleLocations,
+  };
 }
 
 export function parseOpeningKinds(raw: unknown): OpeningKindsView {

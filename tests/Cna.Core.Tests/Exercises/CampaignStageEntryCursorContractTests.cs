@@ -3,6 +3,7 @@ using System.Text;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -31,11 +32,11 @@ public sealed class CampaignStageEntryCursorContractTests
         session = SubmitFinishWithoutAttack(session, stage1FirstAudience, stage1FirstElementId,
             CampaignExercises.CompleteNativeCombatNoAttack);
         session = FinishCycleThroughPostCombatPasses(session, stage1FirstAudience);
-        Assert.Null(session.CurrentSecondAssault);
+        Assert.Null(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
 
         session = CloseOutSecondSideChain(session, stage1SecondAudience, stage1SecondElementId);
-        Assert.NotNull(session.CurrentSecondAssault);
-        Assert.True(session.CurrentSecondAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
         Assert.Equal("land.position.operation-2.initiative-declaration",
             CampaignExercises.QueryCheckpoint(session).PositionId);
 
@@ -51,9 +52,9 @@ public sealed class CampaignStageEntryCursorContractTests
 
         var wrongHolder = holder == LandSide.Axis ? LandSide.Commonwealth : LandSide.Axis;
         var wrongDeclaration = CampaignNativeInitiativeDeclarationV49.Create(
-            session.CurrentSecondAssault!.PostCombatPasses[^1], wrongHolder, actFirst: true,
+            session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!.PostCombatPasses[^1], wrongHolder, actFirst: true,
             gameTurn, session.CurrentContacts.AuthorityVersion);
-        var tamperedDeclaration = session.WithInitiativeDeclaration(wrongDeclaration,
+        var tamperedDeclaration = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, wrongDeclaration,
             session.CurrentContacts.AdvanceInitiativeDeclaration(wrongDeclaration));
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory,
             CampaignExercises.Reconstruct(tamperedDeclaration).FailureReason);
@@ -62,15 +63,15 @@ public sealed class CampaignStageEntryCursorContractTests
             session, holderAudience, Hash("stage2-initiative-declaration"), actFirst: true);
         Assert.True(declareResult.IsAccepted, declareResult.RejectionReason.ToString());
         session = declareResult.SuccessorSession!;
-        Assert.Equal(2, session.CurrentInitiativeDeclaration!.OperationStage);
+        Assert.Equal(2, session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!.OperationStage);
 
         var stageTwoInitiative = session;
         var initialRandom = session.CurrentSnapshot.RandomState;
         var wrongCursor = new RandomStreamState(initialRandom.ContractVersion, initialRandom.AlgorithmId,
             initialRandom.Seed, initialRandom.NextByteCursor + 1);
-        var wrongWeather = CampaignNativeWeatherDeterminationV50.Create(session.CurrentInitiativeDeclaration!,
+        var wrongWeather = CampaignNativeWeatherDeterminationV50.Create(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!,
             wrongCursor, gameTurn, session.CurrentContacts.AuthorityVersion);
-        var tamperedWeather = session.WithStageEntryWeather(wrongWeather,
+        var tamperedWeather = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, wrongWeather,
             session.CurrentContacts.AdvanceWeatherDetermination(wrongWeather));
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory,
             CampaignExercises.Reconstruct(tamperedWeather).FailureReason);
@@ -78,44 +79,44 @@ public sealed class CampaignStageEntryCursorContractTests
         var weatherResult = CampaignExercises.CompleteStageEntryWeather(session);
         Assert.True(weatherResult.IsAccepted, weatherResult.RejectionReason.ToString());
         session = weatherResult.SuccessorSession!;
-        var weather = session.CurrentStageEntryWeather!;
+        var weather = session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)!;
         Assert.Equal(initialRandom.NextByteCursor, weather.PriorRandomCursor);
-        Assert.Same(stageTwoInitiative, session.StageEntryWeatherPredecessor);
+        Assert.Same(stageTwoInitiative, session.RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather));
         Assert.True(CampaignExercises.Reconstruct(session).IsVerified);
         Assert.False(CampaignExercises.CompleteStageEntryWeather(session).IsAccepted);
 
         var organization = CampaignNativeNoObligationOrganizationV51.Create(weather, weather.StateVersion);
-        session = session.WithNoObligationOrganization(organization,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, organization,
             session.CurrentContacts.AdvanceNoObligationOrganization(organization));
 
         var convoyArrival = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(organization,
             session.Context, organization.StateVersion);
-        session = session.WithNoObligationNavalConvoyArrival(convoyArrival,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, convoyArrival,
             session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoyArrival));
 
         var fleetAssignment = CampaignNativeNoObligationFleetAssignmentV53.Create(
             convoyArrival, convoyArrival.StateVersion);
-        session = session.WithNoObligationFleetAssignment(fleetAssignment,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, fleetAssignment,
             session.CurrentContacts.AdvanceNoObligationFleetAssignment(fleetAssignment));
 
         var fleetRepair = CampaignNativeNoObligationFleetRepairV54.Create(fleetAssignment, fleetAssignment.StateVersion);
-        session = session.WithNoObligationFleetRepair(fleetRepair,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, fleetRepair,
             session.CurrentContacts.AdvanceNoObligationFleetRepair(fleetRepair));
         Assert.Equal(2, fleetRepair.ToOrder().OperationStage);
 
         session = CloseOutStageEntrySide(session, holderAudience, holderElementId, isSecondSide: false);
-        Assert.NotNull(session.CurrentStageEntryAssault);
-        Assert.True(session.CurrentStageEntryAssault!.PostCombatPasses.Count > 0);
-        Assert.Equal(weather.ResultRandomCursor, session.CurrentStageEntryCombatDecision!.RandomState.NextByteCursor);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
+        Assert.Equal(weather.ResultRandomCursor, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!.RandomState.NextByteCursor);
         Assert.Equal(weather.ResultRandomCursor, ExerciseSession.SecondAssaultFrame(
-            session.CurrentStageEntryCombatDecision, session.CurrentSnapshot, session.CurrentHistory).RandomState.NextByteCursor);
+            session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!, session.CurrentSnapshot, session.CurrentHistory).RandomState.NextByteCursor);
 
         session = CloseOutStageEntrySide(session, otherAudience, otherElementId, isSecondSide: true);
-        Assert.NotNull(session.CurrentStageEntrySecondAssault);
-        Assert.True(session.CurrentStageEntrySecondAssault!.PostCombatPasses.Count > 0);
-        Assert.Equal(weather.ResultRandomCursor, session.CurrentStageEntrySecondCombatDecision!.RandomState.NextByteCursor);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
+        Assert.Equal(weather.ResultRandomCursor, session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)!.RandomState.NextByteCursor);
 
-        var realPredecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var realPredecessor = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var predecessorPosition = Cna1979LandSequenceV4.CreateTurn(gameTurn)
             .Single(value => value.PositionId == realPredecessor.PositionId);
         Assert.Equal(2, predecessorPosition.OperationStage);
@@ -137,12 +138,12 @@ public sealed class CampaignStageEntryCursorContractTests
         var stageTwoTerminal = session;
         var wrongThirdDeclaration = CampaignNativeInitiativeDeclarationV49.Create(
             realPredecessor, wrongHolder, actFirst: false, gameTurn, realPredecessor.StateVersion);
-        var tamperedThirdDeclaration = session.WithThirdStageInitiativeDeclaration(wrongThirdDeclaration,
+        var tamperedThirdDeclaration = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, wrongThirdDeclaration,
             session.CurrentContacts.AdvanceInitiativeDeclaration(wrongThirdDeclaration));
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory,
             CampaignExercises.Reconstruct(tamperedThirdDeclaration).FailureReason);
         Assert.True(CampaignExercises.Reconstruct(stageTwoTerminal).IsVerified, "Stage 2 terminal did not replay.");
-        session = session.WithThirdStageInitiativeDeclaration(stageThreeDeclared,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, stageThreeDeclared,
             session.CurrentContacts.AdvanceInitiativeDeclaration(stageThreeDeclared));
         Assert.True(CampaignExercises.Reconstruct(session).IsVerified);
 
@@ -150,7 +151,7 @@ public sealed class CampaignStageEntryCursorContractTests
             initialRandom.Seed, weather.ResultRandomCursor + 1);
         var wrongThirdWeather = CampaignNativeWeatherDeterminationV50.Create(stageThreeDeclared,
             wrongThirdCursor, gameTurn, session.CurrentContacts.AuthorityVersion);
-        var tamperedThirdWeather = session.WithThirdStageWeather(wrongThirdWeather,
+        var tamperedThirdWeather = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, wrongThirdWeather,
             session.CurrentContacts.AdvanceWeatherDetermination(wrongThirdWeather));
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory,
             CampaignExercises.Reconstruct(tamperedThirdWeather).FailureReason);
@@ -159,9 +160,9 @@ public sealed class CampaignStageEntryCursorContractTests
         var thirdWeatherResult = CampaignExercises.CompleteStageEntryWeather(session);
         Assert.True(thirdWeatherResult.IsAccepted, thirdWeatherResult.RejectionReason.ToString());
         session = thirdWeatherResult.SuccessorSession!;
-        var thirdWeather = session.CurrentThirdStageWeather!;
+        var thirdWeather = session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)!;
         Assert.Equal(weather.ResultRandomCursor, thirdWeather.PriorRandomCursor);
-        Assert.Same(predecessor, session.ThirdStageWeatherPredecessor);
+        Assert.Same(predecessor, session.RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather));
         Assert.False(CampaignExercises.CompleteStageEntryWeather(session).IsAccepted);
 
         var reconstructed = CampaignExercises.Reconstruct(session);

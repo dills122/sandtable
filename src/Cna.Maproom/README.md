@@ -45,11 +45,70 @@ that renders any opening from its `visibleCut` and public action refs. `hot-seat
 between two seats: a neutral hand-off screen separates them, and the prior seat's decisions, outcome,
 errors and live-region text are destroyed before it renders. Credentials live in memory only (no
 storage, cookies or URL), and a reply that lands after a hand-off is discarded. Setup is operator
-driven: paste the two seat credentials (the Local Campaign Simulator prints them) or supply the
-operator secret. Run `npm run start:connected` against a Development host, then open `/hot-seat`.
-The Host has no "which opening is open for me" endpoint, so "Find my decisions" probes the seat-level
-gameplay stages on an explicit click (opening queries write durable state on the Host); unit stages
-need an acting unit id.
+driven: from the repository root, `scripts/demo.sh` launches the real Development
+Host with disposable PostgreSQL, prepares a fresh synthetic campaign, redeems both
+seats, and serves this route at `http://127.0.0.1:4300/hot-seat`. Paste the two
+seat credentials privately; alternatively enter a campaign ID and operator secret
+for an existing host. No credentials appear in URLs or browser storage.
+**Find my decisions** calls the read-only owner discovery endpoint, then queries
+only the advertised openings and acting elements. No unit ID guessing is required.
+An unsupported discovery is shown as a warning, not mistaken for an empty seat.
+Recheck discovery after a choice or pass the device if there is no opening for
+this seat. The generic forms are not a complete custom game interface, and
+A continuous connected Playwright run against the actual Development
+Host reached the open Turn 2 Reserve checkpoint after 60 owner submissions.
+Automatic system positions are resolved by the Host, not by the browser.
+This checks one supported synthetic path; other legal branches may still
+be unsupported. The fixture
+workspace and the v1 connected read mode remain separate from this lane.
+
+### Real demo verification (opt-in)
+
+In terminal 1, from the repository root:
+
+```sh
+scripts/demo.sh --credentials-file /tmp/maproom-demo-seat-credentials.jsonl
+```
+
+In terminal 2, once the launcher reports readiness:
+
+```sh
+cd src/Cna.Maproom
+npx playwright install chromium
+MAPROOM_DEMO_CREDENTIAL_FILE=/tmp/maproom-demo-seat-credentials.jsonl npm run test:e2e:demo
+```
+
+Use a new absolute path per launch. The private file is mode 0600, contains both
+fresh seat credentials, and is removed when the launcher stops. The connected
+test is separate from ordinary PR Playwright runs and executes nightly/on demand
+in the Maproom live demo workflow. It drives owner choices through the UI and
+stops before submitting the open next-turn Reserve choice. Video is collected in
+`test-results/demo`; credential setup is masked and traces disabled (request
+bodies contain bearer credentials). Do not record the setup terminal.
+
+Interactive launch prints the one-run operator secret privately. To renew
+expired or rejected seats, end the browser session, enter the same campaign ID
+and operator secret in operator setup, then issue both seats again. The seat
+expiry and any exposed decision deadline are displayed in local time; the Host
+still determines actual expiry/timeout. Refresh discovery after a choice or timeout.
+
+### State-of-play scope
+
+The read-only panel uses `POST /api/v2/campaigns/{campaignId}/observation` (T6),
+with the existing seat credential, after explicit discovery and accepted
+receipts. The typed client validates campaign/seat identity, revision and
+shape; hand-off removes the previous seat's observation. It displays current
+turn, operation stage, active side, position, own elements/locations and
+deadline when the Host exposes them. If the observation fails without a seat
+authorization error, opening-specific facts remain available and are labelled
+as such. Missing data is never inferred from proposed choices.
+
+The T6 observation is coordinate-free: it includes visible location IDs,
+labels, topology, own-element locations and audience-safe contact summaries,
+but no stable tile coordinates. Maproom retains only the panel fields. A map
+would require audience-safe stable map coordinates in the observation; no
+decorative or guessed positions are substituted. No Host route or hidden-state
+projection is changed by this UI integration.
 
 ## Project boundaries
 

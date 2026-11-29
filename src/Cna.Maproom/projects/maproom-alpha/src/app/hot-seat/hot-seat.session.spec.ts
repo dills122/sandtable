@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
-import { CampaignV2Error, OpeningView, SeatCredential } from '../v2/types';
+import { CampaignV2Error, ObservationView, OpeningView, SeatCredential } from '../v2/types';
 import { HotSeatSession } from './hot-seat.session';
 
 const cred = (audience: 'axis' | 'commonwealth'): SeatCredential => ({
@@ -26,6 +26,41 @@ class FakeClient {
   gate: Promise<void> | undefined;
   open: Record<string, OpeningView> = {};
   submitted: string[] = [];
+  discoveries: string[] = [];
+  observations: string[] = [];
+  observationGate: Promise<void> | undefined;
+  async queryObservation(c: SeatCredential): Promise<ObservationView> {
+    this.observations.push(c.audience);
+    await this.observationGate;
+    return {
+      campaignId: c.campaignId,
+      audience: c.audience,
+      observationRevision: 'a'.repeat(64),
+      position: {
+        gameTurn: 1,
+        operationStage: 1,
+        positionId: 'mock-position',
+        activeSide: c.audience,
+      },
+      worldAvailable: false,
+      deadline: null,
+      ownElements: [],
+      visibleLocations: [],
+    };
+  }
+
+  async discoverOpenings(c: SeatCredential) {
+    this.discoveries.push(c.audience);
+    await this.gate;
+    return Object.values(this.open)
+      .filter((o) => o.audience === c.audience)
+      .map((o) => ({
+        openingStage: o.stage,
+        actionStage: o.stage,
+        actingElementIds: [o.actingElementId],
+        ruleNotImplemented: false,
+      }));
+  }
   async queryOpening(c: SeatCredential, stage: string): Promise<OpeningView> {
     this.queries.push({ audience: c.audience, stage });
     await this.gate;
@@ -61,15 +96,52 @@ describe('HotSeatSession', () => {
     expect(session.phase()).toBe('seat');
   });
 
-  it('clears the typed unit id on hand-off and reset', () => {
+  it('reads current observation even for empty discovery, and wipes it on hand-off', async () => {
     session.configure(cred('axis'), cred('commonwealth'));
     session.reveal();
-    session.unitId.set('axis-infantry');
+    await session.findDecisions();
+    expect(session.observation()?.audience).toBe('axis');
+    expect(client.observations).toEqual(['axis']);
     session.handoffTo('commonwealth');
-    expect(session.unitId()).toBe('');
-    session.unitId.set('x');
-    session.reset();
-    expect(session.unitId()).toBe('');
+    expect(session.observation()).toBeNull();
+  });
+
+  it('discards a late observation arriving after a hand-off', async () => {
+    let release!: () => void;
+    client.observationGate = new Promise<void>((resolve) => (release = resolve));
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    const pending = session.findDecisions();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(client.observations).toEqual(['axis']);
+    session.handoffTo('commonwealth');
+    release();
+    await pending;
+    expect(session.observation()).toBeNull();
+  });
+
+  it('refreshes observation after an accepted owner receipt', async () => {
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order');
+    expect(client.observations).toEqual(['axis', 'axis']);
+    expect(session.observation()?.audience).toBe('axis');
+  });
+
+  it('keeps opening-specific facts when the observation contract is unavailable', async () => {
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
+    client.queryObservation = async () => {
+      throw new CampaignV2Error('bad observation');
+    };
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    expect(session.observation()).toBeNull();
+    expect(session.openings()).toHaveLength(1);
+    expect(session.observationError()).toContain('Current observation unavailable');
   });
 
   it('rejects mismatched credentials', () => {
@@ -80,17 +152,50 @@ describe('HotSeatSession', () => {
     expect(session.phase()).toBe('setup');
   });
 
-  it('finds decisions for the active seat only and skips unit stages without a unit id', async () => {
+  it('uses only advertised elements of the active seat', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'act-first');
+    client.open['commonwealth:movement'] = opening('commonwealth', 'movement', 'choice');
     session.configure(cred('axis'), cred('commonwealth'));
     session.reveal();
     await session.findDecisions();
     expect(session.openings().map((f) => f.opening.stage)).toEqual(['initiative-order']);
-    expect(client.queries.every((q) => q.audience === 'axis')).toBe(true);
-    expect(client.queries.some((q) => q.stage === 'movement')).toBe(false);
-    expect(client.queries.some((q) => q.stage.startsWith('source-'))).toBe(false);
-    await session.findDecisions('axis-infantry');
-    expect(client.queries.some((q) => q.stage === 'movement')).toBe(true);
+    expect(client.discoveries).toEqual(['axis']);
+    expect(client.queries).toEqual([{ audience: 'axis', stage: 'initiative-order' }]);
+  });
+
+  it('does not probe unsupported entries and clears their notice on hand-off', async () => {
+    client.discoverOpenings = async () => [
+      {
+        openingStage: 'future-opening',
+        actionStage: 'future-action',
+        actingElementIds: [],
+        ruleNotImplemented: true,
+      },
+    ];
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    expect(session.unsupported()).toEqual(['Future opening']);
+    expect(client.queries).toEqual([]);
+    session.handoffTo('commonwealth');
+    expect(session.unsupported()).toEqual([]);
+  });
+
+  it('uses the host action-stage mapping for an advertised element', async () => {
+    const seatOpening = opening('axis', 'example', 'choice');
+    client.discoverOpenings = async () => [
+      {
+        openingStage: 'example',
+        actionStage: 'example-submit',
+        actingElementIds: ['example'],
+        ruleNotImplemented: false,
+      },
+    ];
+    client.open['axis:example'] = seatOpening;
+    session.configure(cred('axis'), cred('commonwealth'));
+    session.reveal();
+    await session.findDecisions();
+    expect(session.openings()[0].entry.actionStage).toBe('example-submit');
   });
 
   it('destroys the prior seat decisions, outcome and error on hand-off', async () => {
@@ -109,7 +214,7 @@ describe('HotSeatSession', () => {
     session.reveal();
     await session.findDecisions();
     expect(session.openings()).toEqual([]);
-    expect(client.queries.filter((q) => q.audience === 'commonwealth').length).toBeGreaterThan(0);
+    expect(client.discoveries).toContain('commonwealth');
   });
 
   it('discards a lookup reply that lands after the hand-off', async () => {
@@ -162,8 +267,27 @@ describe('HotSeatSession', () => {
     expect(session.seat()).toBeNull();
   });
 
+  it('shows expiry only for the confirmed seat and clears state on unauthorized submission', async () => {
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
+    session.configure(cred('axis'), cred('commonwealth'));
+    expect(session.seatExpiresAt()).toBeNull();
+    session.reveal();
+    expect(session.seatExpiresAt()).toBe(1);
+    await session.findDecisions();
+    client.submitAction = async () => {
+      throw new CampaignV2Error('unauthorized', 401);
+    };
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order');
+    expect(session.openings()).toEqual([]);
+    expect(session.outcome()).toBeNull();
+    expect(session.error()).toContain('re-issue credentials');
+    expect(session.observation()).toBeNull();
+    session.handoffTo('commonwealth');
+    expect(session.seatExpiresAt()).toBeNull();
+  });
+
   it('turns a host failure into a short audience-safe error', async () => {
-    client.queryOpening = async () => {
+    client.discoverOpenings = async () => {
       throw new CampaignV2Error(
         'Host rejected the request (401 unauthorized).',
         401,

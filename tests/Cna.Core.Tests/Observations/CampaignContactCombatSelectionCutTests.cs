@@ -4,6 +4,7 @@ using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Content;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Observations;
 using Cna.Core.Randomness;
@@ -650,7 +651,7 @@ public sealed class CampaignContactCombatSelectionCutTests
             reserveCut.PositionId, otherOwner, reserveDraft.PrivateActionIds[0]);
         var designated = CampaignHostAdapter.SubmitSecondReserve(phaseSession, reserveCommand);
         Assert.True(designated.IsAccepted, designated.RejectionReason.ToString());
-        Assert.Equal(CampaignElementReserveStatus.ReserveI, designated.SuccessorSession!.CurrentSecondReserveWorld!
+        Assert.Equal(CampaignElementReserveStatus.ReserveI, designated.SuccessorSession!.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)!
             .Elements.Single(value => value.ElementId == reserveElement).ReserveStatus);
         Assert.False(CampaignHostAdapter.SubmitSecondReserve(designated.SuccessorSession, reserveCommand).IsAccepted);
         var finishReserve = CampaignHostAdapter.QuerySecondReserveOwnerDraft(designated.SuccessorSession, otherOwner);
@@ -680,7 +681,7 @@ public sealed class CampaignContactCombatSelectionCutTests
         var secondMoved = CampaignHostAdapter.SubmitSecondMovement(noReserve.SuccessorSession!, secondMoveCommand, reserveElement);
         Assert.True(secondMoved.IsAccepted, secondMoved.RejectionReason.ToString());
         Assert.Equal(44, CampaignExercises.QueryCheckpoint(secondMoved.SuccessorSession!).ContractVersion);
-        Assert.Null(secondMoved.SuccessorSession!.CurrentSecondMove!.ReactionWindow);
+        Assert.Null(secondMoved.SuccessorSession!.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.Second, CheckpointMechanic.Move)!.ReactionWindow);
         Assert.Empty(CampaignHostAdapter.QuerySecondMovementOwnerDraft(
             secondMoved.SuccessorSession, otherOwner, reserveElement).PrivateActionIds);
         Assert.Equal(CampaignCurrentEventSerializer.Serialize(CampaignCurrentEventSerializer.Deserialize(
@@ -716,8 +717,8 @@ public sealed class CampaignContactCombatSelectionCutTests
             CampaignCurrentEventSerializer.Deserialize(breakdown.Evidence.EventRecords[0])));
         Assert.True(CampaignExercises.Reconstruct(breakdown.SuccessorSession!).IsVerified);
         Assert.False(CampaignExercises.CompleteSecondBreakdown(breakdown.SuccessorSession!).IsAccepted);
-        var forged = breakdown.SuccessorSession!.CurrentSecondBreakdown! with { PriorEventHash = "sha256:" + new string('0', 64) };
-        var forgedSession = secondFinished.SuccessorSession!.WithSecondBreakdown(forged,
+        var forged = breakdown.SuccessorSession!.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)! with { PriorEventHash = "sha256:" + new string('0', 64) };
+        var forgedSession = secondFinished.SuccessorSession!.WithSecondEvent(forged,
             secondFinished.SuccessorSession.CurrentContacts.AdvanceSecondBreakdown(forged));
         Assert.False(CampaignExercises.Reconstruct(forgedSession).IsVerified);
         Assert.Equal(finish.SerializeCanonical(), CampaignCurrentEventSerializer.Serialize(

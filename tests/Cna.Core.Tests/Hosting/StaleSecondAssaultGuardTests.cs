@@ -4,6 +4,7 @@ using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Hosting;
+using Cna.Core.Tests.Exercises;
 
 namespace Cna.Core.Tests.Hosting;
 
@@ -45,6 +46,11 @@ public sealed class StaleSecondAssaultGuardTests
 
     private static void SetProperty(object target, string propertyName, object? value)
     {
+        if (target is ExerciseSession session)
+        {
+            SessionTamper.Set(session, propertyName, value);
+            return;
+        }
         var property = target.GetType().GetProperty(propertyName,
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             ?? throw new MissingMemberException(target.GetType().Name, propertyName);

@@ -44,6 +44,95 @@ describe('CampaignV2Client', () => {
   });
   afterEach(() => http.verify());
 
+  it('reads only the matching seat observation and retains explicit display facts', async () => {
+    const pending = client.queryObservation(credential);
+    const req = http.expectOne('/api/v2/campaigns/c1/observation');
+    expect(req.request.body).toEqual({ contractVersion: 2, credential });
+    req.flush({
+      contractVersion: 2,
+      campaignId: 'c1',
+      audience: 'axis',
+      observationRevision: 'a'.repeat(64),
+      position: { gameTurn: 2, operationStage: 1, positionId: 'p', activeSide: 'commonwealth' },
+      deadline: 12345,
+      worldAvailable: true,
+      ownElements: [
+        { elementId: 'own', parentFormationId: 'f', currentLocationId: 'L', displayLabel: 'Own' },
+      ],
+      visibleLocations: [{ locationId: 'L', label: 'Location' }],
+      visibleEdges: [],
+      apparentContacts: [],
+    });
+    expect(await pending).toMatchObject({
+      position: { gameTurn: 2 },
+      deadline: 12345,
+      worldAvailable: true,
+      ownElements: [{ elementId: 'own', currentLocationId: 'L' }],
+    });
+  });
+
+  it('rejects an observation for another seat', async () => {
+    const pending = client.queryObservation(credential);
+    http.expectOne('/api/v2/campaigns/c1/observation').flush({
+      contractVersion: 2,
+      campaignId: 'c1',
+      audience: 'commonwealth',
+      observationRevision: 'a'.repeat(64),
+      position: null,
+      deadline: null,
+      worldAvailable: false,
+      ownElements: [],
+      visibleLocations: [],
+    });
+    await expect(pending).rejects.toBeInstanceOf(CampaignV2Error);
+  });
+
+  it('rejects an unavailable world populated with element data', async () => {
+    const pending = client.queryObservation(credential);
+    http.expectOne('/api/v2/campaigns/c1/observation').flush({
+      contractVersion: 2,
+      campaignId: 'c1',
+      audience: 'axis',
+      observationRevision: 'a'.repeat(64),
+      position: null,
+      deadline: null,
+      worldAvailable: false,
+      ownElements: [{ elementId: 'wrong', displayLabel: 'wrong', currentLocationId: 'x' }],
+      visibleLocations: [],
+    });
+    await expect(pending).rejects.toBeInstanceOf(CampaignV2Error);
+  });
+
+  it('discovers only the credential owner’s advertised openings', async () => {
+    const pending = client.discoverOpenings(credential);
+    const req = http.expectOne('/api/v2/campaigns/c1/openings/open');
+    expect(req.request.body).toEqual({ contractVersion: 2, credential });
+    const entry = {
+      openingStage: 'example',
+      actionStage: 'example-submit',
+      actingElementIds: ['element-1'],
+      ruleNotImplemented: false,
+    };
+    req.flush({
+      contractVersion: 2,
+      campaignId: 'c1',
+      audience: credential.audience,
+      open: [entry],
+    });
+    expect(await pending).toEqual([entry]);
+  });
+
+  it('rejects discovery for another audience', async () => {
+    const pending = client.discoverOpenings(credential);
+    http.expectOne('/api/v2/campaigns/c1/openings/open').flush({
+      contractVersion: 2,
+      campaignId: 'c1',
+      audience: 'commonwealth',
+      open: [],
+    });
+    await expect(pending).rejects.toBeInstanceOf(CampaignV2Error);
+  });
+
   it('queries an opening with the v2 envelope', async () => {
     const pending = client.queryOpening(credential, 'initiative-order', 'initiative-order');
     const req = http.expectOne('/api/v2/campaigns/c1/openings');

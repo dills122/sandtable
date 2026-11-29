@@ -10,6 +10,7 @@ internal static class Cna1979BreakdownSetupCatalog
     public const int SchemaVersion = 6;
     public const string TruckSetupId = "rules-lab.breakdown.truck.v1";
     public const string ReactionSetupId = "rules-lab.breakdown.reaction.v1";
+    internal const string RaceToTheWellsSetupId = "tp.race-to-the-wells.v1";
 
     internal static CampaignOpeningPreamblePolicy TurnBoundaryPreamblePolicy { get; } = new(
         CampaignOpeningPreamblePolicy.LaterTurnContractVersion,
@@ -22,9 +23,13 @@ internal static class Cna1979BreakdownSetupCatalog
 
     internal static bool AdmitsLaterTurnPasses(CampaignSetupSnapshotV6 setup) =>
         setup.IsSynthetic && setup.OpeningPreamble == TurnBoundaryPreamblePolicy
-        && Cna1979BreakdownContentCatalog.TurnBoundaryArtifacts.Any(artifact =>
-            artifact.Identity == setup.Content.Pack && artifact.Definition.LegacyDefinition.Scenarios.Any(scenario =>
-                scenario.ScenarioId == setup.Content.ScenarioId && scenario.Start.GameTurn == setup.InitialGameTurn));
+        && (Cna1979BreakdownContentCatalog.TurnBoundaryArtifacts.Any(artifact => MatchesTurnBoundaryArtifact(setup, artifact))
+            || (setup.Content.Pack.PackId == Cna1979BreakdownContentCatalog.RaceToTheWellsPackId
+                && MatchesTurnBoundaryArtifact(setup, Cna1979BreakdownContentCatalog.RaceToTheWellsArtifact)));
+
+    private static bool MatchesTurnBoundaryArtifact(CampaignSetupSnapshotV6 setup, ContentPackV6Artifact artifact) =>
+        artifact.Identity == setup.Content.Pack && artifact.Definition.LegacyDefinition.Scenarios.Any(scenario =>
+            scenario.ScenarioId == setup.Content.ScenarioId && scenario.Start.GameTurn == setup.InitialGameTurn);
 
     public static IReadOnlyList<CampaignSetupDefinitionV6> Definitions { get; } =
         Array.AsReadOnly<CampaignSetupDefinitionV6>([
@@ -35,11 +40,23 @@ internal static class Cna1979BreakdownSetupCatalog
             .. Cna1979SyntheticContentCatalog.BreakdownRunnerArtifactsV6.SelectMany(artifact =>
                 artifact.Definition.LegacyDefinition.Scenarios.Select(scenario => CreateRunnerSetup(artifact, scenario))),
             .. Cna1979BreakdownContentCatalog.TurnBoundaryArtifacts.Select(CreateTurnBoundarySetup),
+            CreateSetup(RaceToTheWellsSetupId, "Race to the Wells", Cna1979BreakdownContentCatalog.RaceToTheWellsArtifact,
+                "race-to-the-wells.v1", initiative: new ContestedInitiative(new AxisInitiativeSourceFacts(
+                    AxisInitiativeLocation.OffMapOrUnavailable, [AxisInitiativeLocation.QualifyingGameMap])),
+                openingPreamble: TurnBoundaryPreamblePolicy),
         ]);
 
     public static bool TryGet(string? setupId,
         [NotNullWhen(true)] out CampaignSetupDefinitionV6? definition)
     {
+#if CAPACITY_PROBE
+        foreach (var size in CapacityProbeCatalog.Sizes)
+            if (setupId == CapacityProbeCatalog.SetupId(size))
+            {
+                definition = CreateSetup(setupId, "Capacity probe", CapacityProbeCatalog.Get(size), "capacity-probe");
+                return true;
+            }
+#endif
         definition = Definitions.SingleOrDefault(value => value.SetupId == setupId);
         return definition is not null;
     }

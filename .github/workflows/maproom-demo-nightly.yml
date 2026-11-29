@@ -1,0 +1,50 @@
+name: Maproom live demo (nightly)
+
+on:
+  schedule:
+    - cron: "47 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  connected:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: src/Cna.Maproom/.nvmrc
+          cache: npm
+          cache-dependency-path: src/Cna.Maproom/package-lock.json
+      - name: Run real Development host and connected browser
+        run: |
+          set -euo pipefail
+          umask 077
+          export MAPROOM_DEMO_CREDENTIAL_FILE="$RUNNER_TEMP/maproom-demo-seat-credentials.jsonl"
+          scripts/demo.sh --credentials-file "$MAPROOM_DEMO_CREDENTIAL_FILE" > "$RUNNER_TEMP/maproom-demo.log" 2>&1 &
+          demo_pid=$!
+          trap 'kill "$demo_pid" 2>/dev/null || true; wait "$demo_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 360); do
+            kill -0 "$demo_pid" || { echo "Demo launcher exited before readiness"; exit 1; }
+            if [[ -s "$MAPROOM_DEMO_CREDENTIAL_FILE" ]] && curl -fsS http://127.0.0.1:4300/hot-seat >/dev/null; then break; fi
+            if [[ "$attempt" == 360 ]]; then echo "Demo did not become ready"; exit 1; fi
+            sleep 1
+          done
+          cd src/Cna.Maproom
+          npx playwright install --with-deps chromium
+          npm run test:e2e:demo
+      - name: Retain masked browser video only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: maproom-live-demo-video
+          path: src/Cna.Maproom/test-results/demo/**/*.webm
+          retention-days: 7

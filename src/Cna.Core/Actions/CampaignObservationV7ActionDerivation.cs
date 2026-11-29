@@ -9,6 +9,7 @@ internal static class CampaignObservationV7ActionDerivation
 {
     public static CampaignLegalActionSet DerivePlayer(CampaignObservationV7 observation)
     {
+        using var performance = Cna.Core.Content.CampaignPerformanceSpan.Start("CampaignObservationV7ActionDerivation.DerivePlayer");
         ArgumentNullException.ThrowIfNull(observation);
         var audience = ToAudience(observation.Observer);
         var candidates = observation.DecisionState switch
@@ -23,6 +24,7 @@ internal static class CampaignObservationV7ActionDerivation
 
     public static CampaignLegalActionSet DeriveSystem(CampaignObservationV7 observation)
     {
+        using var performance = Cna.Core.Content.CampaignPerformanceSpan.Start("CampaignObservationV7ActionDerivation.DeriveSystem");
         ArgumentNullException.ThrowIfNull(observation);
         IReadOnlyList<CampaignActionCandidate> candidates = observation.DecisionState switch
         {
@@ -54,6 +56,7 @@ internal static class CampaignObservationV7ActionDerivation
         CampaignObservationV7 observation,
         CampaignActionSubmission submission)
     {
+        using var performance = Cna.Core.Content.CampaignPerformanceSpan.Start("CampaignObservationV7ActionDerivation.MapSubmission");
         ArgumentNullException.ThrowIfNull(observation);
         ArgumentNullException.ThrowIfNull(submission);
         if (!CampaignActionContractValidator.IsValidSubmission(submission)
@@ -184,7 +187,8 @@ internal static class CampaignObservationV7ActionDerivation
                 element,
                 destinationId => !(IsControlled(observation, element.CurrentLocationId)
                     && IsControlled(observation, destinationId))
-                    && PermitsCombatStack(observation.OwnElements, element, destinationId),
+                    && CampaignMovementActionCostDerivation.PermitsV6CombatStack(
+                        observation.OwnElements, element, destinationId),
                 observation.OwnElements,
                 ownStacking: null,
                 (destinationId, cost) => new MoveElementAction(
@@ -368,23 +372,6 @@ internal static class CampaignObservationV7ActionDerivation
         } => [new ResolveNoObligationFleetRepairAction()],
         _ => [],
     };
-
-    private static bool PermitsCombatStack(IReadOnlyList<ObservedOwnElement> own,
-        ObservedOwnElement mover, string destination)
-    {
-        if (mover.VehicleBreakdownRisk is not null) return true;
-        var moverSize = Cna1979Movement.LookupStackingValue(mover.OrganizationId);
-        if (!moverSize.IsSupported) return false;
-        var total = moverSize.Value.StackingValue;
-        foreach (var other in own.Where(value => value.ElementId != mover.ElementId
-            && value.CurrentLocationId == destination && value.VehicleBreakdownRisk is null))
-        {
-            var size = Cna1979Movement.LookupStackingValue(other.OrganizationId);
-            if (!size.IsSupported) return false;
-            total = checked(total + size.Value.StackingValue);
-        }
-        return total <= 1;
-    }
 
     private static string CreateSystemStopCapability(CampaignObservationV7 observation)
     {

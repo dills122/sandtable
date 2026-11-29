@@ -22,6 +22,21 @@ Local test selection is also developer tooling: project/class/method filters and
 Core chunks reuse existing tests and CI allocation without changing runtime boundaries. See
 [local testing](docs/runbooks/local-testing.md). Selected local runs are not exhaustive CI proof.
 
+The sequence executor in `Cna.Core/Exercises/Sequencing` derives the exercise's pending decision
+from accepted history and the ordered catalog cursor, including native Reaction and later-turn
+heads. `PendingFromCursor.DeriveKey` yields a typed occurrence/mechanic key, and
+`ExerciseSession.Pending` projects that key onto the existing in-memory decision types.
+`QueryCheckpoint` and `ReconstructOne` select the same key; retained event/predecessor slots
+supply payloads and must bind the selected history. An open native Reaction cut owns the
+transition; its V44 trigger still replays the Movement payload, and a closed V60 resumes the
+Movement key while replaying the retained closure. This changes no canonical event, snapshot,
+or Host admission contract. `OccurrenceEventStore` now retains the preamble, boundary,
+successor-turn, native Reaction, Stage 1 standalone tail and second-side payloads, and both role
+payloads in Stages 2 and 3 with their exact predecessors in an immutable map, including associated World and in-memory runtime state where
+needed. World lookup for a migrated Move selects only a later Reaction of the same occurrence;
+shared turn dispatch addresses additionally carry the chronological turn and catalog position.
+Remaining occurrence fields, runtime consumers and pending types migrate in follow-on slices.
+
 ## Proposed multi-server campaign hosting
 
 The [architecture record](docs/design/durable-orleans-campaign-hosting.md) and
@@ -34,14 +49,16 @@ implemented the storage and scheduling parts:
   `CampaignDurableAuthorityJournalStore` and `CampaignJournalWorkingSet`. The working set is a
   process-private, in-memory relational scratch copy for one unit of work; it is not a store, and
   each unit of work flushes to Postgres in one transaction. The SQLite file store remains a
-  Development/test equivalence baseline and load-harness option. PostgreSQL is the production
-  journal backend.
+  Development/test equivalence baseline and load-harness option, and is wired by the explicit
+  Development-only [embedded local-play pilot](docs/work/2026-11-embedded-local-play-pilot.md).
+  PostgreSQL is the production journal backend.
 - Outside Development, Orleans clustering and reminders run against Postgres through AdoNet
   (PR #444), so the Host is no longer limited to a single dev machine for clustering. Development
   keeps localhost clustering.
 - Round deadlines no longer use a cross-campaign sweep (`CampaignCombatTimeoutService` was retired
   in Phase C3a). Each campaign arms per-round-kind `CampaignRoundTimeoutGrain` timers, with a
-  coarse Orleans reminder as a durability backstop.
+  coarse Orleans reminder as a durability backstop. The embedded pilot instead uses in-memory
+  reminders and reconstructs timer registrations from durable collecting rounds at silo startup.
 - The [Phase D benchmark](docs/work/plans/2026-11-20-phase-d-capacity-latency-benchmark.md)
   records the supported budget: about 100 active campaigns per silo, histories under about 50
   accepted steps, Server GC, and a capped Postgres connection pool.
@@ -114,7 +131,8 @@ launches service scaffolds; the browser client runs separately until integration
 audience-safe HTTP contracts live separately from intelligence
 protobuf. SignalR carries audience-safe change hints; HTTP readback recovers after reconnect.
 The server grants seats and revalidates every submitted legal action. Browser caches, drafts and
-late responses are isolated by seat generation.
+late responses are isolated by seat generation. The durable [seat observation v2 contract](docs/specs/campaign-seat-observation-v2.md)
+reads a single committed head, exposes owner world rows only, and does not create openings or timers.
 
 The first connected test uses an explicitly temporary synthetic rules-lab session. Durable
 publication and restore are later contract/provider gates, with external I/O coordinated outside

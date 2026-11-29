@@ -6,11 +6,14 @@ import {
   Injector,
   afterNextRender,
   effect,
+  computed,
   inject,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { observedStateOfPlay, stateOfPlay } from './state-of-play';
 import { AtlasPanel, AtlasStatus } from '@sandtable/field-atlas';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { parseSeatCredentialJson } from '../v2/codec';
@@ -26,7 +29,7 @@ import { FoundOpening, HotSeatSession, seatLabel } from './hot-seat.session';
  */
 @Component({
   selector: 'mr-hot-seat',
-  imports: [AtlasPanel, AtlasStatus, OpeningForm],
+  imports: [AtlasPanel, AtlasStatus, OpeningForm, DatePipe],
   providers: [HotSeatSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hot-seat.html',
@@ -38,6 +41,12 @@ export class HotSeat {
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   protected readonly label = seatLabel;
+  protected readonly state = computed(() => {
+    const observation = this.session.observation();
+    if (observation) return observedStateOfPlay(observation);
+    const opening = this.session.openings()[0]?.opening;
+    return opening ? stateOfPlay(opening) : null;
+  });
   protected readonly setupError = signal('');
   protected readonly setupBusy = signal(false);
 
@@ -122,10 +131,6 @@ export class HotSeat {
 
   protected outcomeFor(found: FoundOpening) {
     const outcome = this.session.outcome();
-    return outcome && outcome.stage === found.opening.stage ? outcome.result : null;
-  }
-
-  protected setUnit(event: Event): void {
-    this.session.unitId.set((event.target as HTMLInputElement).value);
+    return outcome && outcome.opening === found.opening ? outcome.result : null;
   }
 }

@@ -1,6 +1,7 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -97,7 +98,7 @@ public sealed class CampaignCombatExerciseAssaultTests
         var assault = CampaignExercises.QueryWithCombat(entry, CampaignActionAudience.Axis).ActionSet!
             .Candidates.OfType<SelectContactAssaultAction>().Single(value => value.ActingElementId == "axis-infantry");
         var (_, session) = Drive(entry, assault.ActionId, finishSecondSideWithoutAttack: true);
-        Assert.NotNull(session.CurrentSecondNoAttackCompletion);
+        Assert.NotNull(session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack));
         var result = session.CurrentHistory.OfType<CampaignNativeCombatAssaultResultV22>().Last();
         var release = CampaignExercises.CompleteNativeReserveRelease(session);
         Assert.True(release.IsAccepted, release.RejectionReason.ToString());
@@ -118,7 +119,7 @@ public sealed class CampaignCombatExerciseAssaultTests
         var weatherResult = CampaignExercises.CompleteStageEntryWeather(session);
         Assert.True(weatherResult.IsAccepted, weatherResult.RejectionReason.ToString());
         session = weatherResult.SuccessorSession!;
-        var weather = session.CurrentStageEntryWeather!;
+        var weather = session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)!;
         Assert.Equal(result.AfterRandomState.NextByteCursor, weather.PriorRandomCursor);
         var next = ExerciseSession.LatestCursor(initial, session.CurrentHistory);
         Assert.Equal(weather.ResultRandomCursor, next.NextByteCursor);
@@ -244,7 +245,7 @@ public sealed class CampaignCombatExerciseAssaultTests
                 ?? (finishSecondSideWithoutAttack
                     ? set.Candidates.OfType<CompleteReserveDesignationAction>().FirstOrDefault()
                     : null)
-                ?? (finishSecondSideWithoutAttack && session.CurrentSecondBreakdown is not null
+                ?? (finishSecondSideWithoutAttack && session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null
                     ? set.Candidates.OfType<FinishCombatWithoutAttackAction>().FirstOrDefault()
                     : null)
                 ?? set.Candidates.OrderBy(value => value.ActionId, StringComparer.Ordinal).First();

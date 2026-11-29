@@ -55,6 +55,42 @@ from a `--campaigns 1` run. The output directory must not already exist.
   incomplete campaign(s); exit 2 means invalid CLI configuration. Ctrl+C stops
   at the next owner step and records incomplete campaigns where possible.
 
+## Race to the Wells scenario smoke (S3)
+
+The opt-in `--race-to-the-wells` selector uses the original synthetic setup
+`tp.race-to-the-wells.v1` with `--driver inproc --policy random-legal-full
+--until turn2-reserve`. It is mutually exclusive with `--combat-gt1` and does not
+change the existing policy, setup defaults, or HTTP gate.
+
+Run 20 distinct authoritative engine seeds in two batches (the in-process campaign
+limit is 16). For this selector only, the engine seed equals the root seed plus the
+zero-based campaign ordinal; the controller seed ledger is unchanged.
+
+```sh
+dotnet build tools/Cna.LoadHarness/Cna.LoadHarness.csproj -c Release
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll \
+  --race-to-the-wells --driver inproc --policy random-legal-full --until turn2-reserve \
+  --root-seed 100 --campaigns 10 --hot-pool 2 --output /tmp/wells-100
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll \
+  --race-to-the-wells --driver inproc --policy random-legal-full --until turn2-reserve \
+  --root-seed 110 --campaigns 10 --hot-pool 2 --output /tmp/wells-110
+```
+
+`summary.json` records each campaign's actual engine seed, terminal status, and
+coverage. `attempts/*.jsonl` additionally records the selected owner-visible
+movement destination for this selector only; it contains no private opposing state
+or action references. A nonzero exit remains an incomplete smoke, not success.
+The checkpoint is Turn 2's open Reserve (not the scenario's Turn 3 finish),
+since later-turn continuation is separately being migrated.
+
+S3 baseline on main `b2c41f06`: seeds 100–119 reached 0/20 Turn 2 Reserve
+checkpoints. All 20 partial histories replayed, with 422 accepted decisions and
+33 accepted moves. Each run stopped on a published movement offer into an occupied
+same-side hex (`invalid-authority`: 13 initial Movement, 7 second Movement);
+tracked in [#704](https://github.com/dills122/sandtable/issues/704). A diagnostic
+repeat preserved each decision fingerprint. This is a measured engine gap, not a
+harness success criterion; re-run after the engine fix.
+
 ## Full owner-action bot (Bot S1)
 
 ```sh
@@ -421,3 +457,52 @@ owner loop fails. In the reported #660 PostgreSQL runs (N=1, N=16 twice), all ca
 the open checkpoint and verification succeeded; repeats matched decision and reconstruction
 hashes but not persisted chain hashes (fresh opaque references). Do not equate full fingerprint
 object equality with deterministic reconstructed state. No six-turn or general capacity claim follows.
+
+### Opt-in synthetic capacity probe (not required PR CI)
+
+The normal build does not compile the generator or register probe-only setup/content IDs.
+Use a separate Release build with `CAPACITY_PROBE` defined. Do not deploy that build.
+The probe uses invented rectangular hex graphs (400 or 7,000 locations), a deterministic
+synthetic pack and the existing in-process Orleans/SQLite Host journal, with no API gate changes.
+The v6 validator accepts only one same-side battalion per location; adjacent occupied groups
+exercise permitted contact density, not unsupported oversized stacks. No source data is loaded.
+
+```sh
+dotnet build tools/Cna.LoadHarness/Cna.LoadHarness.csproj -c Release -p:DefineConstants=CAPACITY_PROBE
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll --capacity-probe 60 105 /tmp/capacity-60.jsonl 20 1
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll --capacity-probe 250 105 /tmp/capacity-250.jsonl 20 1
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll --capacity-probe 1000 105 /tmp/capacity-1000.jsonl 20 1
+```
+
+Run sequentially, with new output filenames; the arguments are size, accepted owner submission
+limit (0 for measurements only), output file, warm discovery samples (default 20), and fresh creation replicas (default 1;
+use 20 for a cold plus 19 warm samples). An optional final `sample` mode uses the existing
+visible choice classifier to measure a single movement and positive combat selection if reachable,
+opening only one advertised element per stage and preferring completion offers to avoid exhausting
+optional choices; it is explicitly separate from the full-policy prefix series (default `full`).
+Use `--capacity-probe 1000 0 /tmp/genesis-1000.jsonl 0 1 genesis` to measure only creation
+and its retained genesis evidence, without seat issuance or discovery. Each row is flushed before/after a measurement, so an
+interrupted expensive call has a durable start marker. Journal rows contain byte lengths, kind,
+and SHA-256 fingerprints, not canonical payloads. Discovery and visible opening bytes are also
+fingerprinted for exact before/after comparisons. The random-legal-full policy samples the entire discovered
+owner-visible action pool without replacement on rule-not-implemented rejection. Unlike the
+regular harness, this probe has no terminal boundary or legacy fallback ladder; it stops on
+no accepted action, cancellation or its explicit step limit. No state or private contacts are
+used to choose actions. A stopped run is not a successful terminal campaign.
+
+Payload sizes are JSON serialization of the in-process discovery result and canonical visible
+bytes for an individual opening, not HTTP wire sizes. Allocated bytes are process-wide GC
+allocation deltas, not live heap or retained memory. `cpuMs` is process CPU time across all
+threads (including GC); `elapsedMs` is monotonic wall time. Resident bytes are sampled at call boundaries;
+use an OS process peak-RSS measurement as a supplement where .NET reports zero peak. Cold replay
+opens a new journal handle (not a cold OS page cache) and separately reconstructs Core state.
+Discovery counts advertised successful drafts. Enable the informational `Sandtable-Performance`
+EventSource to capture synchronous elapsed ticks and thread-local allocations for creation,
+content validation, replay, system preview, per-stage and per-element draft attempts. It is off
+by default; trace separate from ordinary timed runs. For the profiling commands and measured
+results, see the [T2 capacity baseline](../../docs/work/2026-11-capacity-probe-results.md),
+[T9 performance profile](../../docs/work/2026-11-performance-profile-and-fixes.md), and
+[deferred L10b design](../../docs/work/2026-11-l10b-verified-working-set-design.md).
+The probe is informational, not a performance assertion or CI gate. Run on an isolated machine
+and timebox if creation/discovery is already orders of magnitude beyond the planning guards.
+Rebuild without `CAPACITY_PROBE` before running ordinary tests or shipping a Host.

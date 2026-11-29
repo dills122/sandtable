@@ -4,6 +4,15 @@ Sandtable draws on historical staff work, Kriegsspiel and campaign administratio
 for major products and domains, and plain technical names inside modules. A name reserves a
 responsibility; it does not imply a deployed service or implemented mechanic.
 
+`PendingFromCursor` names the internal exercise sequence resolver. `CheckpointKey` names the
+history-derived occurrence/mechanic used by checkpoint and replay dispatch; `CheckpointDispatch`
+binds that key to its retained payload. `OccurrenceEventStore` names an in-memory immutable map
+of retained events, predecessors, and associated in-memory state or World. Stage 1 second-side and
+both role families in Stages 2 and 3 use their own `CheckpointOccurrence` keys; the standalone
+Stage 1 first-side tails use the existing `Legacy` occurrence with distinct mechanic keys. `OccurrenceEventAddress`
+distinguishes shared turn families by turn and position. `PendingDecision` names an in-memory pending cut and its predecessor,
+not a new Chronicle event or transport contract.
+
 **OpenCodeReview (OCR)** names optional external PR-review tooling, not a Sandtable product,
 Intelligence provider or authoritative game component. Its proposed
 [pilot](docs/runbooks/optional-code-review.md) is opt-in and has no merge authority.
@@ -53,6 +62,8 @@ Intelligence and Maproom cannot invent outcomes or mutate authority. Internally,
 `CampaignContactKnowledge` is a plain Core technical name for replayed side
 knowledge in the permanent fog rule; `CampaignContactView` is its outward
 projection, with private target binding retained only by Umpire.
+`CampaignHostObservation` is the read-only display cut for an authenticated seat, not an
+authoritative world, opening, or action capability.
 `ScheduledArrivalIndex` is an internal Umpire technical name for a source-neutral
 lookup; it does not execute arrivals or authorize a campaign action.
 `ArrivalLabFixture` and `ArrivalLabState` name an isolated synthetic transition
@@ -355,6 +366,9 @@ both side cuts belong to the same accepted committed head. It grants no publicat
 [runbook](docs/runbooks/proving-ground.md), not a game authority or separate service. Its first
 Docker profile packages the Maproom shell and Development Orleans host; the Exercise Runner stays
 a separate trusted CLI. Browser creation is limited to one admitted temporary fixture.
+The **embedded local-play pilot** is an opt-in configuration of the existing Host, not a new
+service. It uses the durable v2 API and private journal directory, not the temporary MAP-08 seat
+sessions; see the [pilot results](docs/work/2026-11-embedded-local-play-pilot.md).
 
 ## Domain modules and reserved names
 

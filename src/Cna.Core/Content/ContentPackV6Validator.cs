@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Cna.Core.Rules;
 
 namespace Cna.Core.Content;
@@ -14,6 +15,9 @@ internal static class BreakdownCapabilityDiagnostics
 
 internal static class ContentPackV6Validator
 {
+    // The only admitted V6 profile represents each combat or headquarters leaf as one battalion.
+    internal const int MaximumSameSideCombatBattalions = 1;
+
     private static readonly string[] RequiredCapabilities =
     [
         "land.breakdown-cohorts",
@@ -24,9 +28,23 @@ internal static class ContentPackV6Validator
         "land.weather-areas",
     ];
 
+    // Definitions and their nested content values are immutable. Reference identity is stricter
+    // than a pack ID or hash lookup: an independently constructed definition must be validated
+    // before it can acquire its own canonical artifact hash. Weak keys do not retain imported
+    // definitions indefinitely; Lazy ensures one winning validation under concurrent use.
+    private static readonly ConditionalWeakTable<ContentPackV6Definition, Lazy<ContentValidationResult>> Validations = new();
+
     public static ContentValidationResult Validate(ContentPackV6Definition definition)
     {
+        using var performance = CampaignPerformanceSpan.Start("ContentPackV6Validator.Validate");
         ArgumentNullException.ThrowIfNull(definition);
+        return Validations.GetValue(definition, static value => new Lazy<ContentValidationResult>(
+            () => ValidateUncached(value))).Value;
+    }
+
+    private static ContentValidationResult ValidateUncached(ContentPackV6Definition definition)
+    {
+        using var performance = CampaignPerformanceSpan.Start("ContentPackV6Validator.ValidateUncached");
         var issues = new List<ContentValidationIssue>();
         var legacy = definition.LegacyDefinition;
         var hasCohorts = legacy.Elements.Any(element => element.BreakdownVehicleCohort is not null);
@@ -56,19 +74,21 @@ internal static class ContentPackV6Validator
         var facts = definition.ElementCombatFacts.GroupBy(value => value.ElementId, StringComparer.Ordinal)
             .Where(group => group.Count() == 1)
             .ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
+        var childrenByFormation = legacy.Elements.ToLookup(element => element.ParentFormationId, StringComparer.Ordinal);
         foreach (var formation in legacy.Formations)
         {
-            var children = legacy.Elements.Where(element => element.ParentFormationId == formation.FormationId).ToArray();
+            var children = childrenByFormation[formation.FormationId];
             if (formation.ParentFormationId is not null
                 || formation.OrganizationId != "land.organization.battalion"
-                || children.Length != 1
-                || children[0].PlacementMode != ContentPlacementMode.Independent)
+                || children.Count() != 1
+                || children.Single().PlacementMode != ContentPlacementMode.Independent)
             {
                 Add(issues, BreakdownCapabilityDiagnostics.Organization, $"/formations/{formation.FormationId}",
                     "Every formation must be a root battalion with exactly one independent child.");
             }
         }
 
+        var terrainMobility = new ContentTerrainMobilityIndex(legacy.Locations);
         foreach (var element in legacy.Elements)
         {
             var path = $"/elements/{element.ElementId}";
@@ -115,13 +135,10 @@ internal static class ContentPackV6Validator
                     "Only Trucks use motorized movement in this profile.");
             }
 
-            foreach (var location in legacy.Locations)
+            foreach (var location in terrainMobility.UnsupportedLocations(element.MobilityId))
             {
-                if (!Cna1979Movement.LookupTerrain(location.TerrainId, element.MobilityId).IsSupported)
-                {
-                    Add(issues, BreakdownCapabilityDiagnostics.Facts, $"/locations/{location.LocationId}",
-                        "Every static terrain/mobility pair requires supported movement facts.");
-                }
+                Add(issues, BreakdownCapabilityDiagnostics.Facts, $"/locations/{location.LocationId}",
+                    "Every static terrain/mobility pair requires supported movement facts.");
             }
         }
 
@@ -156,7 +173,7 @@ internal static class ContentPackV6Validator
                         var rule = Cna1979Movement.LookupStackingValue(elements[elementId].OrganizationId);
                         return rule.IsSupported ? (long)rule.Value.StackingValue : 2;
                     });
-                if (stackingValue > 1)
+                if (stackingValue > MaximumSameSideCombatBattalions)
                 {
                     Add(issues, BreakdownCapabilityDiagnostics.Organization, path,
                         "Same-side co-located combat and headquarters leaves may total at most one battalion.");

@@ -1,5 +1,6 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 
@@ -131,18 +132,18 @@ internal static class CampaignCombatExerciseActions
         if (session is null || session.Pregame is not null || session.SourceAuthority is not null
             || session.SourceTurn is not null
             // The second side's own assault runtime is classified by SecondPlayer below.
-            || (session.CurrentRepeatAssault is not null && session.CurrentSecondAssault is null)
+            || (session.CurrentRepeatAssault is not null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is null)
             || session.CurrentPostRepeat is not null
             // This legacy classifier reads Stage 1 fields, which are retained after Stage 2 begins.
             // Later stages have distinct Core entry points and must not dispatch through these fields.
-            || session.CurrentInitiativeDeclaration is not null
+            || session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is not null
             || CampaignExercises.IsStageThreeCombatUnwired(session)
             || session.Context.ArtifactV6 is null)
             return new(Stage.None);
         // 022D: after the first side's Cycle Control Finish, the second player's phase.
         if (session.CurrentCycleControl is { Choice: CampaignNativeCycleControlChoiceV28.Finish })
             return SecondPlayer(session);
-        if (session.CurrentSecondBreakdown is not null) return new(Stage.None);
+        if (session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null) return new(Stage.None);
         if (session.CurrentCombatDecision is not { } selected)
             return IsFirstSideCombatEntry(session.CurrentSnapshot)
                 // Only where the ordinary legal-action query offers nothing to anyone.
@@ -220,14 +221,14 @@ internal static class CampaignCombatExerciseActions
     // completion does not open Reserve Release; both stop at an empty frontier.
     private static Cut SecondPlayer(ExerciseSession session)
     {
-        if (session.CurrentSecondCombatDecision is not null)
+        if (session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not null)
             return CampaignHostAdapter.IsNativeSecondCombatVoluntaryFinish(session)
-                && session.CurrentSecondNoAttackCompletion is null
+                && session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack) is null
                     ? new(Stage.System, CampaignExercises.CompleteSecondCombatNoAttack,
                         CombatExerciseSystemAction.SecondNoAttackKind)
                     : new(Stage.Frontier);
-        if (session.CurrentSecondBreakdown is not null) return new(Stage.SecondSelection);
-        if (session.CurrentSecondMovementCompletion is not null)
+        if (session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown) is not null) return new(Stage.SecondSelection);
+        if (session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion) is not null)
             return new(Stage.System, CampaignExercises.CompleteSecondBreakdown,
                 CombatExerciseSystemAction.SecondBreakdownKind);
         return new(Stage.SecondPlayerPhase);

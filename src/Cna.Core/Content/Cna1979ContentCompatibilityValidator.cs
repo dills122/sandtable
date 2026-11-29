@@ -88,6 +88,7 @@ public static class Cna1979ContentCompatibilityValidator
                 $"/formations/{formation.FormationId}/organizationId");
         }
 
+        var terrainMobility = new ContentTerrainMobilityIndex(pack.Locations);
         foreach (var element in pack.Elements)
         {
             Check(
@@ -113,17 +114,13 @@ public static class Cna1979ContentCompatibilityValidator
                 // otherwise pass with a terrain ID that has no Movement rule for one of its
                 // elements' mobility classes, surfacing later as an unhandled movement
                 // failure instead of a validation error.
-                foreach (var location in pack.Locations)
+                foreach (var location in terrainMobility.UnsupportedLocations(element.MobilityId))
                 {
-                    if (!Cna1979Movement.LookupTerrain(location.TerrainId, element.MobilityId)
-                        .IsSupported)
-                    {
-                        issues.Add(new ContentValidationIssue(
-                            "content.terrain-mobility-unsupported",
-                            $"/locations/{location.LocationId}",
-                            $"Terrain '{location.TerrainId}' has no Movement rule for " +
-                            $"element '{element.ElementId}' mobility '{element.MobilityId}'."));
-                    }
+                    issues.Add(new ContentValidationIssue(
+                        "content.terrain-mobility-unsupported",
+                        $"/locations/{location.LocationId}",
+                        $"Terrain '{location.TerrainId}' has no Movement rule for " +
+                        $"element '{element.ElementId}' mobility '{element.MobilityId}'."));
                 }
             }
 

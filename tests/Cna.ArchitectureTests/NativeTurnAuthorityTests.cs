@@ -6,6 +6,11 @@ public sealed class NativeTurnAuthorityTests
     // even when a stale opening turn would produce the same deterministic result.
     [Theory]
     [InlineData("Exercises/CampaignExercises.cs")]
+    [InlineData("Exercises/Sequencing/PendingFromCursor.cs")]
+    [InlineData("Exercises/Sequencing/CheckpointDispatch.cs")]
+    [InlineData("Exercises/Sequencing/OccurrenceEventStore.cs")]
+    [InlineData("Exercises/ExerciseSession.RetainedEvents.cs")]
+    [InlineData("Exercises/CampaignExercises.TurnSuccessor.cs")]
     [InlineData("Exercises/CampaignExercises.TurnBoundary.cs")]
     [InlineData("Exercises/CampaignStageThreePreambleAuthority.cs")]
     [InlineData("Campaigns/CampaignNativeSecondBreakdownV46.cs")]

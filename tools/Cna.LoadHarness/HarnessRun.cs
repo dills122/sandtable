@@ -64,15 +64,17 @@ internal static class HarnessRun
             config.Policy,
             config.RootSeed,
             config.MaxStepsPerCampaign,
-            scenario = config.CombatGt1 ? InProcessDriver.CombatGt1SetupId
+            scenario = config.RaceToTheWells ? InProcessDriver.RaceToTheWellsSetupId : config.CombatGt1 ? InProcessDriver.CombatGt1SetupId
                 : config.Until == "stage2" ? InProcessDriver.SetupId : InProcessDriver.TurnBoundarySetupId,
-            labSeed = InProcessDriver.LabSeed,
+            labSeed = InProcessDriver.EngineSeed(config, 0),
             decisionBudgetMs = InProcessDriver.BudgetMs,
             processorCount = Environment.ProcessorCount,
             serverGc = GCSettings.IsServerGC,
         };
         object manifest = config.RequireCoverage.Length == 0 ? manifestData
             : Extend(manifestData, new { requireCoverage = config.RequireCoverage });
+        if (config.RaceToTheWells)
+            manifest = Extend(manifest, new { labSeedSequence = "root-seed-plus-campaign-ordinal" });
         if (http)
             WriteJson(Path.Combine(config.Output, "run-manifest.json"), Extend(manifest, new
             {
@@ -179,6 +181,7 @@ internal static class HarnessRun
             node["perCampaign"] = JsonSerializer.SerializeToNode(results.Select(r =>
             {
                 var campaign = new { r.CampaignOrdinal, r.Status, r.Steps, r.ElapsedMs, coverage = r.Coverage.Snapshot() };
+                if (config.RaceToTheWells) return Extend(campaign, new { engineSeed = InProcessDriver.EngineSeed(config, r.CampaignOrdinal) });
                 return config.VerifyState ? Extend(campaign, new { r.StateFingerprint })
                     : JsonSerializer.SerializeToNode(campaign, Json)!.AsObject();
             }), Json);
@@ -232,7 +235,13 @@ internal static class HarnessRun
                     await Task.Delay(TimeSpan.FromSeconds((double)config.RampSeconds * ordinal / (config.Campaigns - 1)), cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
             }
-            var seats = await transport.CreateAsync(id).ConfigureAwait(false);
+            CampaignSeatCredential[] seats;
+            if (config.RaceToTheWells)
+            {
+                var (request, timing) = InProcessDriver.Creation(config, id, ordinal);
+                seats = await driver.CreateAsync(request, timing).ConfigureAwait(false);
+            }
+            else seats = await transport.CreateAsync(id).ConfigureAwait(false);
             created = true;
             while (true)
             {
@@ -256,7 +265,12 @@ internal static class HarnessRun
                         }
                         if (entry.RuleNotImplemented)
                         {
-                            if (longRun) throw new InvalidOperationException("Unsupported discovered opening.");
+                            if (longRun)
+                            {
+                                if (config.RaceToTheWells) diagnostics.Add(new(ordinal, rows.Count, Audience(seat), entry.OpeningStage,
+                                    "discover", "unsupported-opening", 0));
+                                throw new InvalidOperationException("Unsupported discovered opening.");
+                            }
                             continue;
                         }
                         if (worker is null && longRun && declarations == 3 && entry.OpeningStage == BoundaryStage && !endOfTurnVerified)
@@ -347,13 +361,18 @@ internal static class HarnessRun
                         candidates.RemoveAt(pick);
                         using var visible = JsonDocument.Parse(opening.Cut.VisibleBytes);
                         var choice = VisibleChoice.Read(visible.RootElement, opening.Stage, choiceIndex, opening.Cut.PublicActionRefs.Length);
-                        File.AppendAllText(attemptsPath, Lines(new[] { new
+                        var attempt = new
                         {
                             campaignOrdinal = ordinal, stepOrdinal = rows.Count, audience = Audience(opening.Seat),
                             stage = opening.Stage, actingElementId = opening.Element, choiceCount = opening.Cut.PublicActionRefs.Length,
                             chosenIndex = choiceIndex, kind = choice.Kind, moveCp = choice.MoveCp,
                             positionId = visible.RootElement.TryGetProperty("positionId", out var position) ? position.GetString() : null,
-                        } }));
+                        };
+                        // The scenario smoke retains only the owner-visible destination of a move,
+                        // allowing diagnosis of published stacking offers without authority inspection.
+                        object attemptRow = config.RaceToTheWells && choice.IsMove && choice.DestinationLocationId is not null
+                            ? Extend(attempt, new { choice.DestinationLocationId }) : attempt;
+                        File.AppendAllText(attemptsPath, Lines(new[] { attemptRow }));
                         var submission = await Submit(opening, choiceIndex).ConfigureAwait(false);
                         File.AppendAllText(attemptsPath, Lines(new[] { new
                         {

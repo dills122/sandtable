@@ -3,6 +3,7 @@ using System.Text;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -56,14 +57,14 @@ public sealed class CampaignStageThreeEntryVerificationTests
         session = SubmitFinishWithoutAttack(session, stage1FirstAudience, stage1FirstElementId,
             CampaignExercises.CompleteNativeCombatNoAttack);
         session = FinishCycleThroughPostCombatPasses(session, stage1FirstAudience);
-        Assert.Null(session.CurrentSecondAssault);
+        Assert.Null(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
 
         // Operation Stage 1's second (and last) acting side: the newer
         // (role-as-data generic) V43-V47 chain, same shape Stage 2 itself
         // reuses unchanged.
         session = CloseOutSecondSideChain(session, stage1SecondAudience, stage1SecondElementId);
-        Assert.NotNull(session.CurrentSecondAssault);
-        Assert.True(session.CurrentSecondAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
         Assert.Equal("land.position.operation-2.initiative-declaration",
             CampaignExercises.QueryCheckpoint(session).PositionId);
 
@@ -88,7 +89,7 @@ public sealed class CampaignStageThreeEntryVerificationTests
             session, holderAudience, Hash("stage2-initiative-declaration"), actFirst: true);
         Assert.True(declareResult.IsAccepted, declareResult.RejectionReason.ToString());
         session = declareResult.SuccessorSession!;
-        Assert.Equal(2, session.CurrentInitiativeDeclaration!.OperationStage);
+        Assert.Equal(2, session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!.OperationStage);
 
         // The five remaining preamble mechanics have no owner decision and no
         // Host wiring yet (CampaignExercises.SubmitStageEntryInitiativeDeclaration's
@@ -96,26 +97,26 @@ public sealed class CampaignStageThreeEntryVerificationTests
         // methods and ExerciseSession.WithXxx, the same chain shape
         // CampaignNativeStageEntryPreambleTests proves in isolation, here fed
         // from this real driven session instead of a synthetic predecessor.
-        var weather = CampaignNativeWeatherDeterminationV50.Create(session.CurrentInitiativeDeclaration!,
+        var weather = CampaignNativeWeatherDeterminationV50.Create(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!,
             session.CurrentSnapshot.RandomState, gameTurn, session.CurrentContacts.AuthorityVersion);
-        session = session.WithStageEntryWeather(weather, session.CurrentContacts.AdvanceWeatherDetermination(weather));
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, weather, session.CurrentContacts.AdvanceWeatherDetermination(weather));
 
         var organization = CampaignNativeNoObligationOrganizationV51.Create(weather, weather.StateVersion);
-        session = session.WithNoObligationOrganization(organization,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, organization,
             session.CurrentContacts.AdvanceNoObligationOrganization(organization));
 
         var convoyArrival = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(organization,
             session.Context, organization.StateVersion);
-        session = session.WithNoObligationNavalConvoyArrival(convoyArrival,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, convoyArrival,
             session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoyArrival));
 
         var fleetAssignment = CampaignNativeNoObligationFleetAssignmentV53.Create(
             convoyArrival, convoyArrival.StateVersion);
-        session = session.WithNoObligationFleetAssignment(fleetAssignment,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, fleetAssignment,
             session.CurrentContacts.AdvanceNoObligationFleetAssignment(fleetAssignment));
 
         var fleetRepair = CampaignNativeNoObligationFleetRepairV54.Create(fleetAssignment, fleetAssignment.StateVersion);
-        session = session.WithNoObligationFleetRepair(fleetRepair,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, fleetRepair,
             session.CurrentContacts.AdvanceNoObligationFleetRepair(fleetRepair));
         Assert.Equal(2, fleetRepair.ToOrder().OperationStage);
 
@@ -125,21 +126,21 @@ public sealed class CampaignStageThreeEntryVerificationTests
         // Post Combat Passes. Core-level direct dispatch only -- no Host
         // wiring exists yet for any of this.
         session = CloseOutStageEntrySide(session, holderAudience, holderElementId, isSecondSide: false);
-        Assert.NotNull(session.CurrentStageEntryAssault);
-        Assert.True(session.CurrentStageEntryAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
 
         // Stage 2's own SECOND-acting-side close-out -- the exact fact this
         // test exists to drive to, for real, for the first time.
         session = CloseOutStageEntrySide(session, otherAudience, otherElementId, isSecondSide: true);
-        Assert.NotNull(session.CurrentStageEntrySecondAssault);
-        Assert.True(session.CurrentStageEntrySecondAssault!.PostCombatPasses.Count > 0);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
+        Assert.True(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses.Count > 0);
 
         // The real terminal: Stage 2's own second-acting side's last Post
         // Combat Pass (Patrol), at Operation Stage 2 -- not hand-built, not
         // synthetic. This is the exact fact
         // CampaignNativeInitiativeDeclarationV49.Create's predecessor switch
         // must match, unchanged, to proceed into Operation Stage 3.
-        var realPredecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var realPredecessor = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var predecessorPosition = Cna1979LandSequenceV4.CreateTurn(gameTurn)
             .Single(value => value.PositionId == realPredecessor.PositionId);
         Assert.Equal(2, predecessorPosition.OperationStage);
@@ -166,7 +167,7 @@ public sealed class CampaignStageThreeEntryVerificationTests
         // instead of the completed Stage 2 second-side chain.
         var stageTwoTerminal = session;
         Assert.True(CampaignExercises.Reconstruct(stageTwoTerminal).IsVerified, "Stage 2 terminal did not replay.");
-        session = session.WithThirdStageInitiativeDeclaration(stageThreeDeclared,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, stageThreeDeclared,
             session.CurrentContacts.AdvanceInitiativeDeclaration(stageThreeDeclared));
         AssertStageThreeCut(session, stageTwoTerminal, stageThreeDeclared.StateVersion,
             stageThreeDeclared.NextPositionId, stageThreeDeclared.SerializeCanonical());
@@ -179,38 +180,38 @@ public sealed class CampaignStageThreeEntryVerificationTests
         var thirdWeather = CampaignNativeWeatherDeterminationV50.Create(stageThreeDeclared,
             random, gameTurn, session.CurrentContacts.AuthorityVersion);
         var predecessor = session;
-        session = session.WithThirdStageWeather(thirdWeather,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdWeather,
             session.CurrentContacts.AdvanceWeatherDetermination(thirdWeather));
         AssertStageThreeCut(session, predecessor, thirdWeather.StateVersion, thirdWeather.NextPositionId, thirdWeather.SerializeCanonical());
 
         var thirdOrganization = CampaignNativeNoObligationOrganizationV51.Create(thirdWeather, thirdWeather.StateVersion);
         predecessor = session;
-        session = session.WithThirdStageNoObligationOrganization(thirdOrganization,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdOrganization,
             session.CurrentContacts.AdvanceNoObligationOrganization(thirdOrganization));
         AssertStageThreeCut(session, predecessor, thirdOrganization.StateVersion, thirdOrganization.NextPositionId, thirdOrganization.SerializeCanonical());
 
         var thirdArrival = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(thirdOrganization,
             session.Context, thirdOrganization.StateVersion);
         predecessor = session;
-        session = session.WithThirdStageNoObligationNavalConvoyArrival(thirdArrival,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdArrival,
             session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(thirdArrival));
         AssertStageThreeCut(session, predecessor, thirdArrival.StateVersion, thirdArrival.NextPositionId, thirdArrival.SerializeCanonical());
 
         var thirdAssignment = CampaignNativeNoObligationFleetAssignmentV53.Create(thirdArrival, thirdArrival.StateVersion);
         predecessor = session;
-        session = session.WithThirdStageNoObligationFleetAssignment(thirdAssignment,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdAssignment,
             session.CurrentContacts.AdvanceNoObligationFleetAssignment(thirdAssignment));
         AssertStageThreeCut(session, predecessor, thirdAssignment.StateVersion, thirdAssignment.NextPositionId, thirdAssignment.SerializeCanonical());
 
         var thirdRepair = CampaignNativeNoObligationFleetRepairV54.Create(thirdAssignment, thirdAssignment.StateVersion);
         predecessor = session;
-        session = session.WithThirdStageNoObligationFleetRepair(thirdRepair,
+        session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdRepair,
             session.CurrentContacts.AdvanceNoObligationFleetRepair(thirdRepair));
         AssertStageThreeCut(session, predecessor, thirdRepair.StateVersion, thirdRepair.NextPositionId, thirdRepair.SerializeCanonical());
 
-        Assert.Same(fleetRepair, session.CurrentNoObligationFleetRepair);
-        Assert.Same(thirdRepair, session.CurrentThirdStageNoObligationFleetRepair);
-        Assert.Null(stageTwoTerminal.CurrentThirdStageInitiativeDeclaration);
+        Assert.Same(fleetRepair, session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair));
+        Assert.Same(thirdRepair, session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair));
+        Assert.Null(stageTwoTerminal.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration));
         Assert.Equal(3, thirdRepair.ToOrder().OperationStage);
         Assert.Equal("land.position.operation-3.first-player.reserve-designation",
             CampaignExercises.QueryCheckpoint(session).PositionId);

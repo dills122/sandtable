@@ -1,33 +1,13 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Tests.Exercises.Sequencing;
 
 namespace Cna.Core.Tests.Exercises;
 
-// Direct proof that the 2026-11-23 Reconstruct cascade ordering audit's
-// Findings 2 and 3 (docs/work/plans/2026-11-23-reconstruct-cascade-ordering-audit.md)
-// stay fixed now that QueryCheckpoint and ReconstructOne both dispatch off the
-// same derived ExerciseSession.Pending value instead of two independently
-// hand-ordered cascades, so they can no longer drift apart from each other.
-// This does NOT make the ordering-discipline bug class structurally
-// impossible outright -- ComputePending() itself (ExerciseSession.cs) is
-// still a manually-ordered cascade; that is only eliminated by the overhaul
-// doc's (docs/work/plans/2026-11-23-codebase-overhaul-direction.md, Section
-// 0.3) step-3 type-keyed handler registry, not built here.
-//
-// Both findings are "two never-reset fields are simultaneously non-null, and
-// the chronologically EARLIER one was (wrongly) checked first" bugs. Building
-// a full real campaign session that reaches these states end-to-end is the
-// documented "honest gap" this codebase already flags (no integration test
-// drives ExerciseSession/CampaignExercises mechanics directly yet -- see
-// docs/work/plans/2026-11-22-mts-task-002-slices-2-3-and-wiring.md). These
-// tests instead exercise ExerciseSession.Pending directly: they place the
-// session into exactly the "two fields set at once" shape each finding
-// describes (via reflection, since only WithXxx can set these in production
-// code, and only Pending's *ordering*, not the fields' domain content, is
-// under test here) and assert the derived Pending resolves to the
-// chronologically later mechanic.
+// Historical, reflection-only ordering regressions. These sessions deliberately have no
+// accepted history or catalog position. They exercise the frozen legacy oracle, not the
+// production cursor resolver; history-backed stale-field tests cover production in S3.
 public sealed class ExerciseSessionPendingTests
 {
     private static ExerciseSession NewBareSession() =>
@@ -36,13 +16,8 @@ public sealed class ExerciseSessionPendingTests
     private static T NewBareRecord<T>() where T : class =>
         (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 
-    private static void SetCurrent(ExerciseSession session, string propertyName, object? value)
-    {
-        var property = typeof(ExerciseSession).GetProperty(propertyName,
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            ?? throw new MissingMemberException(nameof(ExerciseSession), propertyName);
-        property.SetValue(session, value);
-    }
+    private static void SetCurrent(ExerciseSession session, string propertyName, object? value) =>
+        SessionTamper.Set(session, propertyName, value);
 
     // Finding 2: "StageEntrySecond group internally misordered" --
     // CurrentStageEntrySecondBreakdown was checked before the chronologically
@@ -58,7 +33,7 @@ public sealed class ExerciseSessionPendingTests
         SetCurrent(session, "CurrentStageEntrySecondCombatDecision",
             NewBareRecord<CampaignNativeSecondCombatDecisionStateV47>());
 
-        Assert.IsType<StageEntrySecondCombatSelectionPending>(session.Pending);
+        Assert.IsType<StageEntrySecondCombatSelectionPending>(LegacyPendingOracle.Resolve(session));
     }
 
     // Finding 3 (CRITICAL): the six-mechanic preamble chain was checked
@@ -75,7 +50,7 @@ public sealed class ExerciseSessionPendingTests
         SetCurrent(session, "CurrentNoObligationFleetRepair",
             NewBareRecord<CampaignNativeNoObligationFleetRepairV54>());
 
-        Assert.IsType<NoObligationFleetRepairPending>(session.Pending);
+        Assert.IsType<NoObligationFleetRepairPending>(LegacyPendingOracle.Resolve(session));
     }
 
     // Same preamble chain, a step short of Finding 3's full span: confirms
@@ -92,7 +67,7 @@ public sealed class ExerciseSessionPendingTests
         SetCurrent(session, "CurrentNoObligationOrganization",
             NewBareRecord<CampaignNativeNoObligationOrganizationV51>());
 
-        Assert.IsType<NoObligationOrganizationPending>(session.Pending);
+        Assert.IsType<NoObligationOrganizationPending>(LegacyPendingOracle.Resolve(session));
     }
 
     // Sanity check: with nothing #394-onward set, Pending is null and both
@@ -102,7 +77,7 @@ public sealed class ExerciseSessionPendingTests
     {
         var session = NewBareSession();
 
-        Assert.Null(session.Pending);
+        Assert.Null(LegacyPendingOracle.Resolve(session));
     }
 
     // Critical finding from a follow-up audit of ComputePending() itself:
@@ -127,7 +102,7 @@ public sealed class ExerciseSessionPendingTests
         SetCurrent(session, "CurrentInitiativeDeclaration",
             NewBareRecord<CampaignNativeInitiativeDeclarationV49>());
 
-        Assert.IsType<InitiativeDeclarationPending>(session.Pending);
+        Assert.IsType<InitiativeDeclarationPending>(LegacyPendingOracle.Resolve(session));
     }
 
     // Same bug, a different one of the six unguarded arms: SecondBreakdown is
@@ -144,6 +119,6 @@ public sealed class ExerciseSessionPendingTests
         SetCurrent(session, "CurrentInitiativeDeclaration",
             NewBareRecord<CampaignNativeInitiativeDeclarationV49>());
 
-        Assert.IsType<InitiativeDeclarationPending>(session.Pending);
+        Assert.IsType<InitiativeDeclarationPending>(LegacyPendingOracle.Resolve(session));
     }
 }

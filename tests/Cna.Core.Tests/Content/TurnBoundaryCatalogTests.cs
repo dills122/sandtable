@@ -11,7 +11,8 @@ public sealed class TurnBoundaryCatalogTests
     public void ExistingSetupAndRulesetIdentitiesRemainFrozen()
     {
         var identities = Cna1979BreakdownSetupCatalog.Definitions
-            .Where(setup => !setup.SetupId.StartsWith("rules-lab.breakdown.turn-boundary.", StringComparison.Ordinal))
+            .Where(setup => !setup.SetupId.StartsWith("rules-lab.breakdown.turn-boundary.", StringComparison.Ordinal)
+                && setup.SetupId != Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId)
             .Select(setup => $"{setup.SetupId} {setup.Hash} {setup.Content.Pack.Hash}")
             .Order(StringComparer.Ordinal);
         var actual = string.Join('\n', identities.Append(Cna1979Ruleset.Manifest.Hash).Concat(Cna1979Ruleset.Manifest.Artifacts.Select(artifact => $"{artifact.ArtifactId} {artifact.ContentHash}")));

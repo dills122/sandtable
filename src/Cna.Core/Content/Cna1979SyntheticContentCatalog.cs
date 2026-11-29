@@ -90,10 +90,26 @@ public static class Cna1979SyntheticContentCatalog
     public static IReadOnlyList<ContentPackV6Artifact> BreakdownRunnerArtifactsV6 =>
         Cna1979BreakdownContentCatalog.RunnerArtifacts;
 
+    public static ContentPackV6Artifact RaceToTheWellsArtifactV6 => Cna1979BreakdownContentCatalog.RaceToTheWellsArtifact;
+
     public static ContentPackV6CatalogResolution ResolveV6(string packId, string expectedHash)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packId);
         ArgumentException.ThrowIfNullOrWhiteSpace(expectedHash);
+#if CAPACITY_PROBE
+        foreach (var size in CapacityProbeCatalog.Sizes)
+            if (packId == CapacityProbeCatalog.PackId(size))
+            {
+                var probe = CapacityProbeCatalog.Get(size);
+                return expectedHash == probe.Identity.Hash
+                    ? ContentPackV6CatalogResolution.Resolved(probe)
+                    : ContentPackV6CatalogResolution.Rejected(ContentCatalogRejectionReason.HashMismatch);
+            }
+#endif
+        if (string.Equals(packId, Cna1979BreakdownContentCatalog.RaceToTheWellsPackId, StringComparison.Ordinal))
+            return string.Equals(expectedHash, RaceToTheWellsArtifactV6.Identity.Hash, StringComparison.Ordinal)
+                ? ContentPackV6CatalogResolution.Resolved(RaceToTheWellsArtifactV6)
+                : ContentPackV6CatalogResolution.Rejected(ContentCatalogRejectionReason.HashMismatch);
         var artifact = string.Equals(packId, ArtifactV6.Identity.PackId, StringComparison.Ordinal)
             ? ArtifactV6
             : string.Equals(packId, ArtifactBreakdownReactionV6.Identity.PackId, StringComparison.Ordinal)

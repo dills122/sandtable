@@ -4,6 +4,7 @@ using System.Text;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Randomness;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -86,8 +87,11 @@ internal static class SequencingScenarios
     internal static SequencingRecorder DriveReactionFixture() =>
         DrivePregameThroughStageThreeFirstSide(Cna1979BreakdownSetupCatalog.ReactionSetupId, completionOnly: true);
 
+    internal static SequencingRecorder DriveMovementInvariantSamples(string setupId, ulong seed) =>
+        DrivePregameThroughStageThreeFirstSide(setupId, seed, completionOnly: true, firstSide: LandSide.Axis);
+
     private static SequencingRecorder DrivePregameThroughStageThreeFirstSide(
-        string setupId = Cna1979BreakdownSetupCatalog.TruckSetupId, ulong seed = 12345, bool rollover = false, bool completionOnly = false)
+        string setupId = Cna1979BreakdownSetupCatalog.TruckSetupId, ulong seed = 12345, bool rollover = false, bool completionOnly = false, LandSide? firstSide = null)
     {
         var r = new SequencingRecorder(rollover ? $"turn-boundary-{seed}-{setupId}" : "pregame-no-attack");
         var setup = CampaignSetupSnapshotV6.FromDefinition(Cna1979BreakdownSetupCatalog.Definitions
@@ -95,7 +99,7 @@ internal static class SequencingScenarios
         var session = r.Rec("begin", CampaignExercises.Begin(new CampaignCreationRequest(1,
             "campaign-sequencing-samples", Cna1979Ruleset.Manifest.Hash, seed, setup.SetupId, setup.SetupHash,
             setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId)).Session!);
-        session = AdvanceToCombatPositionDetermination(r, session, "op1.first.legacy");
+        session = AdvanceToCombatPositionDetermination(r, session, "op1.first.legacy", firstSide);
         var order1 = session.CurrentSnapshot.OperationStageOrders.Single(v => v.OperationStage == 1);
         var firstAud = Audience(order1.FirstSide);
         var secondAud = Other(firstAud);
@@ -117,37 +121,37 @@ internal static class SequencingScenarios
         var otherAud = Other(holderAud);
         session = r.Ok("op2.initiative-declaration", CampaignExercises.SubmitStageEntryInitiativeDeclaration(
             session, holderAud, Hash("decl"), actFirst: true));
-        var weather = CampaignNativeWeatherDeterminationV50.Create(session.CurrentInitiativeDeclaration!,
+        var weather = CampaignNativeWeatherDeterminationV50.Create(session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)!,
             session.CurrentSnapshot.RandomState, gameTurn, session.CurrentContacts.AuthorityVersion);
-        session = r.Rec("op2.weather", session.WithStageEntryWeather(weather, session.CurrentContacts.AdvanceWeatherDetermination(weather)));
+        session = r.Rec("op2.weather", session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, weather, session.CurrentContacts.AdvanceWeatherDetermination(weather)));
         var org = CampaignNativeNoObligationOrganizationV51.Create(weather, weather.StateVersion);
-        session = r.Rec("op2.organization", session.WithNoObligationOrganization(org, session.CurrentContacts.AdvanceNoObligationOrganization(org)));
+        session = r.Rec("op2.organization", session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, org, session.CurrentContacts.AdvanceNoObligationOrganization(org)));
         var convoy = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(org, session.Context, org.StateVersion);
-        session = r.Rec("op2.naval-convoy-arrival", session.WithNoObligationNavalConvoyArrival(convoy, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoy)));
+        session = r.Rec("op2.naval-convoy-arrival", session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, convoy, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(convoy)));
         var assign = CampaignNativeNoObligationFleetAssignmentV53.Create(convoy, convoy.StateVersion);
-        session = r.Rec("op2.fleet-assignment", session.WithNoObligationFleetAssignment(assign, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign)));
+        session = r.Rec("op2.fleet-assignment", session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, assign, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign)));
         var repair = CampaignNativeNoObligationFleetRepairV54.Create(assign, assign.StateVersion);
-        session = r.Rec("op2.fleet-repair", session.WithNoObligationFleetRepair(repair, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair)));
+        session = r.Rec("op2.fleet-repair", session.WithPreambleEvent(CheckpointOccurrence.Stage2Preamble, repair, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair)));
 
         session = StageEntrySide(r, session, holderAud, second: false, completionOnly);
         session = StageEntrySide(r, session, otherAud, second: true, completionOnly);
 
         // Stage 3 preamble + first side (S3-1..S3-3)
-        var terminal = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var terminal = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var declared3 = CampaignNativeInitiativeDeclarationV49.Create(terminal, holder, actFirst: true, gameTurn, terminal.StateVersion);
-        session = r.Rec("op3.initiative-declaration", session.WithThirdStageInitiativeDeclaration(declared3, session.CurrentContacts.AdvanceInitiativeDeclaration(declared3)));
+        session = r.Rec("op3.initiative-declaration", session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, declared3, session.CurrentContacts.AdvanceInitiativeDeclaration(declared3)));
         var initial = session.CurrentSnapshot.RandomState;
         var random = new RandomStreamState(initial.ContractVersion, initial.AlgorithmId, initial.Seed, weather.ResultRandomCursor);
         var weather3 = CampaignNativeWeatherDeterminationV50.Create(declared3, random, gameTurn, session.CurrentContacts.AuthorityVersion);
-        session = r.Rec("op3.weather", session.WithThirdStageWeather(weather3, session.CurrentContacts.AdvanceWeatherDetermination(weather3)));
+        session = r.Rec("op3.weather", session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, weather3, session.CurrentContacts.AdvanceWeatherDetermination(weather3)));
         var org3 = CampaignNativeNoObligationOrganizationV51.Create(weather3, weather3.StateVersion);
-        session = r.Rec("op3.organization", session.WithThirdStageNoObligationOrganization(org3, session.CurrentContacts.AdvanceNoObligationOrganization(org3)));
+        session = r.Rec("op3.organization", session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, org3, session.CurrentContacts.AdvanceNoObligationOrganization(org3)));
         var arrival3 = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(org3, session.Context, org3.StateVersion);
-        session = r.Rec("op3.naval-convoy-arrival", session.WithThirdStageNoObligationNavalConvoyArrival(arrival3, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(arrival3)));
+        session = r.Rec("op3.naval-convoy-arrival", session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, arrival3, session.CurrentContacts.AdvanceNoObligationNavalConvoyArrival(arrival3)));
         var assign3 = CampaignNativeNoObligationFleetAssignmentV53.Create(arrival3, arrival3.StateVersion);
-        session = r.Rec("op3.fleet-assignment", session.WithThirdStageNoObligationFleetAssignment(assign3, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign3)));
+        session = r.Rec("op3.fleet-assignment", session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, assign3, session.CurrentContacts.AdvanceNoObligationFleetAssignment(assign3)));
         var repair3 = CampaignNativeNoObligationFleetRepairV54.Create(assign3, assign3.StateVersion);
-        session = r.Rec("op3.fleet-repair", session.WithThirdStageNoObligationFleetRepair(repair3, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair3)));
+        session = r.Rec("op3.fleet-repair", session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, repair3, session.CurrentContacts.AdvanceNoObligationFleetRepair(repair3)));
 
         var firstSide3 = repair3.ToOrder().FirstSide;
         var aud3 = Audience(firstSide3);
@@ -248,6 +252,8 @@ internal static class SequencingScenarios
         CampaignActionAudience audience, string tag, Func<ExerciseSession, ExerciseStepResult> completeNoAttack)
     {
         var element = audience == CampaignActionAudience.Axis ? "axis-infantry" : "commonwealth-infantry";
+        if (session.CurrentSnapshot.Setup.SetupId == Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId)
+            element = audience == CampaignActionAudience.Axis ? "north-rifle-10" : "south-rifle-13";
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var submission = new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
             checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId, audience,
@@ -271,7 +277,7 @@ internal static class SequencingScenarios
         return session;
     }
 
-    private static ExerciseSession AdvanceToCombatPositionDetermination(SequencingRecorder r, ExerciseSession session, string tag)
+    private static ExerciseSession AdvanceToCombatPositionDetermination(SequencingRecorder r, ExerciseSession session, string tag, LandSide? firstSide = null)
     {
         for (var index = 0; index < 80; index++)
         {
@@ -281,6 +287,9 @@ internal static class SequencingScenarios
             var set = Enum.GetValues<CampaignActionAudience>()
                 .Select(a => CampaignExercises.Query(session, a).ActionSet).First(v => v?.Candidates.Count > 0)!;
             var action = set.Candidates.FirstOrDefault(v => v is not MoveElementAction) ?? set.Candidates[0];
+            if (firstSide is { } desired && set.Candidates.Any(v => v is ActFirstAction))
+                action = set.Candidates.Single(v => set.Audience == Audience(desired)
+                    ? v is ActFirstAction : v is ActLastAction);
             session = r.Rec($"{tag}.step-{index}", CampaignExercises.Submit(session, new CampaignActionSubmission(1,
                 set.CampaignId, set.StateVersion, set.PositionId, set.Audience, action.ActionId)).SuccessorSession!);
         }

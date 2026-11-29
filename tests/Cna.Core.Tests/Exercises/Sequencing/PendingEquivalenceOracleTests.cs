@@ -1,3 +1,5 @@
+using Cna.Core.Actions;
+using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
@@ -23,11 +25,14 @@ public sealed class PendingEquivalenceOracleTests
     private static IEnumerable<Row> Rows()
     {
         foreach (var sample in SequencingScenarios.All.SelectMany(s => s.Samples))
-            yield return new Row(sample.Scenario, sample.Label, sample.Session, sample.PendingName, sample.PositionId, sample.NonNullCurrentFields);
+            yield return new Row(sample.Scenario, sample.Label, sample.Session, LegacyPendingOracle.Resolve(sample.Session)?.GetType().Name, sample.PositionId, sample.NonNullCurrentFields);
+        var reaction = NativeReactionPendingTests.OpenWindowFixture();
+        yield return new Row("NativeReaction", "open", reaction, LegacyPendingOracle.Resolve(reaction)?.GetType().Name,
+            CampaignExercises.QueryCheckpoint(reaction).PositionId, []);
         foreach (var pair in PendingFixtures.All.OrderBy(p => p.Key.Name, StringComparer.Ordinal))
         {
             var session = pair.Value();
-            yield return new Row("PendingFixtures", pair.Key.Name, session, session.Pending?.GetType().Name,
+            yield return new Row("PendingFixtures", pair.Key.Name, session, LegacyPendingOracle.Resolve(session)?.GetType().Name,
                 CampaignExercises.QueryCheckpoint(session).PositionId, []);
         }
     }
@@ -39,6 +44,7 @@ public sealed class PendingEquivalenceOracleTests
     [Fact]
     public void DerivedPendingEqualsTheCascadeOverEveryFixtureSession()
     {
+        foreach (var scenario in SequencingScenarios.All) AssertCompletePrefixes(scenario);
         var rows = Rows().ToList();
         var mismatches = rows.Select(row => (row, derived: PendingFromCursor.Derive(row.Session)))
             .Where(x => x.derived != x.row.Actual).Select(x => Describe(x.row, x.derived)).ToList();
@@ -47,6 +53,88 @@ public sealed class PendingEquivalenceOracleTests
             File.WriteAllLines(dump + ".mismatch", mismatches.Append(
                 $"rows={rows.Count} fixtures={rows.Select(r => r.Fixture).Distinct().Count()} distinctSubtypes={rows.Select(r => r.Actual).Where(x => x is not null).Distinct().Count()}"));
         Assert.Empty(mismatches);
+        foreach (var row in rows)
+        {
+            Assert.Equal(LegacyPendingOracle.Resolve(row.Session), row.Session.Pending);
+            Assert.Equal(LegacyPendingOracle.Resolve(row.Session, false), row.Session.StagePending);
+            CheckpointArmEquivalenceTests.AssertEquivalent(row.Session, $"{row.Fixture}/{row.Label}");
+            Assert.True(CampaignExercises.Reconstruct(row.Session).IsVerified, Describe(row, row.Actual));
+        }
+    }
+
+    [Theory]
+    [InlineData(nameof(StageEntryWeatherPending), "CurrentInitiativeDeclaration")]
+    [InlineData(nameof(StageEntryMovePending), "CurrentStageEntryReserve")]
+    public void EarlierFieldCannotChangeHistoryDerivedPending(string typeName, string field)
+    {
+        var session = PendingFixtures.All.Single(pair => pair.Key.Name == typeName).Value();
+        var clone = SessionTamper.Clone(session);
+        SessionTamper.Set(clone, field, null);
+        Assert.NotEqual(LegacyPendingOracle.Resolve(session), LegacyPendingOracle.Resolve(clone));
+        Assert.Equal(PendingFromCursor.Derive(session), PendingFromCursor.Derive(clone));
+        Assert.Equal(session.Pending, clone.Pending);
+    }
+
+    [Fact]
+    public void EarlierOperationStagePayloadCannotChangePending()
+    {
+        var session = PendingFixtures.All[typeof(ThirdStageSecondReservePending)]();
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
+        var clone = SessionTamper.Clone(session);
+        SessionTamper.Set(clone, "CurrentStageEntryAssault", null);
+        Assert.Equal(session.Pending, clone.Pending);
+        Assert.Equal(PendingFromCursor.Derive(session), PendingFromCursor.Derive(clone));
+    }
+
+    [Theory]
+    [InlineData("op2.first")]
+    [InlineData("op2.second")]
+    [InlineData("op3.first")]
+    [InlineData("op3.second")]
+    public void NoAttackOccurrenceCannotAdmitRepeatOrChangePending(string label)
+    {
+        var session = SequencingScenarios.All[0].Samples.Single(s => s.Label == label + ".reserve-release").Session;
+        var release = CampaignExercises.QueryPendingNativeCycleControl(session);
+        Assert.False(release.HasRetainedCombatRandomCursor);
+        Assert.False(CampaignExercises.SubmitNativeCycleControl(session,
+            release.ActingSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth,
+            CampaignNativeCycleControlChoiceV28.Repeat, SequencingScenarios.Hash("nonlegacy-repeat")).IsAccepted);
+        AssertMatchesLegacy(session, label + ".repeat-refused");
+    }
+
+    [Theory]
+    [InlineData(1, 2UL)]
+    [InlineData(1, 3UL)]
+    [InlineData(12, 12345UL)]
+    public void EveryTurnBoundaryPrefixMatchesTheFrozenCascade(int initialTurn, ulong seed)
+    {
+        var recorder = SequencingScenarios.DriveTurnBoundary(initialTurn, seed);
+        AssertCompletePrefixes(recorder);
+        foreach (var sample in recorder.Samples)
+        {
+            AssertMatchesLegacy(sample.Session, $"{sample.Scenario}/{sample.Label}");
+            Assert.True(CampaignExercises.Reconstruct(sample.Session).IsVerified, sample.Label);
+        }
+    }
+
+    private static void AssertCompletePrefixes(SequencingRecorder recorder)
+    {
+        var counts = recorder.Samples.Select(sample => sample.Session.CurrentHistory.Count).ToArray();
+        Assert.Equal(Enumerable.Range(counts[0], counts[^1] - counts[0] + 1), counts);
+        if (Environment.GetEnvironmentVariable("SEQUENCING_DUMP") is { Length: > 0 } path)
+            File.WriteAllText(path + "." + recorder.Samples[0].Scenario, $"{counts.Length} prefixes ({counts[0]}..{counts[^1]})");
+    }
+
+    internal static void AssertMatchesLegacy(ExerciseSession session, string label)
+    {
+        var expected = LegacyPendingOracle.Resolve(session);
+        var actual = PendingFromCursor.Derive(session);
+        Assert.True(expected?.GetType().Name == actual,
+            $"{label}: position={CampaignExercises.QueryCheckpoint(session).PositionId}, "
+            + $"history={session.CurrentHistory.Count}, legacy={expected?.GetType().Name ?? "<null>"}, derived={actual ?? "<null>"}");
+        Assert.Equal(expected, session.Pending);
+        Assert.Equal(LegacyPendingOracle.Resolve(session, false), session.StagePending);
+        CheckpointArmEquivalenceTests.AssertEquivalent(session, label);
     }
 
     [Theory]
@@ -90,6 +178,7 @@ public sealed class PendingEquivalenceOracleTests
         var derivable = turn.SelectMany(p => Enum.GetValues<PendingLastEvent>()
                 .Select(e => PendingFromCursor.Derive(turn, p.PositionId, e)))
             .Concat(later.Select(p => PendingFromCursor.Derive(later, p.PositionId, PendingLastEvent.CompletedPosition, false)))
+            .Concat(Rows().Select(row => PendingFromCursor.Derive(row.Session)))
             .Where(x => x is not null).Select(x => x!).ToHashSet(StringComparer.Ordinal);
         var unmapped = subtypes.Where(t => !derivable.Contains(t) && !PendingExceptionTable.Unobservable.Contains(t)).ToArray();
         Assert.True(unmapped.Length == 0,
@@ -125,5 +214,5 @@ public sealed class PendingEquivalenceOracleTests
     // S3-9 visits the eight second-side selection/tail positions, including the end-of-turn
     // frontier. The remaining 20 are the four unvisited actual-combat cuts in each non-legacy occurrence.
     private const int ExpectedUnvisited = 20;
-    private const int ExpectedLaterTurnUnvisited = 102;
+    private const int ExpectedLaterTurnUnvisited = 101; // T3: successor-turn first-side Reserve is now visited
 }

@@ -25,6 +25,31 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn('campaigns', result.stderr)
 
+    def test_race_to_the_wells_requires_full_inprocess_checkpoint_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            for index, args in enumerate(((), ('--until', 'turn2-reserve'),
+                    ('--until', 'turn2-reserve', '--policy', 'random-legal-full', '--driver', 'http'),
+                    ('--until', 'turn2-reserve', '--policy', 'random-legal-full', '--combat-gt1'))):
+                result = self.run_harness(root / str(index), '--race-to-the-wells', *args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn('--race-to-the-wells', result.stderr)
+
+    def test_race_to_the_wells_seeded_creation_and_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = pathlib.Path(tmp) / 'run'
+            result = self.run_harness(output, '--race-to-the-wells', '--until', 'turn2-reserve',
+                                      '--policy', 'random-legal-full', '--campaigns', '2', '--root-seed', '100',
+                                      '--max-steps-per-campaign', '1')
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            manifest = json.loads((output / 'run-manifest.json').read_text())
+            self.assertEqual(manifest['scenario'], 'tp.race-to-the-wells.v1')
+            self.assertEqual(manifest['labSeedSequence'], 'root-seed-plus-campaign-ordinal')
+            summary = json.loads((output / 'summary.json').read_text())
+            self.assertEqual([row['engineSeed'] for row in summary['perCampaign']], [100, 101])
+            self.assertEqual([row['status'] for row in summary['perCampaign']], ['step-limit', 'step-limit'])
+            self.assertEqual(summary['coverage']['journalCampaigns'], 2)
+
     def test_full_policy_coverage_gate_and_repeat(self):
         with tempfile.TemporaryDirectory() as tmp:
             outputs = [pathlib.Path(tmp) / name for name in ('a', 'b')]

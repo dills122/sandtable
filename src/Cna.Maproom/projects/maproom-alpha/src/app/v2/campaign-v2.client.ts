@@ -5,8 +5,10 @@ import {
   CONTRACT_VERSION,
   parseAcceptedAction,
   parseErrorBody,
+  parseDiscoveredOpenings,
   parseGrantResponse,
   parseOpeningKinds,
+  parseObservation,
   parseOpeningResponse,
   parseSeatResponse,
 } from './codec';
@@ -14,7 +16,9 @@ import {
   ActionOutcome,
   Audience,
   CampaignV2Error,
+  DiscoveredOpening,
   OpeningKindsView,
+  ObservationView,
   OpeningView,
   SeatCredential,
   SeatGrant,
@@ -61,6 +65,30 @@ export class CampaignV2Client {
     if (credential.campaignId !== grant.campaignId || credential.audience !== grant.audience)
       throw new CampaignV2Error('Unsupported v2 response: seat identity');
     return credential;
+  }
+
+  async queryObservation(credential: SeatCredential): Promise<ObservationView> {
+    return parseObservation(
+      await this.send('POST', `${BASE}/${encodeURIComponent(credential.campaignId)}/observation`, {
+        contractVersion: CONTRACT_VERSION,
+        credential,
+      }),
+      credential,
+    );
+  }
+
+  async discoverOpenings(credential: SeatCredential): Promise<readonly DiscoveredOpening[]> {
+    return parseDiscoveredOpenings(
+      await this.send(
+        'POST',
+        `${BASE}/${encodeURIComponent(credential.campaignId)}/openings/open`,
+        {
+          contractVersion: CONTRACT_VERSION,
+          credential,
+        },
+      ),
+      credential,
+    );
   }
 
   async queryOpening(

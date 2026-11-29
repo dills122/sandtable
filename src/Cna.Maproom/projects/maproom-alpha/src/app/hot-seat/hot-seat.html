@@ -74,30 +74,32 @@
         <p class="fa-eyebrow">Private to this seat</p>
         <h1 #heading tabindex="-1">{{ label(session.seat()!) }} seat</h1>
         <p class="fa-muted">Campaign {{ session.campaignId() }}</p>
+        @if (session.seatExpiresAt(); as expires) {
+          <p class="fa-muted">
+            Seat credential expires {{ expires | date: 'medium' }} (local time).
+          </p>
+        }
       </header>
       <form
         class="find"
-        (submit)="$event.preventDefault(); session.findDecisions(session.unitId())"
+        (submit)="$event.preventDefault(); session.findDecisions()"
         [attr.aria-busy]="session.busy()"
       >
-        <label for="hs-unit">Acting unit id (optional, for movement and combat decisions)</label>
-        <input
-          id="hs-unit"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          [value]="session.unitId()"
-          (input)="setUnit($event)"
-        />
         <div class="actions">
           <button type="submit" [disabled]="session.busy()">Find my decisions</button>
         </div>
       </form>
       <div role="status" class="notice">
-        @if (session.searched() && session.openings().length === 0 && !session.error()) {
+        @if (
+          session.searched() &&
+          session.openings().length === 0 &&
+          session.unsupported().length === 0 &&
+          !session.error()
+        ) {
           <fa-status
             >No decision is open for the {{ label(session.seat()!) }} seat right now.</fa-status
           >
+          <p class="fa-muted">Wait and find again, or pass the device to the other seat.</p>
         }
       </div>
       <div role="alert" class="notice">
@@ -105,16 +107,69 @@
           <fa-status tone="danger">{{ session.error() }}</fa-status>
         }
       </div>
-      @for (found of session.openings(); track found.opening.stage) {
-        <mr-opening-form
-          [opening]="found.opening"
-          [heading]="found.entry.title"
-          [eyebrow]="label(found.opening.audience) + ' seat'"
-          [busy]="session.busy()"
-          [outcome]="outcomeFor(found)"
-          (chosen)="choose(found, $event)"
-        />
+      @for (title of session.unsupported(); track title) {
+        <fa-status tone="warning">{{ title }} is not implemented by this host.</fa-status>
       }
+      @if (session.observationError()) {
+        <fa-status tone="warning">{{ session.observationError() }}</fa-status>
+      }
+      <div class="decision-with-state">
+        @if (state(); as state) {
+          <fa-panel heading="State of play" eyebrow="Read only">
+            <dl class="state-summary">
+              <dt>Game turn</dt>
+              <dd data-testid="state-turn">{{ state.turn ?? 'Not exposed' }}</dd>
+              <dt>Operation stage</dt>
+              <dd>{{ state.operationStage ?? 'Not exposed' }}</dd>
+              <dt>Acting side</dt>
+              <dd>{{ state.actingSide ?? 'Not exposed' }}</dd>
+              <dt>Owner seat</dt>
+              <dd>{{ label(session.seat()!) }}</dd>
+              <dt>Position ID</dt>
+              <dd>{{ state.positionId ?? 'Not exposed' }}</dd>
+              @if (state.element) {
+                <dt>Opening element</dt>
+                <dd>{{ state.element }}</dd>
+              }
+              <dt>Own element locations</dt>
+              <dd>
+                @for (item of state.locations; track $index) {
+                  <div>{{ item.element }} — {{ item.location }}</div>
+                } @empty {
+                  Not exposed
+                }
+              </dd>
+              <dt>Decision deadline</dt>
+              <dd>
+                {{ state.deadlineUnixMs ? (state.deadlineUnixMs | date: 'medium') : 'Not exposed' }}
+              </dd>
+            </dl>
+            <p class="fa-muted">
+              @if (session.observation()) {
+                Current seat-filtered Host observation. Coordinates are not exposed, so no map is
+                shown.
+              } @else {
+                Opening-specific facts. Refresh to read current state.
+              }
+            </p>
+          </fa-panel>
+        }
+        <div class="decision-list">
+          @for (
+            found of session.openings();
+            track found.opening.stage + ':' + found.opening.actingElementId
+          ) {
+            <mr-opening-form
+              [opening]="found.opening"
+              [heading]="found.entry.title"
+              [eyebrow]="label(found.opening.audience) + ' seat'"
+              [busy]="session.busy()"
+              [outcome]="outcomeFor(found)"
+              (chosen)="choose(found, $event)"
+            />
+          }
+        </div>
+      </div>
       <div class="actions end">
         <button type="button" (click)="handoff(session.otherSeat())">
           Done: hand the device to the {{ label(session.otherSeat()!) }} player

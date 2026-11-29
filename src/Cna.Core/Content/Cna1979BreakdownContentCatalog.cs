@@ -14,6 +14,12 @@ internal static class Cna1979BreakdownContentCatalog
     internal static IReadOnlyList<ContentPackV6Artifact> TurnBoundaryArtifacts { get; } = Array.AsReadOnly(
         new[] { "gt1", "gt12", "combat.gt1" }.Select(variant => CreateArtifact($"rules-lab.content.breakdown-turn-boundary.{variant}.v1.json")).ToArray());
 
+    internal const string RaceToTheWellsPackId = "rules-lab.content.race-to-the-wells.v1";
+
+    private static readonly Lazy<ContentPackV6Artifact> RaceToTheWells = new(() => CreateArtifact($"{RaceToTheWellsPackId}.json"));
+
+    internal static ContentPackV6Artifact RaceToTheWellsArtifact => RaceToTheWells.Value;
+
     private static ContentPackV6Artifact CreateArtifact(string resourceName)
     {
         using var source = typeof(Cna1979BreakdownContentCatalog).Assembly.GetManifestResourceStream(

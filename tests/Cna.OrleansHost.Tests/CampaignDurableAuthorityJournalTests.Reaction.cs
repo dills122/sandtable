@@ -122,6 +122,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.NotNull(finalFingerprint);
             Assert.True(finalFingerprint.IsVerified);
             Assert.Equal(finalFingerprint, fixture.Open(clock).VerifyReadOnly(request.CampaignId));
+            await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "reaction-decline");
         }
     }
 
@@ -174,6 +175,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.Equal(60, closed.RootElement.GetProperty("contractVersion").GetInt32());
             Assert.Equal("participantCompleted", closed.RootElement.GetProperty("closeKind").GetString());
             Assert.True(CampaignExercises.Reconstruct(fixture.Open(clock).ReadVerified(request.CampaignId)).IsVerified);
+            await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "reaction-move-complete");
         }
     }
 
@@ -197,6 +199,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var cold = fixture.Open(clock);
             Assert.True(CampaignExercises.Reconstruct(cold.ReadVerified(request.CampaignId)).IsVerified);
             Assert.Equal(journal.VerifyReadOnly(request.CampaignId), cold.VerifyReadOnly(request.CampaignId));
+            await fixture.AssertEveryPersistedPendingPrefix(request, cold.ReadVerified(request.CampaignId), "reaction-timeout");
         }
     }
 }

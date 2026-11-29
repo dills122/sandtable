@@ -59,6 +59,13 @@ export interface OpeningKindsView {
   readonly kinds: readonly string[];
 }
 
+export interface DiscoveredOpening {
+  readonly openingStage: string;
+  readonly actionStage: string;
+  readonly actingElementIds: readonly string[];
+  readonly ruleNotImplemented: boolean;
+}
+
 /** Raised for transport/contract failures. The message is audience-safe: it never echoes request bodies. */
 export class CampaignV2Error extends Error {
   constructor(
@@ -70,4 +77,25 @@ export class CampaignV2Error extends Error {
     super(message);
     this.name = 'CampaignV2Error';
   }
+}
+
+/** Read-only outward observation; only display fields consumed by Maproom are retained. */
+export interface ObservationView {
+  readonly campaignId: string;
+  readonly audience: Audience;
+  readonly observationRevision: string;
+  readonly position: {
+    readonly gameTurn: number;
+    readonly operationStage: number;
+    readonly positionId: string;
+    readonly activeSide: Audience | null;
+  } | null;
+  readonly deadline: number | null;
+  readonly worldAvailable: boolean;
+  readonly ownElements: readonly {
+    readonly elementId: string;
+    readonly currentLocationId: string;
+    readonly displayLabel: string;
+  }[];
+  readonly visibleLocations: readonly { readonly locationId: string; readonly label: string }[];
 }

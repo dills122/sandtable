@@ -25,6 +25,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     internal const string SetupId = "rules-lab.breakdown.reaction.combat-infantry.v1";
     internal const string TurnBoundarySetupId = "rules-lab.breakdown.turn-boundary.gt1.v1";
     internal const string CombatGt1SetupId = "rules-lab.breakdown.turn-boundary.combat.gt1.v1";
+    internal const string RaceToTheWellsSetupId = "tp.race-to-the-wells.v1";
     internal const ulong LabSeed = 12345;
     internal const int BudgetMs = 3_600_000;
     internal const string Boundary = "land.position.operation-2.initiative-declaration";
@@ -92,9 +93,15 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
         s.UseInMemoryReminderService();
     }
 
-    internal static (CampaignCreationRequest Request, CampaignDecisionTimingConfigurationV1 Timing) Creation(HarnessConfig config, string id)
+    internal static (CampaignCreationRequest Request, CampaignDecisionTimingConfigurationV1 Timing) Creation(HarnessConfig config, string id, int ordinal = 0)
     {
-        var request = config.CombatGt1
+        var request = config.RaceToTheWells
+            ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, EngineSeed(config, ordinal), RaceToTheWellsSetupId,
+                "sha256:d61102e6537885077a8a6a6914a2f08af13cec4b2b0b5ef69e5f68149834f518",
+                "rules-lab.content.race-to-the-wells.v1",
+                "sha256:c302d76fe7c024e9fe3c8b8bbf3c42fbf415a941af4df929b6f75cc392c3800e",
+                "race-to-the-wells")
+            : config.CombatGt1
             ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, LabSeed, CombatGt1SetupId,
                 "sha256:f5e5b4a48ca9da4f7bbfa48e56183a9ca3f22b1acb735a8500a78a0b241083d4",
                 "rules-lab.content.breakdown-turn-boundary.combat.gt1.v1",
@@ -121,10 +128,23 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
         return (request, timing);
     }
 
+    internal static ulong EngineSeed(HarnessConfig config, int ordinal) =>
+        config.RaceToTheWells ? checked(config.RootSeed + (ulong)ordinal) : LabSeed;
+
     public async Task<CampaignSeatCredential[]> CreateAsync(string id)
     {
         var (request, timing) = Creation(config, id);
+        return await CreateAsync(request, timing).ConfigureAwait(false);
+    }
+
+    internal async Task<CampaignSeatCredential[]> CreateAsync(CampaignCreationRequest request, CampaignDecisionTimingConfigurationV1 timing)
+    {
         await Store.CreateCampaignAsync(request, timing).ConfigureAwait(false);
+        return await IssueSeatsAsync(request.CampaignId).ConfigureAwait(false);
+    }
+
+    internal async Task<CampaignSeatCredential[]> IssueSeatsAsync(string id)
+    {
         var seats = new List<CampaignSeatCredential>();
         foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
         {
@@ -187,6 +207,52 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
         while (await reader.ReadAsync().ConfigureAwait(false)) records.Add((byte[])reader.GetValue(0));
         return records.ToArray();
     }
+
+#if CAPACITY_PROBE
+    internal Task<ExerciseSession> CreateProbeCampaignAsync(CampaignCreationRequest request,
+        CampaignDecisionTimingConfigurationV1 timing) => Store.CreateCampaignAsync(request, timing);
+
+    internal sealed record ProbeEvidenceRow(long Sequence, string Kind, long Command, long EventBytes,
+        long Receipt, long Checkpoint, long Contacts, string? CommandHash, string EventHash,
+        string? ReceiptHash, string CheckpointHash, string ContactsHash);
+
+    internal async Task<IReadOnlyList<ProbeEvidenceRow>> ProbeEvidenceLengthsAsync(string id)
+    {
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(directory, id + CampaignDurableAuthorityJournal.CampaignFileExtension),
+            Mode = SqliteOpenMode.ReadOnly, Pooling = false,
+        }.ConnectionString);
+        await connection.OpenAsync().ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT 0, 'genesis', NULL, creation_event, NULL, initial_snapshot, initial_contacts
+            FROM campaigns WHERE campaign_id=$id
+            UNION ALL
+            SELECT sequence, action_kind, canonical_command, canonical_event,
+                canonical_receipt, snapshot_checkpoint, canonical_contacts
+            FROM accepted_steps WHERE campaign_id=$id ORDER BY 1
+            """;
+        command.Parameters.AddWithValue("$id", id);
+        await using var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
+        var rows = new List<ProbeEvidenceRow>();
+        while (await reader.ReadAsync().ConfigureAwait(false))
+        {
+            var payloads = Enumerable.Range(2, 5).Select(index => reader.IsDBNull(index)
+                ? null : (byte[])reader.GetValue(index)).ToArray();
+            static string? Hash(byte[]? payload) => payload is null ? null : Convert.ToHexStringLower(SHA256.HashData(payload));
+            rows.Add(new(reader.GetInt64(0), reader.GetString(1), payloads[0]?.LongLength ?? 0,
+                payloads[1]!.LongLength, payloads[2]?.LongLength ?? 0, payloads[3]!.LongLength,
+                payloads[4]!.LongLength, Hash(payloads[0]), Hash(payloads[1])!, Hash(payloads[2]),
+                Hash(payloads[3])!, Hash(payloads[4])!));
+        }
+        return rows;
+    }
+
+    internal ExerciseSession ColdLoad(string id) => CampaignDurableAuthorityJournal.OpenExisting(
+        Path.Combine(directory, id + CampaignDurableAuthorityJournal.CampaignFileExtension),
+        contentResolver: Cna1979SyntheticContentResolver.Instance).ReadVerified(id);
+#endif
 
     private static int FreePort()
     {

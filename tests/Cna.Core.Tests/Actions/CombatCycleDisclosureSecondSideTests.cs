@@ -3,6 +3,7 @@ using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 
@@ -23,7 +24,7 @@ public sealed class CombatCycleDisclosureSecondSideTests
     public void SecondSideSelectionIsAFrozenCombatSelectionDecision()
     {
         var session = AtSecondSideCombat("campaign-disclosure-second-side", 6);
-        Assert.NotNull(session.CurrentSecondBreakdown);
+        Assert.NotNull(session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown));
         var decision = CampaignCombatAudienceDecisions.QuerySelection(session,
             CampaignActionAudience.Commonwealth, SecondSideActor);
         Assert.NotNull(decision);

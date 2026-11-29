@@ -64,9 +64,9 @@ function factsOf(
   record: { [key: string]: JsonValue },
   depth: number,
   budget: Budget,
-  skip?: string,
+  skip: readonly string[] = [],
 ): Fact[] {
-  const entries = Object.entries(record).filter(([k]) => k !== skip && !HIDDEN_KEYS.has(k));
+  const entries = Object.entries(record).filter(([k]) => !skip.includes(k) && !HIDDEN_KEYS.has(k));
   const keys = new Set(entries.map(([k]) => k));
   const facts: Fact[] = [];
   for (const [key, value] of entries) {
@@ -110,6 +110,8 @@ function findChoiceKey(cut: { [key: string]: JsonValue }, refCount: number): str
     return Array.isArray(v) && v.length === refCount;
   };
   for (const key of PREFERRED_CHOICE_KEYS) if (matches(key)) return key;
+  if (refCount === 1 && typeof cut['choice'] === 'string' && cut['choice'].length > 0)
+    return 'choice';
   const suffixed = Object.keys(cut).filter(
     (k) => /(Offers|Choices|Options)$/.test(k) && matches(k),
   );
@@ -117,6 +119,35 @@ function findChoiceKey(cut: { [key: string]: JsonValue }, refCount: number): str
   // Last resort: exactly one top-level array of the right length is unambiguous.
   const arrays = Object.keys(cut).filter(matches);
   return arrays.length === 1 ? arrays[0] : undefined;
+}
+
+/**
+ * These explicitly named owner cut layouts follow Host reference order:
+ * ordered array entries, then the separately serialized final offer.
+ * Do not infer choices from unrelated own-element or topology arrays.
+ */
+function explicitOfferLayout(
+  cut: Record<string, JsonValue>,
+): { keys: readonly string[]; entries: readonly JsonValue[] } | undefined {
+  const pairs = [
+    ['assaultOffers', 'finishOffer'],
+    ['moveOffers', 'declineOffer'],
+    ['moveOffers', 'refuseOffer'],
+  ] as const;
+  for (const [list, final] of pairs) {
+    if (!(list in cut) || !(final in cut)) continue;
+    const offers = cut[list];
+    const tail = cut[final];
+    const entries =
+      Array.isArray(offers) && (tail === null || isRecord(tail))
+        ? [...offers, ...(tail === null ? [] : [tail])]
+        : [];
+    return { keys: [list, final], entries };
+  }
+  for (const key of ['sealOffer', 'declineOffer']) {
+    if (key in cut) return { keys: [key], entries: isRecord(cut[key]) ? [cut[key]] : [] };
+  }
+  return undefined;
 }
 
 /**
@@ -162,8 +193,20 @@ export function describeOpening(opening: OpeningView): OpeningDescription {
   const cut = opening.visibleCut;
   const refs = opening.publicActionRefs;
   const record = isRecord(cut) ? cut : undefined;
-  const choiceKey = record && refs.length > 0 ? findChoiceKey(record, refs.length) : undefined;
-  const entries = choiceKey ? (record![choiceKey] as JsonValue[]) : undefined;
+  const layout = record && refs.length > 0 ? explicitOfferLayout(record) : undefined;
+  const choiceKey =
+    record && refs.length > 0 && !layout ? findChoiceKey(record, refs.length) : undefined;
+  const entryValue = choiceKey ? record![choiceKey] : undefined;
+  const entries = layout
+    ? layout.entries.length === refs.length
+      ? layout.entries
+      : undefined
+    : Array.isArray(entryValue)
+      ? entryValue
+      : entryValue === undefined
+        ? undefined
+        : [entryValue];
+  const choiceKeys = entries ? (layout?.keys ?? (choiceKey ? [choiceKey] : [])) : [];
 
   const labelKey = entries ? uniqueLabelKey(entries) : undefined;
   const choices: ChoiceView[] = refs.map((ref, i) => {
@@ -174,7 +217,7 @@ export function describeOpening(opening: OpeningView): OpeningDescription {
   });
 
   let facts: Fact[];
-  if (record) facts = factsOf(record, 0, budget, choiceKey);
+  if (record) facts = factsOf(record, 0, budget, choiceKeys);
   else {
     const fact = factOf('Visible state', cut, 0, budget);
     facts = fact ? [fact] : [];

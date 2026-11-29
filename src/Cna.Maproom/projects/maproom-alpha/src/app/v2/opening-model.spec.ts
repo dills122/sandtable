@@ -98,6 +98,52 @@ describe('describeOpening', () => {
     ]);
   });
 
+  it('labels an explicit singleton choice without inferring from unrelated arrays', () => {
+    const d = describeOpening(view({ choice: 'finish', locationIds: ['location-a'] }, ['a']));
+    expect(d.aligned).toBe(true);
+    expect(d.choices).toEqual([{ ref: 'a', label: 'finish', details: [] }]);
+  });
+
+  it('binds mixed owner offers and their final offer to refs in contract order', () => {
+    const d = describeOpening(
+      view(
+        {
+          ownElements: [{ elementId: 'owner-element' }],
+          assaultOffers: [{ kind: 'sample-choice', actingElementId: 'owner-element' }],
+          finishOffer: { kind: 'finish', actingElementId: 'owner-element' },
+        },
+        ['a', 'b'],
+      ),
+    );
+    expect(d.choices.map((c) => [c.ref, c.label])).toEqual([
+      ['a', 'sample-choice · Acting element id owner-element'],
+      ['b', 'finish · Acting element id owner-element'],
+    ]);
+    expect(d.facts.map((f) => f.label)).toEqual(['Own elements']);
+  });
+
+  it('binds a standalone explicit offer instead of unrelated owner element metadata', () => {
+    const d = describeOpening(
+      view({ ownElements: [{ elementId: 'owner' }], sealOffer: { kind: 'confirm' } }, ['a']),
+    );
+    expect(d.choices.map((c) => c.label)).toEqual(['confirm']);
+  });
+
+  it('does not guess on malformed mixed offer counts', () => {
+    const d = describeOpening(
+      view(
+        {
+          ownElements: [{ elementId: 'owner' }],
+          moveOffers: [{ kind: 'sample' }],
+          refuseOffer: { kind: 'finish' },
+        },
+        ['a'],
+      ),
+    );
+    expect(d.aligned).toBe(false);
+    expect(d.choices.map((c) => c.label)).toEqual(['Option 1']);
+  });
+
   it('falls back to Option N without dropping any ref when nothing aligns', () => {
     const d = describeOpening(view({ note: 'x', other: [1, 2, 3] }, ['a', 'b']));
     expect(d.aligned).toBe(false);

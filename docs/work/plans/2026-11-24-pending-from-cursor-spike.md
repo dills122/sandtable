@@ -2,6 +2,22 @@
 
 > **2026-11-26 status note:** This is a dated design spike. The synthetic HTTP checkpoint through open Turn 2 Reserve is implemented (#652), but the executor migration proposed here is not complete; Turn 2 acceptance and further progression remain open.
 
+> **2026-11-28 S3 implementation note:** Production pending selection now derives from the accepted
+> history cursor rather than `Current*` field precedence. The recount was 19 guarded arms, not 13.
+> Turn-boundary and successor-turn heads, Reaction overlays, and occurrence-owned runtime heads
+> extend the shadow derivation. The 52 existing subtypes and retained field pairs remain; five
+> NoAttack types have no observable pending cut. S4/S5 remain separate work. No additional later-turn
+> action admission or Repeat continuation is implemented here.
+
+> **2026-11-28 S4 implementation note:** Both checkpoint and reconstruction dispatch now consume
+> the same typed key from `PendingFromCursor`. The owner ruled that an opening V44 Reaction head
+> selects the Reaction key (the legacy reconstruct arm used Movement) and a final V60 selects
+> the resumed Movement key (the legacy reconstruct arm used Reaction). Both preserve their old
+> event-payload replay and checkpoint outputs. The frozen test-only type selectors compare exact
+> outcomes at the S3 prefixes; malformed event order, stamps, and Reaction payloads refuse.
+> Retained occurrence fields, the snapshot validator, event bytes and admission gates are unchanged.
+> S5 occurrence storage and S7 direct consumers remain separate work.
+
 **Status:** spike report. New files only: this doc and
 `tests/Cna.Core.Tests/Exercises/PendingFromCursorSpikeTests.cs`. No production source
 changed, including the three hot files. Executes §3.6 of the synthesis doc (proposal 3's

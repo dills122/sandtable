@@ -198,7 +198,8 @@ internal sealed record CampaignContactOwnerMovementCut(
             .Select(edge => (Edge: edge, Destination: edge.FirstLocationId == owner.CurrentLocationId
                 ? edge.SecondLocationId : edge.FirstLocationId))
             .Where(value => !occupied.Contains(value.Destination)
-                && !occupied.Contains(owner.CurrentLocationId))
+                && !occupied.Contains(owner.CurrentLocationId)
+                && CampaignMovementActionCostDerivation.PermitsV6CombatStack(own, owner, value.Destination))
             .Select(value => (value.Destination, Cost: CampaignMovementActionCostDerivation.TryCalculate(
                 locations, own, owner, value.Edge, value.Destination)))
             .Where(value => value.Cost is not null)

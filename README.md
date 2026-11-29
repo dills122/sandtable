@@ -18,6 +18,27 @@ repository. They stay with the published game. Transcribed charts, tables, roste
 derived from third-party data are part of this repository; see
 [IP and non-affiliation](#ip-and-non-affiliation).
 
+## DISCLAIMER
+
+Sandtable is an independent, unofficial, non-commercial fan project. It is not affiliated with,
+endorsed by, or sponsored by the publisher or any rights holder of *The Campaign for North Africa*.
+Sandtable does not own, and makes no claim to own, the third-party game, its name, rules text,
+tables, map, artwork, counters, or data. Game and product names are trademarks of their respective
+owners.
+
+The current demo and synthetic CI play fixtures use invented scenario content only; some rules
+data and development and conformance tests still use source-derived material. Some repository
+files contain material transcribed from the third-party game for development purposes. This
+material remains the property of its respective owners, is **not covered by Apache-2.0**, and is
+not offered for reuse. See the [source-derived inventory](docs/work/2026-11-source-derived-inventory.md),
+[NOTICE](NOTICE), and [license carve-out](#material-not-licensed-under-apache-20).
+Only Sandtable's original code and original documentation are licensed under [Apache-2.0](LICENSE).
+The project is provided as is, without warranty.
+
+If you are a rights holder and want material removed or changed, tell us through GitHub private
+vulnerability reporting (Security tab → Report a vulnerability; see [SECURITY.md](SECURITY.md))
+or by opening an issue. We take such requests seriously and will respond promptly.
+
 ## How a game plays
 
 A campaign runs through a digital Umpire. Players issue orders. The Umpire checks whether each
@@ -52,6 +73,9 @@ path to multi-server campaigns. Its storage and scheduling groundwork has landed
   [issue #439](https://github.com/dills122/sandtable/issues/439)).
 - Outside Development, Orleans clustering and reminders use Postgres through AdoNet, so the Host
   is no longer limited to a single dev machine for clustering.
+- A Development-only, API-only [embedded local-play pilot](docs/work/2026-11-embedded-local-play-pilot.md)
+  uses private SQLite saves, localhost clustering, and boot deadline re-arm without Postgres. It
+  is opt-in feasibility tooling, not a released player runtime.
 - A measured [capacity budget](docs/work/plans/2026-11-20-phase-d-capacity-latency-benchmark.md)
   supports about 100 active campaigns per silo with histories under about 50 accepted steps. It
   requires Server GC and a capped Postgres connection pool.
@@ -65,7 +89,9 @@ open.
 runs on Orleans grains. The durable campaign journal is stored in PostgreSQL through Marten, and
 round deadlines are enforced by per-campaign Orleans grain timers with a reminder backstop. The
 rules engine (`Cna.Core`) has no dependency on any of that: it is pure, in-process C# so it can be
-tested and replayed in isolation. An Intelligence Gateway speaks gRPC, keeping any future
+tested and replayed in isolation. Exercise pending decisions derive their occurrence from the accepted
+history cursor; retained event slots still supply checkpoint and reconstruction payloads.
+An Intelligence Gateway speaks gRPC, keeping any future
 model-backed opponent on the other side of a firm boundary from authoritative game state.
 
 **Maproom (the UI).** Angular 22 with Angular Material and the CDK, Tailwind for styling, NgRx
@@ -90,6 +116,7 @@ outside any UI.
 | `src/Cna.Intelligence.Gateway` / `Cna.Intelligence.Contracts` | The gRPC boundary for any future model-backed commander. |
 | `src/Cna.ExerciseRunner` | CLI for running and comparing deterministic simulation scenarios without a UI. |
 | `tools/Cna.LoadHarness` | [Development-only Host load harness (in-process and HTTP)](tools/Cna.LoadHarness/README.md); standalone build outside the solution. |
+| `tools/race-to-the-wells` | [Deterministic generator for the original synthetic Race to the Wells V6 fixture and hash-bound source companions](tools/race-to-the-wells/README.md); setup `tp.race-to-the-wells.v1` is registered for campaign creation. |
 | `src/Cna.DecisionWorker`, `Cna.ServiceDefaults` | Supporting services for the Aspire stack. |
 | `docs/` | Specs, design docs, research notes, and the current roadmap. |
 
@@ -125,7 +152,15 @@ What you can do today:
 Turns 3–6, later-turn Reaction proof, full supply/victory, real scenario content, executor migration,
 and end-user lifecycle acceptance remain open. The original Rules9 Exercise Runner profiles stop at
 Combat entry; bounded Combat adoption (Tasks 020–023) is a separate developer path, not proof of
-full HTTP play or a six-turn Runner.
+full HTTP play or a six-turn Runner. The sequence executor now selects checkpoint and
+reconstruction payloads by a shared history-derived occurrence/mechanic key (S4). S5a retains
+preamble, turn-boundary, successor-turn and native Reaction events in an immutable occurrence-keyed
+store. S5b moves the Stage 1 second-side family into that store, including the
+associated in-memory runtime state and World. S5c adds both Stage 2 role families, retaining
+their opening Move World separately from subsequent native Reaction updates. S5d migrates both
+Stage 3 role families using the same retained store. S5e moves the standalone Stage 1 first-side
+tail pairs into that store; the other five tails remain owned by their occurrence runtime.
+Legacy first-side runtime and direct runtime routing remain to migrate.
 
 The historical [October 24 baseline evidence matrix](docs/work/reviews/2026-10-24-rc-baseline-evidence.md)
 separates these paths from original P01 certification and remaining release gates.
@@ -284,6 +319,9 @@ maximum game turn. Selection of V58 resets stage-local expenditure only on the f
 Reserve decision of a new stage; subsequent decisions in that stage retain V43. The successor
 turn's opening validates the factory without committing it.
 
+Seat-filtered campaign display reads use [observation v2](docs/specs/campaign-seat-observation-v2.md),
+which returns committed owner-only world rows and a position without advancing the campaign.
+
 ### Simulation and load testing
 
 See [Cna.LoadHarness](tools/Cna.LoadHarness/README.md) for standalone build/run commands,
@@ -300,6 +338,35 @@ For every contract, every merged slice, and every open gate, see the
 [current roadmap](docs/roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates), the
 [first-release audit](docs/research/2026-10-05-first-release-audit.md), and the
 [Combat implementation plan](docs/design/combat-cycle-implementation-plan.md).
+
+## Try it
+
+Start a fresh, disposable synthetic hot-seat campaign on the real local Development Host:
+
+```sh
+scripts/demo.sh
+```
+
+Requires Docker running, .NET 10 SDK, Node 22 (see Maproom's engine range), npm 10,
+Python 3 and curl. Ports 5087 (Host) and 4300 (Maproom) must be free. First launch
+builds both .NET projects and installs Maproom dependencies. The script starts a
+private throwaway PostgreSQL container, prepares a fresh synthetic campaign and
+redeems two seats. Open the printed URL, paste the two JSON credentials into
+the corresponding setup fields, and confirm each hand-off. Click **Find my
+decisions** to read the active seat's advertised openings. Keep credentials
+private; do not capture the terminal in a recording. Ctrl+C stops the processes
+and removes this run's database.
+
+This is a synthetic development lane, not a release of the published game.
+Host-supported openings are rendered generically; unimplemented paths remain
+visible as such. A real connected Playwright run reached the open Turn 2 Reserve checkpoint
+after 60 accepted owner submissions through all three stages. This is one
+supported synthetic path, not proof of every legal branch. The state-of-play
+panel reads the current seat-filtered v2 observation and falls back to opening
+facts if unavailable. The observation is coordinate-free, so a map is not
+invented.
+See [Maproom](src/Cna.Maproom/README.md#hot-seat-v2-lane-hot-seat) for
+credential renewal, the opt-in connected browser test, and nightly evidence.
 
 ## Getting started
 
@@ -536,8 +603,8 @@ Not licensed under Apache-2.0 (provisional):
   `docs/research/combat-source-freeze-v1.md`, `docs/specs/graziani-*.md`,
   `docs/specs/weather-determination-v1.md`, `docs/specs/combat-weather-v1.md`
 
-Apache-2.0 applies to everything else, including the remainder of `docs/` (design, contracts,
-roadmap, runbooks, and CI notes), `.planning/` (internal working notes with no game content),
+Apache-2.0 applies to other original Sandtable material, including original content in `docs/`
+(design, contracts, roadmap, runbooks, and CI notes), `.planning/` (internal working notes with no game content),
 `scenarios/`, the synthetic rules-lab fixtures in `src/Cna.Core/Content/Fixtures/`, and the
 `*ContentCatalog.cs` loaders. Third-party fonts and icons (Newsreader, IBM Plex Sans, Lucide) are
 distributed under their own licenses; texts are in `src/Cna.Maproom/projects/field-atlas/licenses/`.

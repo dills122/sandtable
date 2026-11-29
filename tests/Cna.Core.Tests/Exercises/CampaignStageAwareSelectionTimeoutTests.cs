@@ -1,6 +1,7 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Tests.Exercises.Sequencing;
 
@@ -43,11 +44,11 @@ public sealed class CampaignStageAwareSelectionTimeoutTests
         var state = new CampaignNativeSecondCombatDecisionStateV47(session.CurrentSnapshot,
             session.Pending switch
             {
-                SecondBreakdownPending => session.CurrentSecondMoveWorld ?? session.CurrentSecondReserveWorld!,
-                StageEntryBreakdownPending => session.CurrentStageEntryMoveWorld ?? session.CurrentStageEntryReserveWorld!,
-                StageEntrySecondBreakdownPending => session.CurrentStageEntrySecondMoveWorld ?? session.CurrentStageEntrySecondReserveWorld!,
-                ThirdStageBreakdownPending => session.CurrentThirdStageMoveWorld ?? session.CurrentThirdStageReserveWorld!,
-                ThirdStageSecondBreakdownPending => session.CurrentThirdStageSecondMoveWorld ?? session.CurrentThirdStageSecondReserveWorld!,
+                SecondBreakdownPending => session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)!,
+                StageEntryBreakdownPending => session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)!,
+                StageEntrySecondBreakdownPending => session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)!,
+                ThirdStageBreakdownPending => session.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)!,
+                ThirdStageSecondBreakdownPending => session.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)!,
                 _ => throw new InvalidOperationException(),
             },
             ExerciseSession.LatestCursor(session.CurrentSnapshot.RandomState, session.CurrentHistory), retained);
