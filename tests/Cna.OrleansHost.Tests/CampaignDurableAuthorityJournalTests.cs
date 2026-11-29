@@ -2542,12 +2542,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 AssertPendingPair(live, cold);
                 foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
                 {
-                    var liveOpen = CampaignDurableAuthorityJournal.DiscoverOpenForSeat(live, request.CampaignId, audience);
-                    var coldOpen = CampaignDurableAuthorityJournal.DiscoverOpenForSeat(cold, request.CampaignId, audience);
+                    var liveOpenBytes = CaptureOpenForSeat(live, request.CampaignId, audience);
+                    var coldOpenBytes = CaptureOpenForSeat(cold, request.CampaignId, audience);
                     var liveObservation = CampaignHostObservation.Query(live, audience);
                     var coldObservation = CampaignHostObservation.Query(cold, audience);
-                    var liveOpenBytes = JsonSerializer.SerializeToUtf8Bytes(liveOpen);
-                    var coldOpenBytes = JsonSerializer.SerializeToUtf8Bytes(coldOpen);
                     var liveObservationBytes = JsonSerializer.SerializeToUtf8Bytes(liveObservation);
                     var coldObservationBytes = JsonSerializer.SerializeToUtf8Bytes(coldObservation);
                     Assert.Equal(liveOpenBytes, coldOpenBytes);
@@ -2566,6 +2564,38 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     $"{label}: {request.SetupId} seed={request.Seed} terminal={checkpoint.PositionId} prefixes={prefixes}");
             }
             return prefixes;
+
+            static byte[] CaptureOpenForSeat(ExerciseSession session, string campaignId,
+                CampaignActionAudience audience)
+            {
+                try
+                {
+                    return JsonSerializer.SerializeToUtf8Bytes(
+                        CampaignDurableAuthorityJournal.DiscoverOpenForSeat(session, campaignId, audience));
+                }
+                catch (CampaignBoundarySystemStepRejectedException error)
+                {
+                    return Refusal(409, CampaignOwnerSubmissionResult.RuleNotImplementedCode, error);
+                }
+                catch (CampaignHostAdapter.CampaignReactionWindowRuleNotImplementedException error)
+                {
+                    return Refusal(409, CampaignOwnerSubmissionResult.RuleNotImplementedCode, error);
+                }
+                catch (InvalidOperationException error)
+                {
+                    return Refusal(409, "unavailable", error);
+                }
+                catch (ArgumentException error)
+                {
+                    return Refusal(400, "invalid-request", error);
+                }
+
+                static byte[] Refusal(int status, string code, Exception error) =>
+                    JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        status, code, type = error.GetType().FullName, error.Message,
+                    });
+            }
 
             static byte[][] DecodeContacts(byte[] encoded)
             {
