@@ -25,7 +25,7 @@ internal static class CampaignStageThreePreambleAuthority
 
     internal static ExerciseStepResult SubmitStageThreeInitiativeDeclaration(ExerciseSession session,
         CampaignActionAudience audience, string actionId, bool actFirst) =>
-        Complete<StageEntrySecondAssaultPending>(session, current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), current =>
         {
             var predecessor = QueryStageThreeInitiativeDeclarationSource(current);
 
@@ -52,7 +52,7 @@ internal static class CampaignStageThreePreambleAuthority
         });
 
     internal static ExerciseStepResult CompleteStageThreeOrganization(ExerciseSession session) =>
-        Complete<ThirdStageWeatherPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather), static current =>
         {
             var resolved = CampaignNativeNoObligationOrganizationV51.Create(
                 current.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)!, current.CurrentContacts.AuthorityVersion);
@@ -63,7 +63,7 @@ internal static class CampaignStageThreePreambleAuthority
         });
 
     internal static ExerciseStepResult CompleteStageThreeNavalConvoyArrival(ExerciseSession session) =>
-        Complete<ThirdStageNoObligationOrganizationPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization), static current =>
         {
             var resolved = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(
                 current.RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization)!, current.Context, current.CurrentContacts.AuthorityVersion);
@@ -74,7 +74,7 @@ internal static class CampaignStageThreePreambleAuthority
         });
 
     internal static ExerciseStepResult CompleteStageThreeFleetAssignment(ExerciseSession session) =>
-        Complete<ThirdStageNoObligationNavalConvoyArrivalPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival), static current =>
         {
             var resolved = CampaignNativeNoObligationFleetAssignmentV53.Create(
                 current.RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival)!, current.CurrentContacts.AuthorityVersion);
@@ -85,7 +85,7 @@ internal static class CampaignStageThreePreambleAuthority
         });
 
     internal static ExerciseStepResult CompleteStageThreeFleetRepair(ExerciseSession session) =>
-        Complete<ThirdStageNoObligationFleetAssignmentPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment), static current =>
         {
             var resolved = CampaignNativeNoObligationFleetRepairV54.Create(
                 current.RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment)!, current.CurrentContacts.AuthorityVersion);
@@ -95,11 +95,11 @@ internal static class CampaignStageThreePreambleAuthority
                 resolved.NextPositionId, resolved.SerializeCanonical());
         });
 
-    private static ExerciseStepResult Complete<TPending>(ExerciseSession session,
-        Func<ExerciseSession, ExerciseStepResult> complete) where TPending : PendingDecision
+    private static ExerciseStepResult Complete(ExerciseSession session, CheckpointKey expectedKey,
+        Func<ExerciseSession, ExerciseStepResult> complete)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.Pending is not TPending)
+        if (session.PendingCheckpoint?.Key != expectedKey)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
 
         try

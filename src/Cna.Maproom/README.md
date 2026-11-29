@@ -110,6 +110,16 @@ would require audience-safe stable map coordinates in the observation; no
 decorative or guessed positions are substituted. No Host route or hidden-state
 projection is changed by this UI integration.
 
+## Hex map lab (development only)
+
+Open `http://127.0.0.1:4200/hex-lab` after `npm start` to explore the invented
+Race to the Wells layout, select own counters and choose supplied fixture
+destinations. The 7,000-cell toggle exercises the canvas terrain path. Storybook
+includes the same component under Workspace / Hex map. No Host connection or
+authority changes are involved. See the
+[layout contract proposal](../../docs/design/maproom-hex-map-contract.md) for
+geometry, fixture generation, fog-of-war boundaries and benchmark reproduction.
+
 ## Project boundaries
 
 | Path                                          | Responsibility                                                                                      |

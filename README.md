@@ -108,7 +108,7 @@ outside any UI.
 
 | Path | What lives there |
 | --- | --- |
-| `src/Cna.Core` | The deterministic rules engine. No I/O, no UI, no network. |
+| `src/Cna.Core` | The deterministic rules engine, including typed occurrence checkpoint bindings and retained event storage. No I/O, no UI, no network. |
 | `src/Cna.OrleansHost` | Campaign hosting: Orleans grains, the durable PostgreSQL + Marten campaign journal, the trusted server side. |
 | `src/Cna.AppHost` | .NET Aspire entry point that wires up the local development service stack. |
 | `src/Cna.Maproom` | The Angular frontend: map, orders, formation ledger. See its own [README](src/Cna.Maproom/README.md). |

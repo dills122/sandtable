@@ -1,0 +1,1474 @@
+{
+  "version": 1,
+  "hexes": [
+    {
+      "id": "c01-r01",
+      "col": 1,
+      "row": 1,
+      "terrain": "clear"
+    },
+    {
+      "id": "c01-r02",
+      "col": 1,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c01-r03",
+      "col": 1,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c01-r04",
+      "col": 1,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c01-r05",
+      "col": 1,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c01-r06",
+      "col": 1,
+      "row": 6,
+      "terrain": "desert"
+    },
+    {
+      "id": "c01-r07",
+      "col": 1,
+      "row": 7,
+      "terrain": "clear"
+    },
+    {
+      "id": "c01-r08",
+      "col": 1,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c01-r09",
+      "col": 1,
+      "row": 9,
+      "terrain": "clear"
+    },
+    {
+      "id": "c01-r10",
+      "col": 1,
+      "row": 10,
+      "terrain": "desert"
+    },
+    {
+      "id": "c01-r11",
+      "col": 1,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c01-r12",
+      "col": 1,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c01-r13",
+      "col": 1,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c01-r14",
+      "col": 1,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c01-r15",
+      "col": 1,
+      "row": 15,
+      "terrain": "clear"
+    },
+    {
+      "id": "c02-r01",
+      "col": 2,
+      "row": 1,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r02",
+      "col": 2,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c02-r03",
+      "col": 2,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c02-r04",
+      "col": 2,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r05",
+      "col": 2,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r06",
+      "col": 2,
+      "row": 6,
+      "terrain": "clear"
+    },
+    {
+      "id": "c02-r07",
+      "col": 2,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r08",
+      "col": 2,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r09",
+      "col": 2,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r10",
+      "col": 2,
+      "row": 10,
+      "terrain": "clear"
+    },
+    {
+      "id": "c02-r11",
+      "col": 2,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r12",
+      "col": 2,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c02-r13",
+      "col": 2,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c02-r14",
+      "col": 2,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c02-r15",
+      "col": 2,
+      "row": 15,
+      "terrain": "desert"
+    },
+    {
+      "id": "c03-r01",
+      "col": 3,
+      "row": 1,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r02",
+      "col": 3,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r03",
+      "col": 3,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r04",
+      "col": 3,
+      "row": 4,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r05",
+      "col": 3,
+      "row": 5,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r06",
+      "col": 3,
+      "row": 6,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r07",
+      "col": 3,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c03-r08",
+      "col": 3,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c03-r09",
+      "col": 3,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c03-r10",
+      "col": 3,
+      "row": 10,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r11",
+      "col": 3,
+      "row": 11,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r12",
+      "col": 3,
+      "row": 12,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r13",
+      "col": 3,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r14",
+      "col": 3,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c03-r15",
+      "col": 3,
+      "row": 15,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r01",
+      "col": 4,
+      "row": 1,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r02",
+      "col": 4,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r03",
+      "col": 4,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r04",
+      "col": 4,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c04-r05",
+      "col": 4,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c04-r06",
+      "col": 4,
+      "row": 6,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r07",
+      "col": 4,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c04-r08",
+      "col": 4,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c04-r09",
+      "col": 4,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c04-r10",
+      "col": 4,
+      "row": 10,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r11",
+      "col": 4,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c04-r12",
+      "col": 4,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c04-r13",
+      "col": 4,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r14",
+      "col": 4,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c04-r15",
+      "col": 4,
+      "row": 15,
+      "terrain": "clear"
+    },
+    {
+      "id": "c05-r01",
+      "col": 5,
+      "row": 1,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r02",
+      "col": 5,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c05-r03",
+      "col": 5,
+      "row": 3,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r04",
+      "col": 5,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r05",
+      "col": 5,
+      "row": 5,
+      "terrain": "clear"
+    },
+    {
+      "id": "c05-r06",
+      "col": 5,
+      "row": 6,
+      "terrain": "clear"
+    },
+    {
+      "id": "c05-r07",
+      "col": 5,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r08",
+      "col": 5,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r09",
+      "col": 5,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r10",
+      "col": 5,
+      "row": 10,
+      "terrain": "clear"
+    },
+    {
+      "id": "c05-r11",
+      "col": 5,
+      "row": 11,
+      "terrain": "clear"
+    },
+    {
+      "id": "c05-r12",
+      "col": 5,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r13",
+      "col": 5,
+      "row": 13,
+      "terrain": "desert"
+    },
+    {
+      "id": "c05-r14",
+      "col": 5,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c05-r15",
+      "col": 5,
+      "row": 15,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r01",
+      "col": 6,
+      "row": 1,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r02",
+      "col": 6,
+      "row": 2,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r03",
+      "col": 6,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c06-r04",
+      "col": 6,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r05",
+      "col": 6,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r06",
+      "col": 6,
+      "row": 6,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r07",
+      "col": 6,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r08",
+      "col": 6,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r09",
+      "col": 6,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r10",
+      "col": 6,
+      "row": 10,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r11",
+      "col": 6,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r12",
+      "col": 6,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r13",
+      "col": 6,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c06-r14",
+      "col": 6,
+      "row": 14,
+      "terrain": "desert"
+    },
+    {
+      "id": "c06-r15",
+      "col": 6,
+      "row": 15,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r01",
+      "col": 7,
+      "row": 1,
+      "terrain": "clear"
+    },
+    {
+      "id": "c07-r02",
+      "col": 7,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c07-r03",
+      "col": 7,
+      "row": 3,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r04",
+      "col": 7,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r05",
+      "col": 7,
+      "row": 5,
+      "terrain": "clear"
+    },
+    {
+      "id": "c07-r06",
+      "col": 7,
+      "row": 6,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r07",
+      "col": 7,
+      "row": 7,
+      "terrain": "clear"
+    },
+    {
+      "id": "c07-r08",
+      "col": 7,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r09",
+      "col": 7,
+      "row": 9,
+      "terrain": "clear"
+    },
+    {
+      "id": "c07-r10",
+      "col": 7,
+      "row": 10,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r11",
+      "col": 7,
+      "row": 11,
+      "terrain": "clear"
+    },
+    {
+      "id": "c07-r12",
+      "col": 7,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r13",
+      "col": 7,
+      "row": 13,
+      "terrain": "desert"
+    },
+    {
+      "id": "c07-r14",
+      "col": 7,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c07-r15",
+      "col": 7,
+      "row": 15,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r01",
+      "col": 8,
+      "row": 1,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r02",
+      "col": 8,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r03",
+      "col": 8,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r04",
+      "col": 8,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c08-r05",
+      "col": 8,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c08-r06",
+      "col": 8,
+      "row": 6,
+      "terrain": "desert"
+    },
+    {
+      "id": "c08-r07",
+      "col": 8,
+      "row": 7,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r08",
+      "col": 8,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c08-r09",
+      "col": 8,
+      "row": 9,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r10",
+      "col": 8,
+      "row": 10,
+      "terrain": "desert"
+    },
+    {
+      "id": "c08-r11",
+      "col": 8,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c08-r12",
+      "col": 8,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c08-r13",
+      "col": 8,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r14",
+      "col": 8,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c08-r15",
+      "col": 8,
+      "row": 15,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r01",
+      "col": 9,
+      "row": 1,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r02",
+      "col": 9,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r03",
+      "col": 9,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r04",
+      "col": 9,
+      "row": 4,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r05",
+      "col": 9,
+      "row": 5,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r06",
+      "col": 9,
+      "row": 6,
+      "terrain": "desert"
+    },
+    {
+      "id": "c09-r07",
+      "col": 9,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c09-r08",
+      "col": 9,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c09-r09",
+      "col": 9,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c09-r10",
+      "col": 9,
+      "row": 10,
+      "terrain": "desert"
+    },
+    {
+      "id": "c09-r11",
+      "col": 9,
+      "row": 11,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r12",
+      "col": 9,
+      "row": 12,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r13",
+      "col": 9,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r14",
+      "col": 9,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c09-r15",
+      "col": 9,
+      "row": 15,
+      "terrain": "clear"
+    },
+    {
+      "id": "c10-r01",
+      "col": 10,
+      "row": 1,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r02",
+      "col": 10,
+      "row": 2,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r03",
+      "col": 10,
+      "row": 3,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r04",
+      "col": 10,
+      "row": 4,
+      "terrain": "clear"
+    },
+    {
+      "id": "c10-r05",
+      "col": 10,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r06",
+      "col": 10,
+      "row": 6,
+      "terrain": "clear"
+    },
+    {
+      "id": "c10-r07",
+      "col": 10,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r08",
+      "col": 10,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r09",
+      "col": 10,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r10",
+      "col": 10,
+      "row": 10,
+      "terrain": "clear"
+    },
+    {
+      "id": "c10-r11",
+      "col": 10,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r12",
+      "col": 10,
+      "row": 12,
+      "terrain": "clear"
+    },
+    {
+      "id": "c10-r13",
+      "col": 10,
+      "row": 13,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r14",
+      "col": 10,
+      "row": 14,
+      "terrain": "desert"
+    },
+    {
+      "id": "c10-r15",
+      "col": 10,
+      "row": 15,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r01",
+      "col": 11,
+      "row": 1,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r02",
+      "col": 11,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c11-r03",
+      "col": 11,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c11-r04",
+      "col": 11,
+      "row": 4,
+      "terrain": "clear"
+    },
+    {
+      "id": "c11-r05",
+      "col": 11,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r06",
+      "col": 11,
+      "row": 6,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r07",
+      "col": 11,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r08",
+      "col": 11,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r09",
+      "col": 11,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r10",
+      "col": 11,
+      "row": 10,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r11",
+      "col": 11,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c11-r12",
+      "col": 11,
+      "row": 12,
+      "terrain": "clear"
+    },
+    {
+      "id": "c11-r13",
+      "col": 11,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c11-r14",
+      "col": 11,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c11-r15",
+      "col": 11,
+      "row": 15,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r01",
+      "col": 12,
+      "row": 1,
+      "terrain": "clear"
+    },
+    {
+      "id": "c12-r02",
+      "col": 12,
+      "row": 2,
+      "terrain": "clear"
+    },
+    {
+      "id": "c12-r03",
+      "col": 12,
+      "row": 3,
+      "terrain": "clear"
+    },
+    {
+      "id": "c12-r04",
+      "col": 12,
+      "row": 4,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r05",
+      "col": 12,
+      "row": 5,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r06",
+      "col": 12,
+      "row": 6,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r07",
+      "col": 12,
+      "row": 7,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r08",
+      "col": 12,
+      "row": 8,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r09",
+      "col": 12,
+      "row": 9,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r10",
+      "col": 12,
+      "row": 10,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r11",
+      "col": 12,
+      "row": 11,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r12",
+      "col": 12,
+      "row": 12,
+      "terrain": "desert"
+    },
+    {
+      "id": "c12-r13",
+      "col": 12,
+      "row": 13,
+      "terrain": "clear"
+    },
+    {
+      "id": "c12-r14",
+      "col": 12,
+      "row": 14,
+      "terrain": "clear"
+    },
+    {
+      "id": "c12-r15",
+      "col": 12,
+      "row": 15,
+      "terrain": "clear"
+    }
+  ],
+  "hexsides": [
+    {
+      "to": "c02-r01",
+      "kind": "road",
+      "from": "c01-r01"
+    },
+    {
+      "to": "c01-r08",
+      "kind": "ridge",
+      "from": "c01-r07"
+    },
+    {
+      "to": "c02-r08",
+      "kind": "ridge",
+      "from": "c01-r07"
+    },
+    {
+      "to": "c01-r09",
+      "kind": "ridge",
+      "from": "c01-r08"
+    },
+    {
+      "to": "c02-r08",
+      "kind": "ridge",
+      "from": "c01-r09"
+    },
+    {
+      "to": "c02-r15",
+      "kind": "road",
+      "from": "c01-r15"
+    },
+    {
+      "to": "c02-r07",
+      "kind": "track",
+      "from": "c02-r06"
+    },
+    {
+      "to": "c02-r08",
+      "kind": "track",
+      "from": "c02-r07"
+    },
+    {
+      "to": "c03-r08",
+      "kind": "ridge",
+      "from": "c02-r07"
+    },
+    {
+      "to": "c02-r09",
+      "kind": "track",
+      "from": "c02-r08"
+    },
+    {
+      "to": "c02-r10",
+      "kind": "track",
+      "from": "c02-r09"
+    },
+    {
+      "to": "c03-r08",
+      "kind": "ridge",
+      "from": "c02-r09"
+    },
+    {
+      "to": "c03-r08",
+      "kind": "ridge",
+      "from": "c03-r07"
+    },
+    {
+      "to": "c04-r08",
+      "kind": "ridge",
+      "from": "c03-r07"
+    },
+    {
+      "to": "c03-r09",
+      "kind": "ridge",
+      "from": "c03-r08"
+    },
+    {
+      "to": "c04-r08",
+      "kind": "ridge",
+      "from": "c03-r09"
+    },
+    {
+      "to": "c04-r08",
+      "kind": "ridge",
+      "from": "c04-r07"
+    },
+    {
+      "to": "c05-r08",
+      "kind": "ridge",
+      "from": "c04-r07"
+    },
+    {
+      "to": "c04-r09",
+      "kind": "ridge",
+      "from": "c04-r08"
+    },
+    {
+      "to": "c05-r08",
+      "kind": "ridge",
+      "from": "c04-r09"
+    },
+    {
+      "to": "c05-r08",
+      "kind": "ridge",
+      "from": "c05-r07"
+    },
+    {
+      "to": "c06-r08",
+      "kind": "ridge",
+      "from": "c05-r07"
+    },
+    {
+      "to": "c05-r09",
+      "kind": "ridge",
+      "from": "c05-r08"
+    },
+    {
+      "to": "c06-r08",
+      "kind": "ridge",
+      "from": "c05-r09"
+    },
+    {
+      "to": "c06-r07",
+      "kind": "track",
+      "from": "c06-r06"
+    },
+    {
+      "to": "c06-r08",
+      "kind": "track",
+      "from": "c06-r07"
+    },
+    {
+      "to": "c07-r08",
+      "kind": "ridge",
+      "from": "c06-r07"
+    },
+    {
+      "to": "c06-r09",
+      "kind": "track",
+      "from": "c06-r08"
+    },
+    {
+      "to": "c06-r10",
+      "kind": "track",
+      "from": "c06-r09"
+    },
+    {
+      "to": "c07-r08",
+      "kind": "ridge",
+      "from": "c06-r09"
+    },
+    {
+      "to": "c07-r08",
+      "kind": "ridge",
+      "from": "c07-r07"
+    },
+    {
+      "to": "c08-r08",
+      "kind": "ridge",
+      "from": "c07-r07"
+    },
+    {
+      "to": "c07-r09",
+      "kind": "ridge",
+      "from": "c07-r08"
+    },
+    {
+      "to": "c08-r08",
+      "kind": "ridge",
+      "from": "c07-r09"
+    },
+    {
+      "to": "c08-r08",
+      "kind": "ridge",
+      "from": "c08-r07"
+    },
+    {
+      "to": "c09-r08",
+      "kind": "ridge",
+      "from": "c08-r07"
+    },
+    {
+      "to": "c08-r09",
+      "kind": "ridge",
+      "from": "c08-r08"
+    },
+    {
+      "to": "c09-r08",
+      "kind": "ridge",
+      "from": "c08-r09"
+    },
+    {
+      "to": "c09-r08",
+      "kind": "ridge",
+      "from": "c09-r07"
+    },
+    {
+      "to": "c10-r08",
+      "kind": "ridge",
+      "from": "c09-r07"
+    },
+    {
+      "to": "c09-r09",
+      "kind": "ridge",
+      "from": "c09-r08"
+    },
+    {
+      "to": "c10-r08",
+      "kind": "ridge",
+      "from": "c09-r09"
+    },
+    {
+      "to": "c10-r07",
+      "kind": "track",
+      "from": "c10-r06"
+    },
+    {
+      "to": "c10-r08",
+      "kind": "track",
+      "from": "c10-r07"
+    },
+    {
+      "to": "c11-r08",
+      "kind": "ridge",
+      "from": "c10-r07"
+    },
+    {
+      "to": "c10-r09",
+      "kind": "track",
+      "from": "c10-r08"
+    },
+    {
+      "to": "c10-r10",
+      "kind": "track",
+      "from": "c10-r09"
+    },
+    {
+      "to": "c11-r08",
+      "kind": "ridge",
+      "from": "c10-r09"
+    },
+    {
+      "to": "c11-r08",
+      "kind": "ridge",
+      "from": "c11-r07"
+    },
+    {
+      "to": "c12-r08",
+      "kind": "ridge",
+      "from": "c11-r07"
+    },
+    {
+      "to": "c11-r09",
+      "kind": "ridge",
+      "from": "c11-r08"
+    },
+    {
+      "to": "c12-r08",
+      "kind": "ridge",
+      "from": "c11-r09"
+    },
+    {
+      "to": "c12-r08",
+      "kind": "ridge",
+      "from": "c12-r07"
+    },
+    {
+      "to": "c12-r09",
+      "kind": "ridge",
+      "from": "c12-r08"
+    }
+  ],
+  "markers": [
+    {
+      "hexId": "c02-r08",
+      "kind": "well",
+      "label": "Well 1"
+    },
+    {
+      "hexId": "c06-r08",
+      "kind": "well",
+      "label": "Well 2"
+    },
+    {
+      "hexId": "c10-r08",
+      "kind": "well",
+      "label": "Well 3"
+    }
+  ],
+  "units": [
+    {
+      "id": "north-rifle-01",
+      "hexId": "c02-r03",
+      "side": "axis",
+      "label": "north-rifle-01",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-02",
+      "hexId": "c06-r03",
+      "side": "axis",
+      "label": "north-rifle-02",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-03",
+      "hexId": "c10-r03",
+      "side": "axis",
+      "label": "north-rifle-03",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-04",
+      "hexId": "c01-r01",
+      "side": "axis",
+      "label": "north-rifle-04",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-05",
+      "hexId": "c03-r01",
+      "side": "axis",
+      "label": "north-rifle-05",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-06",
+      "hexId": "c05-r01",
+      "side": "axis",
+      "label": "north-rifle-06",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-07",
+      "hexId": "c07-r01",
+      "side": "axis",
+      "label": "north-rifle-07",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-08",
+      "hexId": "c09-r01",
+      "side": "axis",
+      "label": "north-rifle-08",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-09",
+      "hexId": "c11-r01",
+      "side": "axis",
+      "label": "north-rifle-09",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-10",
+      "hexId": "c02-r01",
+      "side": "axis",
+      "label": "north-rifle-10",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-11",
+      "hexId": "c04-r01",
+      "side": "axis",
+      "label": "north-rifle-11",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-12",
+      "hexId": "c06-r01",
+      "side": "axis",
+      "label": "north-rifle-12",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-13",
+      "hexId": "c08-r01",
+      "side": "axis",
+      "label": "north-rifle-13",
+      "strength": 10
+    },
+    {
+      "id": "north-rifle-14",
+      "hexId": "c10-r01",
+      "side": "axis",
+      "label": "north-rifle-14",
+      "strength": 10
+    }
+  ]
+}

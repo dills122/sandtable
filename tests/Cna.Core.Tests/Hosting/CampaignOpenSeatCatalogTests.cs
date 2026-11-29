@@ -1,6 +1,8 @@
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
+using Cna.Core.Tests.Exercises.Sequencing;
 
 namespace Cna.Core.Tests.Hosting;
 
@@ -10,23 +12,62 @@ public sealed class CampaignOpenSeatCatalogTests
         .Where(type => !type.IsAbstract && typeof(PendingDecision).IsAssignableFrom(type))
         .OrderBy(type => type.FullName, StringComparer.Ordinal).ToArray();
 
-    // When this fails, a PendingDecision subtype was added without a catalog row. Fix: add ONE line to
-    // CampaignOpenSeatCatalog.Rows in src/Cna.Core/Hosting/CampaignOpenSeatCatalog.cs:
-    //   [typeof(NewPending)] = CampaignOpenSeatRow.Unwired("why no Host opening exists yet");
-    // (or .Stages("host-stage", ...) once the opening kind is wired, or .SystemOnly("why")).
     [Fact]
     public void EveryPendingDecisionSubtypeHasExactlyOneCatalogRow()
     {
         var subtypes = PendingSubtypes();
-        Assert.NotEmpty(subtypes);
-        var missing = subtypes.Where(type => !CampaignOpenSeatCatalog.Rows.ContainsKey(type))
-            .Select(type => type.Name).ToArray();
-        Assert.True(missing.Length == 0,
-            "PendingDecision subtypes without a CampaignOpenSeatCatalog row: " + string.Join(", ", missing)
-            + ". Add `[typeof(X)] = CampaignOpenSeatRow.Unwired(\"reason\")` (or Stages/SystemOnly) to CampaignOpenSeatCatalog.Rows.");
-        var stale = CampaignOpenSeatCatalog.Rows.Keys.Where(type => !subtypes.Contains(type))
-            .Select(type => type.Name).ToArray();
-        Assert.True(stale.Length == 0, "CampaignOpenSeatCatalog rows for removed subtypes: " + string.Join(", ", stale));
+        var oldRows = LegacyOpenSeatCatalogOracle.Rows;
+        Assert.Equal(52, subtypes.Length);
+        Assert.Equal(subtypes.OrderBy(type => type.Name), oldRows.Keys.OrderBy(type => type.Name));
+        Assert.Equal(52, CampaignOpenSeatCatalog.Rows.Count);
+        Assert.Equal(47, CampaignOpenSeatCatalog.Rows.Keys.Count(key => key.Mechanic != CheckpointMechanic.NoAttack));
+        Assert.Equal(5, CampaignOpenSeatCatalog.Rows.Keys.Count(key => key.Mechanic == CheckpointMechanic.NoAttack));
+        var names = CampaignOpenSeatCatalog.Rows.Keys.Select(key => key.PendingName).ToArray();
+        Assert.Equal(subtypes.Select(type => type.Name).Order(StringComparer.Ordinal),
+            names.Order(StringComparer.Ordinal));
+        foreach (var (key, row) in CampaignOpenSeatCatalog.Rows)
+        {
+            var oldRow = oldRows.Single(pair => pair.Key.Name == key.PendingName).Value;
+            Assert.Equal(oldRow.StageNames, row.StageNames);
+            Assert.Equal(oldRow.ExceptionReason, row.ExceptionReason);
+        }
+    }
+
+    [Fact]
+    public void WrongOccurrenceCannotFallBackToAnotherCatalogRow()
+    {
+        var valid = new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Move);
+        var second = CampaignOpenSeatCatalog.RowFor(valid);
+        var stageEntry = CampaignOpenSeatCatalog.RowFor(valid with { Occurrence = CheckpointOccurrence.StageEntry });
+        Assert.Equal(["second-movement", "second-movement-completion", "reaction"], second.StageNames);
+        Assert.Equal(["stage-entry-movement", "stage-entry-movement-completion", "reaction"], stageEntry.StageNames);
+        Assert.NotSame(second, stageEntry);
+        Assert.Throws<InvalidOperationException>(() =>
+            CampaignOpenSeatCatalog.RowFor(valid with { Occurrence = CheckpointOccurrence.Stage2Preamble }));
+        Assert.Throws<InvalidOperationException>(() =>
+            CampaignOpenSeatCatalog.RowFor(new(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NativeReaction)));
+    }
+
+    [Fact]
+    public void TamperedRetainedHistoryCannotSelectAnOpenSeatRow()
+    {
+        var original = Cna.Core.Tests.Exercises.PendingFixtures.All[typeof(StageEntryReservePending)]();
+        var history = original.CurrentHistory;
+        var head = Assert.IsType<Cna.Core.Campaigns.CampaignNativeSecondReserveV43>(history[^1]);
+        var broken = Cna.Core.Tests.Exercises.SessionTamper.Clone(original);
+        Cna.Core.Tests.Exercises.SessionTamper.Set(broken, nameof(ExerciseSession.CurrentHistory),
+            history.SetItem(history.Count - 1, head with { PriorStateVersion = head.PriorStateVersion + 1 }));
+        Assert.Throws<Cna.Core.Campaigns.InvalidCampaignHistoryException>(() =>
+            CampaignOpenSeatCatalog.CandidatesFor(broken));
+        Assert.Throws<Cna.Core.Campaigns.InvalidCampaignHistoryException>(() =>
+            CampaignHostObservation.Query(broken, Cna.Core.Actions.CampaignActionAudience.Axis));
+    }
+
+    [Fact]
+    public void CatalogIsIndexedByFullCheckpointKey()
+    {
+        Assert.IsAssignableFrom<IReadOnlyDictionary<CheckpointKey, CampaignOpenSeatRow>>(
+            (object)CampaignOpenSeatCatalog.Rows);
     }
 
     [Fact]
@@ -88,17 +129,21 @@ public sealed class CampaignOpenSeatCatalogTests
     [Fact]
     public void NativeReactionPendingHasOnlyTheReactionRoute()
     {
-        Assert.Equal(["reaction"], CampaignOpenSeatCatalog.Rows[typeof(NativeReactionPending)].StageNames);
+        var overlay = CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction)];
+        Assert.Equal(["reaction"], overlay.StageNames);
+        foreach (var occurrence in new[] { CheckpointOccurrence.Second, CheckpointOccurrence.StageEntry,
+            CheckpointOccurrence.StageEntrySecond, CheckpointOccurrence.ThirdStage, CheckpointOccurrence.ThirdStageSecond })
+            Assert.Same(overlay, CampaignOpenSeatCatalog.RowFor(new(occurrence, CheckpointMechanic.NativeReaction)));
         Assert.Equal(["second-movement", "second-movement-completion", "reaction"],
-            CampaignOpenSeatCatalog.Rows[typeof(SecondMovePending)].StageNames);
+            CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Move)].StageNames);
         Assert.Equal(["stage-entry-movement", "stage-entry-movement-completion", "reaction"],
-            CampaignOpenSeatCatalog.Rows[typeof(StageEntryMovePending)].StageNames);
+            CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)].StageNames);
         Assert.Equal(["stage-entry-movement", "stage-entry-movement-completion", "reaction"],
-            CampaignOpenSeatCatalog.Rows[typeof(StageEntrySecondMovePending)].StageNames);
+            CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move)].StageNames);
         Assert.Equal(["stage-entry-movement", "stage-entry-movement-completion", "reaction"],
-            CampaignOpenSeatCatalog.Rows[typeof(ThirdStageMovePending)].StageNames);
+            CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move)].StageNames);
         Assert.Equal(["stage-entry-movement", "stage-entry-movement-completion", "reaction"],
-            CampaignOpenSeatCatalog.Rows[typeof(ThirdStageSecondMovePending)].StageNames);
+            CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move)].StageNames);
     }
 
     [Fact]
@@ -113,11 +158,11 @@ public sealed class CampaignOpenSeatCatalogTests
     [Fact]
     public void EveryRowNamesStagesOrAnExceptionReasonNeverBothNeverNeither()
     {
-        foreach (var (type, row) in CampaignOpenSeatCatalog.Rows)
+        foreach (var (key, row) in CampaignOpenSeatCatalog.Rows)
         {
             var hasStages = row.StageNames.Count > 0;
             var hasReason = !string.IsNullOrWhiteSpace(row.ExceptionReason);
-            Assert.True(hasStages ^ hasReason, $"{type.Name} must name stages XOR give an exception reason.");
+            Assert.True(hasStages ^ hasReason, $"{key} must name stages XOR give an exception reason.");
             Assert.Equal(row.StageNames.Count, row.StageNames.Distinct(StringComparer.Ordinal).Count());
         }
     }
