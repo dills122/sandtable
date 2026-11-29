@@ -15,6 +15,9 @@ internal static class BreakdownCapabilityDiagnostics
 
 internal static class ContentPackV6Validator
 {
+    // The only admitted V6 profile represents each combat or headquarters leaf as one battalion.
+    internal const int MaximumSameSideCombatBattalions = 1;
+
     private static readonly string[] RequiredCapabilities =
     [
         "land.breakdown-cohorts",
@@ -170,7 +173,7 @@ internal static class ContentPackV6Validator
                         var rule = Cna1979Movement.LookupStackingValue(elements[elementId].OrganizationId);
                         return rule.IsSupported ? (long)rule.Value.StackingValue : 2;
                     });
-                if (stackingValue > 1)
+                if (stackingValue > MaximumSameSideCombatBattalions)
                 {
                     Add(issues, BreakdownCapabilityDiagnostics.Organization, path,
                         "Same-side co-located combat and headquarters leaves may total at most one battalion.");

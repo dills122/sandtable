@@ -87,8 +87,11 @@ internal static class SequencingScenarios
     internal static SequencingRecorder DriveReactionFixture() =>
         DrivePregameThroughStageThreeFirstSide(Cna1979BreakdownSetupCatalog.ReactionSetupId, completionOnly: true);
 
+    internal static SequencingRecorder DriveMovementInvariantSamples(string setupId, ulong seed) =>
+        DrivePregameThroughStageThreeFirstSide(setupId, seed, completionOnly: true, firstSide: LandSide.Axis);
+
     private static SequencingRecorder DrivePregameThroughStageThreeFirstSide(
-        string setupId = Cna1979BreakdownSetupCatalog.TruckSetupId, ulong seed = 12345, bool rollover = false, bool completionOnly = false)
+        string setupId = Cna1979BreakdownSetupCatalog.TruckSetupId, ulong seed = 12345, bool rollover = false, bool completionOnly = false, LandSide? firstSide = null)
     {
         var r = new SequencingRecorder(rollover ? $"turn-boundary-{seed}-{setupId}" : "pregame-no-attack");
         var setup = CampaignSetupSnapshotV6.FromDefinition(Cna1979BreakdownSetupCatalog.Definitions
@@ -96,7 +99,7 @@ internal static class SequencingScenarios
         var session = r.Rec("begin", CampaignExercises.Begin(new CampaignCreationRequest(1,
             "campaign-sequencing-samples", Cna1979Ruleset.Manifest.Hash, seed, setup.SetupId, setup.SetupHash,
             setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId)).Session!);
-        session = AdvanceToCombatPositionDetermination(r, session, "op1.first.legacy");
+        session = AdvanceToCombatPositionDetermination(r, session, "op1.first.legacy", firstSide);
         var order1 = session.CurrentSnapshot.OperationStageOrders.Single(v => v.OperationStage == 1);
         var firstAud = Audience(order1.FirstSide);
         var secondAud = Other(firstAud);
@@ -249,6 +252,8 @@ internal static class SequencingScenarios
         CampaignActionAudience audience, string tag, Func<ExerciseSession, ExerciseStepResult> completeNoAttack)
     {
         var element = audience == CampaignActionAudience.Axis ? "axis-infantry" : "commonwealth-infantry";
+        if (session.CurrentSnapshot.Setup.SetupId == Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId)
+            element = audience == CampaignActionAudience.Axis ? "north-rifle-10" : "south-rifle-13";
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var submission = new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
             checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId, audience,
@@ -272,7 +277,7 @@ internal static class SequencingScenarios
         return session;
     }
 
-    private static ExerciseSession AdvanceToCombatPositionDetermination(SequencingRecorder r, ExerciseSession session, string tag)
+    private static ExerciseSession AdvanceToCombatPositionDetermination(SequencingRecorder r, ExerciseSession session, string tag, LandSide? firstSide = null)
     {
         for (var index = 0; index < 80; index++)
         {
@@ -282,6 +287,9 @@ internal static class SequencingScenarios
             var set = Enum.GetValues<CampaignActionAudience>()
                 .Select(a => CampaignExercises.Query(session, a).ActionSet).First(v => v?.Candidates.Count > 0)!;
             var action = set.Candidates.FirstOrDefault(v => v is not MoveElementAction) ?? set.Candidates[0];
+            if (firstSide is { } desired && set.Candidates.Any(v => v is ActFirstAction))
+                action = set.Candidates.Single(v => set.Audience == Audience(desired)
+                    ? v is ActFirstAction : v is ActLastAction);
             session = r.Rec($"{tag}.step-{index}", CampaignExercises.Submit(session, new CampaignActionSubmission(1,
                 set.CampaignId, set.StateVersion, set.PositionId, set.Audience, action.ActionId)).SuccessorSession!);
         }
