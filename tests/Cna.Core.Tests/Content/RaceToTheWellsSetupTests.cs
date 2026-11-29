@@ -8,6 +8,35 @@ namespace Cna.Core.Tests.Content;
 public sealed class RaceToTheWellsSetupTests
 {
     [Fact]
+    public void ContactLabUsesSameBoardWithDistinctPinnedIdentity()
+    {
+        Assert.True(Cna1979BreakdownSetupCatalog.TryGet("tp.race-to-the-wells.contact-lab.v1", out var setup));
+        var original = Cna1979SyntheticContentCatalog.RaceToTheWellsArtifactV6;
+        var artifact = Assert.IsType<ContentPackV6Artifact>(Cna1979SyntheticContentCatalog.ResolveV6(
+            setup.Content.Pack.PackId, setup.Content.Pack.Hash).Artifact);
+        Assert.NotEqual(original.Identity, artifact.Identity);
+        Assert.Equal("sha256:634e276e7671f40ecd4e49bc306ab99bbc53b02df5f5a738a2c5ae1a88c36960", artifact.Identity.Hash);
+        Assert.Equal("sha256:9957cbe804082fe1286c62febe53f95ae08d803238a9d29ec9540b7753b2961d", setup.Hash);
+        Assert.Equivalent(original.Definition.LegacyDefinition.Locations, artifact.Definition.LegacyDefinition.Locations, strict: true);
+        Assert.Equivalent(original.Definition.LegacyDefinition.Edges, artifact.Definition.LegacyDefinition.Edges, strict: true);
+        Assert.Equivalent(original.Definition.LegacyDefinition.Elements, artifact.Definition.LegacyDefinition.Elements, strict: true);
+        var placements = Assert.Single(artifact.Definition.LegacyDefinition.Scenarios).InitialPlacements;
+        Assert.Equal(28, placements.Count);
+        Assert.Equal(28, placements.Select(value => value.LocationId).Distinct().Count());
+        var originalPlacements = Assert.Single(original.Definition.LegacyDefinition.Scenarios).InitialPlacements;
+        Assert.Equal(6, originalPlacements.Zip(placements).Count(pair => pair.First.LocationId != pair.Second.LocationId));
+        Assert.Equal(originalPlacements.Select(value => value.ElementId), placements.Select(value => value.ElementId));
+        Assert.Equal(artifact.GetCanonicalBytes(), ContentPackV6Serializer.SerializeCanonical(artifact.Definition));
+        Assert.True(Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(setup.Snapshot));
+        Assert.Equal("sha256:6db7c0fa6c5b685b05ce7e6486d39afdecf9674d8f2c13dbc9aaf30c3df39918", Assert.IsType<ContentCombatSourceV1>(ContentCombatSourceV1.Resolve(artifact)).Hash);
+        Assert.Equal("sha256:b61c5e8d9d3e6934f507dcc8ef48e57173c209133769e73cc90d4ab134e7da3c", Assert.IsType<ContentCombatRetreatSourceV1>(ContentCombatRetreatSourceV1.Resolve(artifact)).Hash);
+        Assert.Equal(setup.Snapshot, CampaignSetupV6Codec.Deserialize(CampaignSetupV6Codec.Serialize(setup.Snapshot)));
+        var request = new CampaignCreationRequest(1, "contact-lab", Cna1979Ruleset.Manifest.Hash,
+            12345, setup.SetupId, setup.Hash, setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId);
+        Assert.True(CampaignCreationExecution.Execute(request).IsCreated);
+    }
+
+    [Fact]
     public void SetupUsesFrozenContentAndTurnBoundaryPolicies()
     {
         var setup = Assert.Single(Cna1979BreakdownSetupCatalog.Definitions,

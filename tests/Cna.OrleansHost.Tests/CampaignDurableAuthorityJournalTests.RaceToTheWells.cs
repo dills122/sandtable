@@ -9,6 +9,21 @@ namespace Cna.OrleansHost.Tests;
 public sealed partial class CampaignDurableAuthorityJournalTests
 {
     [Fact]
+    public async Task ContactLabDirectedCombatReplaysThroughHttp()
+    {
+        const ulong seed = 66;
+        var request = new CampaignCreationRequest(1, "campaign-wells-contact-lab", Cna1979Ruleset.Manifest.Hash, seed,
+            "tp.race-to-the-wells.contact-lab.v1", "sha256:9957cbe804082fe1286c62febe53f95ae08d803238a9d29ec9540b7753b2961d",
+            "rules-lab.content.race-to-the-wells.contact-lab.v1", "sha256:634e276e7671f40ecd4e49bc306ab99bbc53b02df5f5a738a2c5ae1a88c36960",
+            "race-to-the-wells-contact-lab");
+        var result = await DriveCombatTurnBoundary(seed, stopAfterCombat: true, requestOverride: request);
+        Assert.Contains("combat-selection", result.Visited);
+        Assert.Contains("force-assignment:Axis", result.Visited);
+        Assert.Contains("force-assignment:Commonwealth", result.Visited);
+        Assert.Contains(result.Visited, stage => stage is "post-assault-retreat" or "custody");
+    }
+
+    [Fact]
     public async Task RaceToTheWellsCreatesAndDiscoversBothSeatsThroughHttp()
     {
         using var fixture = new JournalFixture();

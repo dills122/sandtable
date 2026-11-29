@@ -39,12 +39,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Contains("force-assignment:Commonwealth", first.Visited);
     }
 
-    private static async Task<(byte[] Bytes, string[] Visited)> DriveCombatTurnBoundary(ulong seed, bool stopAfterCombat = false, bool refuseRetreat = false)
+    private static async Task<(byte[] Bytes, string[] Visited)> DriveCombatTurnBoundary(ulong seed, bool stopAfterCombat = false, bool refuseRetreat = false, CampaignCreationRequest? requestOverride = null)
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
         var journal = fixture.Create(clock);
-        var request = CombatTurnBoundaryRequest(seed);
+        var request = requestOverride ?? CombatTurnBoundaryRequest(seed);
         await using var outward = await OwnerHttpHarness.Start(journal, request.CampaignId);
         await outward.CreateCampaign(request, Timing(request), OperatorSecret);
         CampaignSeatCredential[] seats =
