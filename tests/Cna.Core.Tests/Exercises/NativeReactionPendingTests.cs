@@ -115,7 +115,7 @@ public sealed class NativeReactionPendingTests
 
     private static void AssertEveryPrefixReplays(ExerciseSession head)
     {
-        for (var cursor = head; cursor is not null; cursor = cursor.ReconstructionPending?.Predecessor)
+        for (var cursor = head; cursor is not null; cursor = cursor.ReconstructionCheckpoint?.Predecessor)
         {
             PendingEquivalenceOracleTests.AssertMatchesLegacy(cursor, "native-reaction");
             Assert.True(CampaignExercises.Reconstruct(cursor).IsVerified);

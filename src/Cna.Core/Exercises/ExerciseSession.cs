@@ -1445,10 +1445,10 @@ public sealed partial class ExerciseSession
     // The accepted history selects the pending decision. Retained occurrence fields supply
     // its payload and predecessor only; they cannot shadow a later occurrence. Do not cache
     // this value on the session: MemberwiseClone copies fields to the next accepted cut.
-    internal PendingDecision? Pending => ComputePending(includeReaction: true);
+    internal PendingDecision? Pending => ComputePending(PendingCheckpoint);
 
     // E4b: the same resolver without the open-Reaction overlay (stage cut under an open window).
-    internal PendingDecision? StagePending => ComputePending(includeReaction: false);
+    internal PendingDecision? StagePending => ComputePending(StageCheckpoint);
 
     // True when the latest accepted event is a successor-turn play event: a play event after a rollover.
     internal bool IsTurnSuccessorHead => CurrentHistory is { Count: > 0 }
@@ -1478,59 +1478,61 @@ public sealed partial class ExerciseSession
             campaignEvent, contacts, world);
     }
 
-    private PendingDecision? ComputePending(bool includeReaction) =>
-        PendingFromCursor.Derive(this, includeReaction) switch
+    private static PendingDecision? ComputePending(CheckpointBinding? pending)
+    {
+        return pending?.Key.PendingName switch
         {
-            nameof(TurnBoundaryPending) => new TurnBoundaryPending(RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Predecessor),
-            nameof(TurnSuccessorPending) => new TurnSuccessorPending(RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Predecessor),
-            nameof(NativeReactionPending) => new NativeReactionPending(NativeReaction?.OpenPredecessor),
-            nameof(ThirdStageSecondAssaultPending) => new ThirdStageSecondAssaultPending(RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)),
-            nameof(ThirdStageSecondCombatSelectionPending) => new ThirdStageSecondCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)),
-            nameof(ThirdStageSecondBreakdownPending) => new ThirdStageSecondBreakdownPending(RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown)),
-            nameof(ThirdStageSecondMovementCompletionPending) => new ThirdStageSecondMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.MovementCompletion)),
-            nameof(ThirdStageSecondMovePending) => new ThirdStageSecondMovePending(RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move)),
-            nameof(ThirdStageSecondReservePending) => new ThirdStageSecondReservePending(RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)),
-            nameof(ThirdStageAssaultPending) => new ThirdStageAssaultPending(RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)),
-            nameof(ThirdStageCombatSelectionPending) => new ThirdStageCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)),
-            nameof(ThirdStageBreakdownPending) => new ThirdStageBreakdownPending(RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)),
-            nameof(ThirdStageMovementCompletionPending) => new ThirdStageMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.MovementCompletion)),
-            nameof(ThirdStageMovePending) => new ThirdStageMovePending(RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move)),
-            nameof(ThirdStageReservePending) => new ThirdStageReservePending(RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)),
-            nameof(ThirdStageNoObligationFleetRepairPending) => new ThirdStageNoObligationFleetRepairPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair)),
-            nameof(ThirdStageNoObligationFleetAssignmentPending) => new ThirdStageNoObligationFleetAssignmentPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment)),
-            nameof(ThirdStageNoObligationNavalConvoyArrivalPending) => new ThirdStageNoObligationNavalConvoyArrivalPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival)),
-            nameof(ThirdStageNoObligationOrganizationPending) => new ThirdStageNoObligationOrganizationPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization)),
-            nameof(ThirdStageWeatherPending) => new ThirdStageWeatherPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)),
-            nameof(ThirdStageInitiativeDeclarationPending) => new ThirdStageInitiativeDeclarationPending(RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration)),
-            nameof(StageEntrySecondAssaultPending) => new StageEntrySecondAssaultPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)),
-            nameof(StageEntrySecondCombatSelectionPending) => new StageEntrySecondCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)),
-            nameof(StageEntrySecondBreakdownPending) => new StageEntrySecondBreakdownPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown)),
-            nameof(StageEntrySecondMovementCompletionPending) => new StageEntrySecondMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion)),
-            nameof(StageEntrySecondMovePending) => new StageEntrySecondMovePending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move)),
-            nameof(StageEntrySecondReservePending) => new StageEntrySecondReservePending(RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)),
-            nameof(StageEntryAssaultPending) => new StageEntryAssaultPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)),
-            nameof(SecondAssaultPending) => new SecondAssaultPending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Assault)),
-            nameof(SecondCombatSelectionPending) => new SecondCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)),
-            nameof(SecondBreakdownPending) => new SecondBreakdownPending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)),
-            nameof(SecondMovementCompletionPending) => new SecondMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion)),
-            nameof(SecondMovePending) => new SecondMovePending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Move)),
-            nameof(SecondReservePending) => new SecondReservePending(RetainedPredecessor(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)),
-            nameof(NoObligationFleetRepairPending) => new NoObligationFleetRepairPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair)),
-            nameof(NoObligationFleetAssignmentPending) => new NoObligationFleetAssignmentPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment)),
-            nameof(NoObligationNavalConvoyArrivalPending) => new NoObligationNavalConvoyArrivalPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival)),
-            nameof(NoObligationOrganizationPending) => new NoObligationOrganizationPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)),
-            nameof(StageEntryWeatherPending) => new StageEntryWeatherPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)),
-            nameof(InitiativeDeclarationPending) => new InitiativeDeclarationPending(RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)),
-            nameof(StageEntryCombatSelectionPending) => new StageEntryCombatSelectionPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)),
-            nameof(StageEntryBreakdownPending) => new StageEntryBreakdownPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown)),
-            nameof(StageEntryMovementCompletionPending) => new StageEntryMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion)),
-            nameof(StageEntryMovePending) => new StageEntryMovePending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)),
-            nameof(StageEntryReservePending) => new StageEntryReservePending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)),
-            nameof(PostCombatPassPending) => new PostCombatPassPending(RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass)),
-            nameof(TruckConvoyPassPending) => new TruckConvoyPassPending(RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)),
+            nameof(TurnBoundaryPending) => new TurnBoundaryPending(pending!.Predecessor),
+            nameof(TurnSuccessorPending) => new TurnSuccessorPending(pending!.Predecessor),
+            nameof(NativeReactionPending) => new NativeReactionPending(pending!.Predecessor),
+            nameof(ThirdStageSecondAssaultPending) => new ThirdStageSecondAssaultPending(pending!.Predecessor),
+            nameof(ThirdStageSecondCombatSelectionPending) => new ThirdStageSecondCombatSelectionPending(pending!.Predecessor),
+            nameof(ThirdStageSecondBreakdownPending) => new ThirdStageSecondBreakdownPending(pending!.Predecessor),
+            nameof(ThirdStageSecondMovementCompletionPending) => new ThirdStageSecondMovementCompletionPending(pending!.Predecessor),
+            nameof(ThirdStageSecondMovePending) => new ThirdStageSecondMovePending(pending!.Predecessor),
+            nameof(ThirdStageSecondReservePending) => new ThirdStageSecondReservePending(pending!.Predecessor),
+            nameof(ThirdStageAssaultPending) => new ThirdStageAssaultPending(pending!.Predecessor),
+            nameof(ThirdStageCombatSelectionPending) => new ThirdStageCombatSelectionPending(pending!.Predecessor),
+            nameof(ThirdStageBreakdownPending) => new ThirdStageBreakdownPending(pending!.Predecessor),
+            nameof(ThirdStageMovementCompletionPending) => new ThirdStageMovementCompletionPending(pending!.Predecessor),
+            nameof(ThirdStageMovePending) => new ThirdStageMovePending(pending!.Predecessor),
+            nameof(ThirdStageReservePending) => new ThirdStageReservePending(pending!.Predecessor),
+            nameof(ThirdStageNoObligationFleetRepairPending) => new ThirdStageNoObligationFleetRepairPending(pending!.Predecessor),
+            nameof(ThirdStageNoObligationFleetAssignmentPending) => new ThirdStageNoObligationFleetAssignmentPending(pending!.Predecessor),
+            nameof(ThirdStageNoObligationNavalConvoyArrivalPending) => new ThirdStageNoObligationNavalConvoyArrivalPending(pending!.Predecessor),
+            nameof(ThirdStageNoObligationOrganizationPending) => new ThirdStageNoObligationOrganizationPending(pending!.Predecessor),
+            nameof(ThirdStageWeatherPending) => new ThirdStageWeatherPending(pending!.Predecessor),
+            nameof(ThirdStageInitiativeDeclarationPending) => new ThirdStageInitiativeDeclarationPending(pending!.Predecessor),
+            nameof(StageEntrySecondAssaultPending) => new StageEntrySecondAssaultPending(pending!.Predecessor),
+            nameof(StageEntrySecondCombatSelectionPending) => new StageEntrySecondCombatSelectionPending(pending!.Predecessor),
+            nameof(StageEntrySecondBreakdownPending) => new StageEntrySecondBreakdownPending(pending!.Predecessor),
+            nameof(StageEntrySecondMovementCompletionPending) => new StageEntrySecondMovementCompletionPending(pending!.Predecessor),
+            nameof(StageEntrySecondMovePending) => new StageEntrySecondMovePending(pending!.Predecessor),
+            nameof(StageEntrySecondReservePending) => new StageEntrySecondReservePending(pending!.Predecessor),
+            nameof(StageEntryAssaultPending) => new StageEntryAssaultPending(pending!.Predecessor),
+            nameof(SecondAssaultPending) => new SecondAssaultPending(pending!.Predecessor),
+            nameof(SecondCombatSelectionPending) => new SecondCombatSelectionPending(pending!.Predecessor),
+            nameof(SecondBreakdownPending) => new SecondBreakdownPending(pending!.Predecessor),
+            nameof(SecondMovementCompletionPending) => new SecondMovementCompletionPending(pending!.Predecessor),
+            nameof(SecondMovePending) => new SecondMovePending(pending!.Predecessor),
+            nameof(SecondReservePending) => new SecondReservePending(pending!.Predecessor),
+            nameof(NoObligationFleetRepairPending) => new NoObligationFleetRepairPending(pending!.Predecessor),
+            nameof(NoObligationFleetAssignmentPending) => new NoObligationFleetAssignmentPending(pending!.Predecessor),
+            nameof(NoObligationNavalConvoyArrivalPending) => new NoObligationNavalConvoyArrivalPending(pending!.Predecessor),
+            nameof(NoObligationOrganizationPending) => new NoObligationOrganizationPending(pending!.Predecessor),
+            nameof(StageEntryWeatherPending) => new StageEntryWeatherPending(pending!.Predecessor),
+            nameof(InitiativeDeclarationPending) => new InitiativeDeclarationPending(pending!.Predecessor),
+            nameof(StageEntryCombatSelectionPending) => new StageEntryCombatSelectionPending(pending!.Predecessor),
+            nameof(StageEntryBreakdownPending) => new StageEntryBreakdownPending(pending!.Predecessor),
+            nameof(StageEntryMovementCompletionPending) => new StageEntryMovementCompletionPending(pending!.Predecessor),
+            nameof(StageEntryMovePending) => new StageEntryMovePending(pending!.Predecessor),
+            nameof(StageEntryReservePending) => new StageEntryReservePending(pending!.Predecessor),
+            nameof(PostCombatPassPending) => new PostCombatPassPending(pending!.Predecessor),
+            nameof(TruckConvoyPassPending) => new TruckConvoyPassPending(pending!.Predecessor),
             null => null,
             var unknown => throw new InvalidOperationException($"Unknown derived pending decision: {unknown}."),
         };
+    }
 
     public override string ToString() => nameof(ExerciseSession);
 }

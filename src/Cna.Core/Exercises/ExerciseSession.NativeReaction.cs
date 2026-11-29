@@ -64,11 +64,6 @@ public sealed partial class ExerciseSession
         }
     }
 
-    // Reconstruction walks every event, including the ones that close the window.
-    internal PendingDecision? ReconstructionPending =>
-        NativeReaction is { Last: CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 }
-            ? new NativeReactionPending(NativeReaction.OpenPredecessor) : StagePending;
-
     internal ExerciseSession WithNativeReactionEvent(object campaignEvent, CampaignContactJournal contacts,
         CampaignWorldSnapshotV6? world = null)
     {

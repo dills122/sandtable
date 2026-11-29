@@ -35,12 +35,18 @@ internal static class CheckpointDispatch
         { return CheckpointKey.Invalid; }
     }
 
+    // The cursor and the retained head have different mechanics at Reaction seams.
+    internal static CheckpointKey PayloadKey(ExerciseSession session, CheckpointKey key) =>
+        session.CurrentHistory[^1] switch
+        {
+            CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 => key with { Mechanic = CheckpointMechanic.NativeReaction },
+            _ when key.Mechanic == CheckpointMechanic.NativeReaction => key with { Mechanic = CheckpointMechanic.Move },
+            _ => key,
+        };
+
     private static (ExerciseSession? Predecessor, object? Head) RetainedBinding(ExerciseSession session, CheckpointKey key)
     {
-        if (session.CurrentHistory[^1] is CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
-            key = key with { Mechanic = CheckpointMechanic.NativeReaction };
-        else if (key.Mechanic == CheckpointMechanic.NativeReaction)
-            key = key with { Mechanic = CheckpointMechanic.Move };
+        key = PayloadKey(session, key);
         if (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor)
         {
             var retained = session.RetainedTurnEvent(key);

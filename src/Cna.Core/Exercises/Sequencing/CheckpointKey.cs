@@ -107,3 +107,6 @@ internal readonly record struct CheckpointKey(CheckpointOccurrence Occurrence, C
             _ => throw new InvalidOperationException($"No pending projection for {this}."),
         };
 }
+
+// In-memory projection, not a wire contract or an alternative source of occurrence selection.
+internal sealed record CheckpointBinding(CheckpointKey Key, ExerciseSession? Predecessor);

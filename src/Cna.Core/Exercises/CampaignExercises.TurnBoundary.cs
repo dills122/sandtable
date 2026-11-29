@@ -26,7 +26,7 @@ public static partial class CampaignExercises
     {
         ArgumentNullException.ThrowIfNull(session);
         var checkpoint = QueryCheckpoint(session);
-        if (session.Pending is not TurnBoundaryPending
+        if (session.PendingCheckpoint?.Key != CheckpointKey.TurnBoundary
             || checkpoint.PositionId != "land.position.operation-1.initiative-declaration"
             || session.CurrentHistory[^1] is not CampaignNativeNoObligationTurnPhaseV57 phase
             || phase.NextPositionId != checkpoint.PositionId || phase.StateVersion != checkpoint.StateVersion)
@@ -92,12 +92,12 @@ public static partial class CampaignExercises
         {
             if (!admitted)
                 throw new CampaignRuleNotImplementedException("Rollover requires explicit later-turn policy.");
-            if (audience != CampaignActionAudience.System || session.Pending is not ThirdStageSecondAssaultPending
+            if (audience != CampaignActionAudience.System || session.PendingCheckpoint?.Key != new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)
                 || session.CurrentHistory[^1] is not CampaignNativePostCombatPassV42 terminal)
                 throw new InvalidOperationException("End of Turn requires the terminal pass.");
             return CampaignNativeEndOfTurnV55.Create(terminal, turn, version, session.Context.Scenario.End.GameTurn);
         }
-        if (session.Pending is not TurnBoundaryPending || !admitted)
+        if (session.PendingCheckpoint?.Key != CheckpointKey.TurnBoundary || !admitted)
             throw new CampaignRuleNotImplementedException("Later-turn prelude requires explicit later-turn policy.");
         var predecessor = session.CurrentHistory[^1];
         var holder = CampaignGameTurn.LatestInitiativeHolder(session.CurrentHistory,
@@ -153,7 +153,7 @@ public static partial class CampaignExercises
         var expectedHash = Hash([]);
         try
         {
-            var predecessor = session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Predecessor
+            var predecessor = session.ReconstructionCheckpoint?.Predecessor
                 ?? throw new InvalidCampaignHistoryException("Missing turn boundary predecessor.");
             if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                 throw new InvalidCampaignHistoryException("Turn boundary predecessor did not replay.");
@@ -195,7 +195,7 @@ public static partial class CampaignExercises
         "Turn start ",
         _ => null,
         _ => null,
-        session => session.Pending is TurnBoundaryPending && session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Event is CampaignNativeNoObligationFleetRepairV54 repair ? repair : null,
+        session => session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary && session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Event is CampaignNativeNoObligationFleetRepairV54 repair ? repair : null,
         session => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World,
         "Turn-start Reserve requires the previous turn's settled World.",
         "Turn-start Reserve requires a completed later-turn prelude.");
