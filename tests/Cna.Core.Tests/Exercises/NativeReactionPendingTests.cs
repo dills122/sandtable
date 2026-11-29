@@ -222,7 +222,15 @@ public sealed class NativeReactionPendingTests
     public void ReactorMoveAdvancesContactAuthorityAndCompletesThroughV60(int stage, bool second)
     {
         var opened = Open(stage, second);
-        var move = Candidates(opened.Window, opened.Reactor).OfType<MoveReactingElementAction>().First();
+        var moves = Candidates(opened.Window, opened.Reactor).OfType<MoveReactingElementAction>().ToArray();
+        Assert.NotEmpty(moves);
+        foreach (var offer in moves)
+        {
+            var result = CampaignHostAdapter.SubmitReaction(opened.Window,
+                Submission(opened.Window, opened.Reactor, offer));
+            Assert.True(result.IsAccepted, $"Stage {stage}, second={second}, {offer.ActionId}: {result.RejectionReason}");
+        }
+        var move = moves[0];
         var moved = Accept(opened.Window, opened.Reactor, move);
         var v59 = Assert.IsType<CampaignNativeReactionMoveV59>(moved.CurrentHistory[^1]);
         // Design risk 2: contact authority must advance with the move and bind the post-move World.

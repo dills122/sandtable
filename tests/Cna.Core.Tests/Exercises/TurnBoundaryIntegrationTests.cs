@@ -129,6 +129,10 @@ public sealed class TurnBoundaryIntegrationTests
         var records = session.CurrentHistory.Select(value => CampaignCurrentEventSerializer.Serialize(value, session.Context)).ToArray();
         Assert.Equal(count, records.Length);
         Assert.Equal(digest, Convert.ToHexStringLower(SHA256.HashData(records.SelectMany(value => value).ToArray())));
+        // The historical bytes above must still be accepted by the current replay path.
+        var replay = CampaignExercises.Reconstruct(session);
+        Assert.True(replay.IsVerified, name);
+        Assert.Equal(replay.ExpectedSnapshotHash, replay.ReconstructedSnapshotHash);
     }
 
     [Theory]

@@ -68,6 +68,42 @@ public sealed class CampaignMovementOfferAcceptanceTests
         }
     }
 
+    [Fact]
+    public void RepeatMovementOffersAreAcceptedAtSupportedFirstSideCuts()
+    {
+        var samples = SequencingScenarios.DriveMovementInvariantSamples(
+            Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId, 114).Samples;
+        foreach (var label in new[] { "op1.first", "op2.first", "op3.first" })
+        {
+            var session = samples.Single(sample => sample.Label == label + ".reserve-release").Session;
+            var completed = CampaignExercises.QueryNativeReserveReleaseState(session);
+            var elementId = completed.ActingSide == LandSide.Axis ? "north-rifle-10" : "south-rifle-13";
+            var occupiedDestination = completed.ActingSide == LandSide.Axis ? "c01-r01" : "c09-r15";
+            var element = session.Context.ArtifactV6!.Definition.LegacyDefinition.Elements
+                .Single(value => value.ElementId == elementId);
+            // Supply the completed release allowance and retained cursor to exercise the
+            // Repeat-capable cut independently of whether the preceding combat was selected.
+            var release = completed with
+            {
+                NextMovement = [new(elementId, completed.CycleOrdinal + 1, element.BaseCapabilityPointAllowance)],
+                HasRetainedCombatRandomCursor = true,
+            };
+            var control = CampaignNativeCycleControlV28.Create(release, session.Context,
+                session.CurrentContacts, CampaignNativeCycleControlChoiceV28.Repeat);
+            var contacts = session.CurrentContacts.AdvanceNativeCycleControl(control);
+            var cut = CampaignRepeatMovementOwnerCutV29.Project(release, control,
+                session.Context, contacts, release.ActingSide);
+            Assert.NotEmpty(cut.Offers);
+            foreach (var offer in cut.Offers)
+            {
+                var error = Record.Exception(() => CampaignNativeRepeatMovementV29.Create(
+                    release, control, session.Context, contacts, offer.ActionId));
+                Assert.True(error is null, $"{label}, {elementId} -> {offer.DestinationLocationId}: {error}");
+            }
+            Assert.DoesNotContain(cut.Offers, offer => offer.DestinationLocationId == occupiedDestination);
+        }
+    }
+
     private static void AssertOffers(ExerciseSession session, LandSide side, bool native, bool stageEntry, bool selection)
     {
         var audience = side == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
