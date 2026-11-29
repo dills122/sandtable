@@ -174,6 +174,12 @@ def contact_lab_pack(config: ScenarioConfig) -> dict:
         if placement["elementId"] in moved:
             placement["locationId"] = moved[placement["elementId"]]
             placement["origin"] = origin(placement["elementId"] + ".contact-lab-placement")
+    # Only the adjacent test counters use the existing certified force-assignment
+    # profile. The original scenario has lower allowances and mixed ratings.
+    for element in pack["elements"]:
+        if element["elementId"] in moved:
+            element["baseCapabilityPointAllowance"] = 10
+            element["components"][0]["defensiveCloseAssaultRating"] = 1
     return pack
 
 

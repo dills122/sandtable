@@ -98,9 +98,9 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     {
         var request = config.ContactLab
             ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, EngineSeed(config, ordinal), ContactLabSetupId,
-                "sha256:9957cbe804082fe1286c62febe53f95ae08d803238a9d29ec9540b7753b2961d",
+                "sha256:45949317b83635769298a708370530a085c0aba56628cb7fa0de8b79cab65e17",
                 "rules-lab.content.race-to-the-wells.contact-lab.v1",
-                "sha256:634e276e7671f40ecd4e49bc306ab99bbc53b02df5f5a738a2c5ae1a88c36960",
+                "sha256:b0fa34eed06568260c862e4f4bc7b147e07f0c5f3e5f675d98e478709517cb56",
                 "race-to-the-wells-contact-lab")
             : config.RaceToTheWells
             ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, EngineSeed(config, ordinal), RaceToTheWellsSetupId,
