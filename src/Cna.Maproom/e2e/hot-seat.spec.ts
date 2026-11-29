@@ -476,8 +476,13 @@ test('rejected map choice displays Host rejection and invalidates offers', async
   await page.getByRole('button', { name: 'Choose alternative 1' }).click();
   await page.getByRole('button', { name: 'Confirm choice' }).click();
   await expect(page.getByRole('status').filter({ hasText: /not built yet/ })).toBeVisible();
+  await expect(page.getByText(/No decision is open for the Axis seat/)).toHaveCount(0);
   await expect(page.locator('.destination')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'End my moves' })).toHaveCount(0);
   await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
+  await expect(
+    page.getByRole('heading', { name: /Pass the device to the Commonwealth player/ }),
+  ).toBeVisible();
+  await expect(page.locator('mr-seat-map, mr-hex-map, mr-scenario-panel')).toHaveCount(0);
   expect(await page.content()).not.toContain('not built yet');
 });

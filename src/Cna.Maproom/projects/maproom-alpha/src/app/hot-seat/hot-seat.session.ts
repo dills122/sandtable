@@ -258,6 +258,7 @@ export class HotSeatSession {
       if (accepted) await this.findDecisions(true);
       else {
         this.openings.set([]);
+        this.searched.set(false);
         if (!this.mapReceipt())
           this.error.set(this.error() || 'Choice unavailable. Find your decisions again.');
       }
