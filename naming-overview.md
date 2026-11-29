@@ -8,7 +8,7 @@ responsibility; it does not imply a deployed service or implemented mechanic.
 history-derived occurrence/mechanic used by checkpoint and replay dispatch; `CheckpointDispatch`
 binds that key to its retained payload. `OccurrenceEventStore` names an in-memory immutable map
 of retained events, predecessors, and associated in-memory state or World. Stage 1 second-side and
-both Stage 2 role families use their own `CheckpointOccurrence` keys; `OccurrenceEventAddress`
+both role families in Stages 2 and 3 use their own `CheckpointOccurrence` keys; `OccurrenceEventAddress`
 distinguishes shared turn families by turn and position. `PendingDecision` names an in-memory pending cut and its predecessor,
 not a new Chronicle event or transport contract.
 

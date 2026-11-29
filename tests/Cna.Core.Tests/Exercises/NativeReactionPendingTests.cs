@@ -263,8 +263,8 @@ public sealed class NativeReactionPendingTests
         (1, _) => session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move)!,
         (2, false) => session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)!,
         (2, true) => session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move)!,
-        (3, false) => session.CurrentThirdStageMoveWorld!,
-        _ => session.CurrentThirdStageSecondMoveWorld!,
+        (3, false) => session.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move)!,
+        _ => session.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move)!,
     };
 
     [Theory]

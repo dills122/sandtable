@@ -196,7 +196,7 @@ public static partial class CampaignExercises
         _ => null,
         _ => null,
         session => session.Pending is TurnBoundaryPending && session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Event is CampaignNativeNoObligationFleetRepairV54 repair ? repair : null,
-        session => session.CurrentThirdStageSecondAssault?.Release?.World,
+        session => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World,
         "Turn-start Reserve requires the previous turn's settled World.",
         "Turn-start Reserve requires a completed later-turn prelude.");
 

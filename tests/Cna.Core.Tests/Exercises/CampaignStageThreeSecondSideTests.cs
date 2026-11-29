@@ -109,18 +109,18 @@ public sealed class CampaignStageThreeSecondSideTests
         Assert.IsType<CampaignNativeSecondMovementCompletedV45>(Completion.CurrentHistory[^1]);
         Assert.IsType<CampaignNativeSecondBreakdownV46>(Breakdown.CurrentHistory[^1]);
         Assert.Equal(AfterFirstSide.CurrentHistory.Count + 3, Breakdown.CurrentHistory.Count);
-        Assert.True(Reserve.CurrentThirdStageSecondReserve!.Completed);
+        Assert.True(Reserve.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)!.Completed);
         // The first side's retained Stage 3 records are the same instances; no field was reused or reset.
-        Assert.Same(AfterFirstSide.CurrentThirdStageBreakdown, Breakdown.CurrentThirdStageBreakdown);
-        Assert.Same(AfterFirstSide.CurrentThirdStageAssault, Breakdown.CurrentThirdStageAssault);
+        Assert.Same(AfterFirstSide.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown), Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown));
+        Assert.Same(AfterFirstSide.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault), Breakdown.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault));
         Assert.Same(AfterFirstSide.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown), Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown));
-        Assert.Null(AfterFirstSide.CurrentThirdStageSecondReserve);
+        Assert.Null(AfterFirstSide.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve));
         // Operation Stage 3, acting role SecondActingSide, side opposite the first side's.
         var turn = Cna1979LandSequenceV4.CreateTurn(Breakdown.CurrentSnapshot.Setup.InitialGameTurn);
-        var position = turn.Single(value => value.PositionId == Breakdown.CurrentThirdStageSecondBreakdown!.PositionId);
+        var position = turn.Single(value => value.PositionId == Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown)!.PositionId);
         Assert.Equal(3, position.OperationStage);
         Assert.Equal(LandActorRole.SecondActingSide, position.ActorRole);
-        Assert.NotEqual(Breakdown.CurrentThirdStageBreakdown!.Side, Breakdown.CurrentThirdStageSecondBreakdown!.Side);
+        Assert.NotEqual(Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)!.Side, Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown)!.Side);
         // EVT-001: canonical bytes round-trip unchanged.
         foreach (var session in new[] { Reserve, Completion, Breakdown })
         {
@@ -142,7 +142,7 @@ public sealed class CampaignStageThreeSecondSideTests
     [Fact]
     public void WrongSideDuplicateAndOutOfOrderSubmissionsAreRejected()
     {
-        var firstSideAudience = Breakdown.CurrentThirdStageBreakdown!.Side == LandSide.Axis
+        var firstSideAudience = Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)!.Side == LandSide.Axis
             ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
         var secondAudience = firstSideAudience == CampaignActionAudience.Axis ? CampaignActionAudience.Commonwealth : CampaignActionAudience.Axis;
         var hash = "sha256:" + new string('a', 64);
@@ -176,7 +176,7 @@ public sealed class CampaignStageThreeSecondSideTests
     public void CombatAndTailEntryPointsFailClosedAtEverySecondSideCut(string typeName)
     {
         var session = SessionFor(typeName);
-        var audience = session.CurrentThirdStageSecondReserve!.Side == LandSide.Axis
+        var audience = session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)!.Side == LandSide.Axis
             ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
         Assert.Null(CampaignCombatExerciseActions.Query(session, audience));
         Assert.Null(session.CurrentRepeatAssault);
@@ -190,7 +190,7 @@ public sealed class CampaignStageThreeSecondSideTests
         {
             Assert.Throws<InvalidOperationException>(() => CampaignExercises.QueryNativeCombatSelectionRoundBinding(session));
             Assert.Throws<InvalidOperationException>(() =>
-                CampaignExercises.QueryContactOwnerCombatCut(session, session.CurrentThirdStageSecondReserve.Side, "axis-infantry"));
+                CampaignExercises.QueryContactOwnerCombatCut(session, session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)!.Side, "axis-infantry"));
         }
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var submission = new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion, checkpoint.CampaignId,
@@ -223,16 +223,16 @@ public sealed class CampaignStageThreeSecondSideTests
         var (tampered, _) = SessionTamper.TamperOwnRecord(session);
         Assert.NotNull(tampered);
         Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(tampered).FailureReason);
-        Assert.Same(Breakdown.CurrentThirdStageAssault, session.CurrentThirdStageAssault);
+        Assert.Same(Breakdown.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault), session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault));
         Assert.Same(Breakdown.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
-        Assert.Same(session.CurrentThirdStageSecondAssault, session.ActiveThirdStageAssault);
+        Assert.Same(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault), session.ActiveThirdStageAssault);
         Assert.Throws<InvalidOperationException>(() => CampaignExercises.QueryNativeCombatSelectionRoundBinding(session));
     }
 
     [Fact]
     public void SecondSideSelectionAndTailRejectWrongAudienceAndDuplicateSteps()
     {
-        var breakdown = Breakdown.CurrentThirdStageSecondBreakdown!;
+        var breakdown = Breakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown)!;
         var side = breakdown.Side;
         var audience = side == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
         var other = side == LandSide.Axis ? CampaignActionAudience.Commonwealth : CampaignActionAudience.Axis;

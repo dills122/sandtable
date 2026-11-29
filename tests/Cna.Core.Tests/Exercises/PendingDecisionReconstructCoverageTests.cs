@@ -159,7 +159,7 @@ public sealed class PendingDecisionReconstructCoverageTests
     [Theory]
     [InlineData(nameof(SecondAssaultPending), "CurrentSecondAssault")]
     [InlineData(nameof(StageEntryMovePending), "CurrentStageEntryMove")]
-    [InlineData(nameof(ThirdStageSecondBreakdownPending), nameof(ExerciseSession.CurrentThirdStageSecondBreakdown))]
+    [InlineData(nameof(ThirdStageSecondBreakdownPending), "CurrentThirdStageSecondBreakdown")]
     public void MissingSelectedPayloadDoesNotChangePendingAndReconstructionFailsClosed(string typeName, string slot)
     {
         var original = Fixture(typeName);

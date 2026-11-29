@@ -69,23 +69,23 @@ internal sealed record CampaignNativeSecondBreakdownV46(
 
     private static readonly Slot ThirdStageSlot = new(
         "Stage 3 ",
-        session => session.CurrentThirdStageMovementCompletion,
-        session => session.CurrentThirdStageBreakdown is not null,
-        session => session.ThirdStageMovementCompletionPredecessor,
+        session => session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.MovementCompletion),
+        session => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown) is not null,
+        session => session.RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.MovementCompletion),
         CampaignExercises.ThirdStageOrders,
         CampaignExercises.QueryThirdStageMovementSource,
-        cursor => cursor.ThirdStageMovePredecessor,
-        cursor => cursor.CurrentThirdStageMoveWorld);
+        cursor => cursor.RetainedPredecessor(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move),
+        cursor => cursor.RetainedWorld(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move));
 
     private static readonly Slot ThirdStageSecondSlot = new(
         "Stage 3 second-side ",
-        session => session.CurrentThirdStageSecondMovementCompletion,
-        session => session.CurrentThirdStageSecondBreakdown is not null,
-        session => session.ThirdStageSecondMovementCompletionPredecessor,
+        session => session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.MovementCompletion),
+        session => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown) is not null,
+        session => session.RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.MovementCompletion),
         CampaignExercises.ThirdStageOrders,
         CampaignExercises.QueryThirdStageSecondMovementSource,
-        cursor => cursor.ThirdStageSecondMovePredecessor,
-        cursor => cursor.CurrentThirdStageSecondMoveWorld);
+        cursor => cursor.RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move),
+        cursor => cursor.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move));
 
     internal static CampaignNativeSecondBreakdownV46 Create(ExerciseSession session) => CreateCore(session, SecondSlot);
 
@@ -95,11 +95,11 @@ internal sealed record CampaignNativeSecondBreakdownV46(
     internal static CampaignNativeSecondBreakdownV46 CreateForStageEntry(ExerciseSession session) => CreateCore(session, StageEntrySlot);
 
     // S3-3 (2026-11-24): entered from Operation Stage 3's own first acting
-    // side's completed Movement Completion (CurrentThirdStageMovementCompletion).
+    // side's completed Movement Completion.
     internal static CampaignNativeSecondBreakdownV46 CreateForThirdStage(ExerciseSession session) => CreateCore(session, ThirdStageSlot);
 
     // S3-8 (2026-11-25): entered from Operation Stage 3's own second acting
-    // side's completed Movement Completion (CurrentThirdStageSecondMovementCompletion).
+    // side's completed Movement Completion.
     internal static CampaignNativeSecondBreakdownV46 CreateForThirdStageSecondSide(ExerciseSession session) => CreateCore(session, ThirdStageSecondSlot);
 
     // MTS-TASK-006 (2026-11-23): entered from this stage's own completed
