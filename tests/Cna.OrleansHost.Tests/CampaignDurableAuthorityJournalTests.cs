@@ -2540,6 +2540,19 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var cold = replay.Session!;
                 Assert.Equal(prefix + 1, PendingOracleAssertions.HistoryCount(live));
                 AssertPendingPair(live, cold);
+                foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
+                {
+                    var liveOpen = CampaignDurableAuthorityJournal.DiscoverOpenForSeat(live, request.CampaignId, audience);
+                    var coldOpen = CampaignDurableAuthorityJournal.DiscoverOpenForSeat(cold, request.CampaignId, audience);
+                    var liveObservation = CampaignHostObservation.Query(live, audience);
+                    var coldObservation = CampaignHostObservation.Query(cold, audience);
+                    var liveOpenBytes = JsonSerializer.SerializeToUtf8Bytes(liveOpen);
+                    var coldOpenBytes = JsonSerializer.SerializeToUtf8Bytes(coldOpen);
+                    var liveObservationBytes = JsonSerializer.SerializeToUtf8Bytes(liveObservation);
+                    var coldObservationBytes = JsonSerializer.SerializeToUtf8Bytes(coldObservation);
+                    Assert.Equal(liveOpenBytes, coldOpenBytes);
+                    Assert.Equal(liveObservationBytes, coldObservationBytes);
+                }
                 var reconstruction = CampaignExercises.Reconstruct(cold);
                 Assert.True(reconstruction.IsVerified, $"cold prefix {prefix}: {reconstruction.FailureReason}");
             }

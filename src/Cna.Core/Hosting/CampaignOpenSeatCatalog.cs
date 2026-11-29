@@ -9,16 +9,15 @@ namespace Cna.Core.Hosting;
 
 /// <summary>
 /// The single registry that says which Host owner-opening stages can be open at a given
-/// <see cref="PendingDecision"/> position. It backs the read-only "what is open for my seat"
+/// <see cref="CheckpointKey"/> position. It backs the read-only "what is open for my seat"
 /// derivation (issue #621): the Host narrows its in-memory opening probes to the candidate
 /// stages named here, so a client never has to guess the stage ladder.
 ///
-/// Every concrete <see cref="PendingDecision"/> subtype MUST have exactly one row in
+/// Every observable checkpoint key family and explicitly shadowed key MUST have exactly one row in
 /// <see cref="Rows"/>: either its candidate Host stages, or an explicit exception reason
 /// (<see cref="CampaignOpenSeatRow.Unwired"/> when no Host opening kind exists yet,
 /// <see cref="CampaignOpenSeatRow.SystemOnly"/> when Core completes it without a human).
-/// A reflection test in Cna.Core.Tests fails when a subtype has no row, so a new Pending
-/// subtype cannot land silently.
+/// Parity tests in Cna.Core.Tests verify the complete key inventory against the frozen compatibility catalog.
 /// </summary>
 public static class CampaignOpenSeatCatalog
 {
@@ -33,74 +32,73 @@ public static class CampaignOpenSeatCatalog
     private static readonly string[] StageEntryTail = ["reserve-release", "cycle-control", "truck-convoy-pass", "post-combat-pass"];
 
     /// <summary>
-    /// ONE-LINE PROCEDURE when adding a <see cref="PendingDecision"/> subtype: add
-    /// <c>[typeof(NewPending)] = CampaignOpenSeatRow.Unwired("reason")</c> (or
+    /// When adding a checkpoint key: add a row with <c>CampaignOpenSeatRow.Unwired("reason")</c> (or
     /// <c>.Stages(...)</c> / <c>.SystemOnly("reason")</c>) to this dictionary.
     /// </summary>
-    internal static readonly IReadOnlyDictionary<Type, CampaignOpenSeatRow> Rows =
-        new Dictionary<Type, CampaignOpenSeatRow>
+    internal static readonly IReadOnlyDictionary<CheckpointKey, CampaignOpenSeatRow> Rows =
+        new Dictionary<CheckpointKey, CampaignOpenSeatRow>
         {
             // E4b (#655): an open native Reaction window belongs to the reacting seat, whatever the stage.
-            [typeof(NativeReactionPending)] = CampaignOpenSeatRow.Stages("reaction"),
+            [new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction)] = CampaignOpenSeatRow.Stages("reaction"),
             // Stage 3 second side.
-            [typeof(ThirdStageSecondCombatSelectionPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(TurnSuccessorPending)] = CampaignOpenSeatRow.Unwired("Successor-turn play is Core-only until Host exposure lands."),
-            [typeof(TurnBoundaryPending)] = CampaignOpenSeatRow.Stages("stage-entry-initiative-declaration", "stage-entry-reserve"),
-            [typeof(ThirdStageSecondAssaultPending)] = CampaignOpenSeatRow.Stages(StageEntryTail),
-            [typeof(ThirdStageSecondNoAttackPending)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
-            [typeof(ThirdStageSecondBreakdownPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(ThirdStageSecondMovementCompletionPending)] = CampaignOpenSeatRow.SystemOnly("Stage 3 Breakdown auto-drains."),
-            [typeof(ThirdStageSecondMovePending)] = CampaignOpenSeatRow.Stages(StageEntryMove),
-            [typeof(ThirdStageSecondReservePending)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor)] = CampaignOpenSeatRow.Unwired("Successor-turn play is Core-only until Host exposure lands."),
+            [new CheckpointKey(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary)] = CampaignOpenSeatRow.Stages("stage-entry-initiative-declaration", "stage-entry-reserve"),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)] = CampaignOpenSeatRow.Stages(StageEntryTail),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.NoAttack)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.MovementCompletion)] = CampaignOpenSeatRow.SystemOnly("Stage 3 Breakdown auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move)] = CampaignOpenSeatRow.Stages(StageEntryMove),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
             // Stage 3 first side.
-            [typeof(ThirdStageAssaultPending)] = CampaignOpenSeatRow.Stages(StageEntryTail),
-            [typeof(ThirdStageNoAttackPending)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
-            [typeof(ThirdStageCombatSelectionPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(ThirdStageBreakdownPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(ThirdStageMovementCompletionPending)] = CampaignOpenSeatRow.SystemOnly("Stage 3 Breakdown auto-drains."),
-            [typeof(ThirdStageMovePending)] = CampaignOpenSeatRow.Stages(StageEntryMove),
-            [typeof(ThirdStageReservePending)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault)] = CampaignOpenSeatRow.Stages(StageEntryTail),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.NoAttack)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.MovementCompletion)] = CampaignOpenSeatRow.SystemOnly("Stage 3 Breakdown auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Move)] = CampaignOpenSeatRow.Stages(StageEntryMove),
+            [new CheckpointKey(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Reserve)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
             // Stage 2 -> 3 entry-bridge preamble.
-            [typeof(ThirdStageNoObligationFleetRepairPending)] = CampaignOpenSeatRow.Stages("stage-entry-reserve"),
-            [typeof(ThirdStageNoObligationFleetAssignmentPending)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
-            [typeof(ThirdStageNoObligationNavalConvoyArrivalPending)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
-            [typeof(ThirdStageNoObligationOrganizationPending)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
-            [typeof(ThirdStageWeatherPending)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
-            [typeof(ThirdStageInitiativeDeclarationPending)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetRepair)] = CampaignOpenSeatRow.Stages("stage-entry-reserve"),
+            [new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.FleetAssignment)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.NavalConvoyArrival)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Organization)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration)] = CampaignOpenSeatRow.SystemOnly("Stage 3 preamble auto-drains."),
             // Stage 2 second side.
-            [typeof(StageEntrySecondAssaultPending)] = CampaignOpenSeatRow.Stages(StageEntryTail),
-            [typeof(StageEntrySecondNoAttackPending)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
-            [typeof(StageEntrySecondCombatSelectionPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(StageEntrySecondBreakdownPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(StageEntrySecondMovementCompletionPending)] = CampaignOpenSeatRow.SystemOnly("Stage 2 Breakdown auto-drains."),
-            [typeof(StageEntrySecondMovePending)] = CampaignOpenSeatRow.Stages(StageEntryMove),
-            [typeof(StageEntrySecondReservePending)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
+            [new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)] = CampaignOpenSeatRow.Stages(StageEntryTail),
+            [new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
+            [new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion)] = CampaignOpenSeatRow.SystemOnly("Stage 2 Breakdown auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move)] = CampaignOpenSeatRow.Stages(StageEntryMove),
+            [new CheckpointKey(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
             // Stage 2 first side.
-            [typeof(StageEntryAssaultPending)] = CampaignOpenSeatRow.Stages(StageEntryTail),
-            [typeof(StageEntryNoAttackPending)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
-            [typeof(StageEntryCombatSelectionPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(StageEntryBreakdownPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(StageEntryMovementCompletionPending)] = CampaignOpenSeatRow.SystemOnly("Stage 2 Breakdown auto-drains."),
-            [typeof(StageEntryMovePending)] = CampaignOpenSeatRow.Stages(StageEntryMove),
-            [typeof(StageEntryReservePending)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
+            [new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)] = CampaignOpenSeatRow.Stages(StageEntryTail),
+            [new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
+            [new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion)] = CampaignOpenSeatRow.SystemOnly("Stage 2 Breakdown auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)] = CampaignOpenSeatRow.Stages(StageEntryMove),
+            [new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
             // Prior cycle's second-acting side tail (Stage 1).
-            [typeof(SecondAssaultPending)] = CampaignOpenSeatRow.Stages([.. CombatChain, "truck-convoy-pass", "post-combat-pass", "stage-entry-initiative-declaration"]),
-            [typeof(SecondNoAttackPending)] = CampaignOpenSeatRow.Stages(CombatChain),
-            [typeof(SecondCombatSelectionPending)] = CampaignOpenSeatRow.Stages(CombatChain),
-            [typeof(SecondBreakdownPending)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [typeof(SecondMovementCompletionPending)] = CampaignOpenSeatRow.SystemOnly("Breakdown is a System step the Host auto-drains."),
-            [typeof(SecondMovePending)] = CampaignOpenSeatRow.Stages("second-movement", "second-movement-completion", "reaction"),
-            [typeof(SecondReservePending)] = CampaignOpenSeatRow.Stages("second-reserve", "second-movement", "second-movement-completion"),
+            [new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Assault)] = CampaignOpenSeatRow.Stages([.. CombatChain, "truck-convoy-pass", "post-combat-pass", "stage-entry-initiative-declaration"]),
+            [new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack)] = CampaignOpenSeatRow.Stages(CombatChain),
+            [new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)] = CampaignOpenSeatRow.Stages(CombatChain),
+            [new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown)] = CampaignOpenSeatRow.Stages("combat-selection"),
+            [new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.MovementCompletion)] = CampaignOpenSeatRow.SystemOnly("Breakdown is a System step the Host auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Move)] = CampaignOpenSeatRow.Stages("second-movement", "second-movement-completion", "reaction"),
+            [new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)] = CampaignOpenSeatRow.Stages("second-reserve", "second-movement", "second-movement-completion"),
             // Stage 1 -> 2 entry-bridge preamble.
-            [typeof(NoObligationFleetRepairPending)] = CampaignOpenSeatRow.Stages("stage-entry-reserve"),
-            [typeof(NoObligationFleetAssignmentPending)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
-            [typeof(NoObligationNavalConvoyArrivalPending)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
-            [typeof(NoObligationOrganizationPending)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
-            [typeof(StageEntryWeatherPending)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
-            [typeof(InitiativeDeclarationPending)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair)] = CampaignOpenSeatRow.Stages("stage-entry-reserve"),
+            [new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
+            [new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration)] = CampaignOpenSeatRow.SystemOnly("Stage 2 preamble auto-drains."),
             // Prior stage's close-out.
-            [typeof(PostCombatPassPending)] = CampaignOpenSeatRow.Stages("post-combat-pass", "second-reserve"),
-            [typeof(TruckConvoyPassPending)] = CampaignOpenSeatRow.Stages("post-combat-pass"),
+            [new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass)] = CampaignOpenSeatRow.Stages("post-combat-pass", "second-reserve"),
+            [new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)] = CampaignOpenSeatRow.Stages("post-combat-pass"),
         };
 
     /// <summary>Every Host stage name any row references (for the Host's own table-coverage test).</summary>
@@ -109,24 +107,22 @@ public static class CampaignOpenSeatCatalog
 
     /// <summary>
     /// Candidate stages for the session's current position. <see cref="CampaignOpenSeatCandidates.IsLegacyChain"/>
-    /// is true when no Pending subtype applies (pregame/source setup and the pre-#394 Stage 1
+    /// is true when no typed checkpoint applies (pregame/source setup and the pre-#394 Stage 1
     /// first-side chain): the caller then probes every registered stage.
     /// </summary>
     public static CampaignOpenSeatCandidates CandidatesFor(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var pending = session.Pending;
+        var pending = session.PendingCheckpoint;
         if (pending is null) return new CampaignOpenSeatCandidates(true, [], null);
-        if (!Rows.TryGetValue(pending.GetType(), out var row))
-            throw new InvalidOperationException(
-                $"Pending subtype {pending.GetType().Name} has no CampaignOpenSeatCatalog row.");
-        // The retained subtype describes the last accepted event, not necessarily the new
+        var row = RowFor(pending.Key);
+        // The retained key describes the last accepted event, not necessarily the new
         // decision at the cursor. In particular the first role's final pass leaves an Assault
-        // subtype at the second role's Reserve Designation. Use the exact catalog position
+        // key at the second role's Reserve Designation. Use the exact catalog position
         // for Stages 2 and 3, including the inter-stage declaration boundary.
         // Reaction overlays the suspended catalog position rather than advancing its cursor.
         // Probing that position would offer the phasing route instead of the reacting seat.
-        if (pending is NativeReactionPending)
+        if (pending.Key.Mechanic == CheckpointMechanic.NativeReaction)
             return new CampaignOpenSeatCandidates(false, row.StageNames, null);
         var gameTurn = CampaignGameTurn.CurrentGameTurn(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
@@ -138,7 +134,22 @@ public static class CampaignOpenSeatCatalog
         return new CampaignOpenSeatCandidates(false, cursorStages, reason);
     }
 
-    // null means use the subtype row; an empty list means no wired owner opening at this cursor.
+    // Reaction is the single occurrence-independent compatibility row, but only
+    // actual role occurrences may address it. Other mechanics match the exact key.
+    internal static CampaignOpenSeatRow RowFor(CheckpointKey key)
+    {
+        var rowKey = key is
+        {
+            Mechanic: CheckpointMechanic.NativeReaction, Occurrence: CheckpointOccurrence.Second
+                or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
+                or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond
+        }
+            ? new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction) : key;
+        return Rows.TryGetValue(rowKey, out var row) ? row
+            : throw new InvalidOperationException($"Checkpoint key {key} has no CampaignOpenSeatCatalog row.");
+    }
+
+    // null means use the key row; an empty list means no wired owner opening at this cursor.
     internal static IReadOnlyList<string>? StagesAt(LandSequencePosition position, bool isFirstTurn)
     {
         if (position.PhaseId == LandPhaseIds.EndOfTurn) return [];

@@ -21,6 +21,18 @@ public sealed class CheckpointArmEquivalenceTests
                 oldCheckpoint.RulesetHash, oldCheckpoint.PositionId),
             (checkpoint.ContractVersion, checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.RulesetHash, checkpoint.PositionId));
         Assert.Equal(PendingFromCursor.DeriveKey(session), queryKey);
+        var oldCandidates = LegacyOpenSeatCatalogOracle.CandidatesFor(session);
+        var candidates = Cna.Core.Hosting.CampaignOpenSeatCatalog.CandidatesFor(session);
+        Assert.Equal((oldCandidates.IsLegacyChain, oldCandidates.ExceptionReason),
+            (candidates.IsLegacyChain, candidates.ExceptionReason));
+        Assert.Equal(oldCandidates.Stages, candidates.Stages);
+        foreach (var audience in new[] { Cna.Core.Actions.CampaignActionAudience.Axis, Cna.Core.Actions.CampaignActionAudience.Commonwealth })
+        {
+            var expectedObservation = LegacyHostObservationOracle.Query(session, audience);
+            var actualObservation = Cna.Core.Hosting.CampaignHostObservation.Query(session, audience);
+            Assert.Equal(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(expectedObservation),
+                System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(actualObservation));
+        }
         if (session.Pregame is not null) return (checkpoint, queryKey, null);
         var expected = LegacyCheckpointOracle.ReconstructOne(session);
         var actual = CampaignExercises.ReconstructOne(session, includeStreamHash: true, predecessorVerified: true, out var replayKey);

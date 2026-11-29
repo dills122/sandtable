@@ -10,7 +10,7 @@ namespace Cna.Core.Exercises;
 internal static class CampaignStageEntryPreambleAuthority
 {
     internal static ExerciseStepResult CompleteStageEntryOrganization(ExerciseSession session) =>
-        Complete<StageEntryWeatherPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather), static current =>
         {
             var resolved = CampaignNativeNoObligationOrganizationV51.Create(
                 current.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather)!, current.CurrentContacts.AuthorityVersion);
@@ -21,7 +21,7 @@ internal static class CampaignStageEntryPreambleAuthority
         });
 
     internal static ExerciseStepResult CompleteStageEntryNavalConvoyArrival(ExerciseSession session) =>
-        Complete<NoObligationOrganizationPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization), static current =>
         {
             var resolved = CampaignNativeNoObligationNavalConvoyArrivalV52.Create(
                 current.RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization)!, current.Context, current.CurrentContacts.AuthorityVersion);
@@ -32,7 +32,7 @@ internal static class CampaignStageEntryPreambleAuthority
         });
 
     internal static ExerciseStepResult CompleteStageEntryFleetAssignment(ExerciseSession session) =>
-        Complete<NoObligationNavalConvoyArrivalPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival), static current =>
         {
             var resolved = CampaignNativeNoObligationFleetAssignmentV53.Create(
                 current.RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival)!, current.CurrentContacts.AuthorityVersion);
@@ -43,7 +43,7 @@ internal static class CampaignStageEntryPreambleAuthority
         });
 
     internal static ExerciseStepResult CompleteStageEntryFleetRepair(ExerciseSession session) =>
-        Complete<NoObligationFleetAssignmentPending>(session, static current =>
+        Complete(session, new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment), static current =>
         {
             var resolved = CampaignNativeNoObligationFleetRepairV54.Create(
                 current.RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment)!, current.CurrentContacts.AuthorityVersion);
@@ -53,11 +53,11 @@ internal static class CampaignStageEntryPreambleAuthority
                 resolved.NextPositionId, resolved.SerializeCanonical());
         });
 
-    private static ExerciseStepResult Complete<TPending>(ExerciseSession session,
-        Func<ExerciseSession, ExerciseStepResult> complete) where TPending : PendingDecision
+    private static ExerciseStepResult Complete(ExerciseSession session, CheckpointKey expectedKey,
+        Func<ExerciseSession, ExerciseStepResult> complete)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.Pending is not TPending)
+        if (session.PendingCheckpoint?.Key != expectedKey)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
 
         try

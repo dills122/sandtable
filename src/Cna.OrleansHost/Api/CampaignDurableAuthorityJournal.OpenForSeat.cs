@@ -104,6 +104,13 @@ internal sealed partial class CampaignDurableAuthorityJournal
         var head = verifiedHead ?? Load(connection, transaction, seat.CampaignId);
         if (head.LegacySession is not { } session)
             return new CampaignOpenSeatResult(seat.CampaignId, seat.Audience, []);
+        return DiscoverOpenForSeat(session, seat.CampaignId, seat.Audience);
+    }
+
+    // Same read-only discovery path, independently testable on every imported prefix.
+    internal static CampaignOpenSeatResult DiscoverOpenForSeat(ExerciseSession session,
+        string campaignId, CampaignActionAudience audience)
+    {
         session = PreviewDrainSystemSteps(session);
         var candidates = CampaignOpenSeatCatalog.CandidatesFor(session);
         var stages = candidates.IsLegacyChain
@@ -111,7 +118,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
             : candidates.Stages.Select(name => OpeningStagesByName.TryGetValue(name, out var found) ? found
                 : throw new InvalidOperationException($"Open-seat catalog names unknown stage '{name}'.")).ToArray();
         var elements = stages.Any(stage => stage.ElementKey is null)
-            ? CampaignOpenSeatCatalog.OwnedElementIds(session, seat.Audience) : [];
+            ? CampaignOpenSeatCatalog.OwnedElementIds(session, audience) : [];
         var open = new List<CampaignOpenSeatEntry>();
         foreach (var stage in stages)
         {
@@ -122,7 +129,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
             {
                 try
                 {
-                    var draft = QueryDiscoveryDraft(stage, session, seat.Audience, element);
+                    var draft = QueryDiscoveryDraft(stage, session, audience, element);
                     if (draft.ActionIds.Length > 0) ids.Add(element);
                 }
                 catch (CampaignHostAdapter.CampaignReactionWindowRuleNotImplementedException)
@@ -138,7 +145,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
             if (ids.Count > 0)
                 open.Add(new CampaignOpenSeatEntry(stage.OpeningStage, stage.ActionStage, ids, ruleNotImplemented));
         }
-        return new CampaignOpenSeatResult(seat.CampaignId, seat.Audience, open);
+        return new CampaignOpenSeatResult(campaignId, audience, open);
     }
 
     private static ExerciseSession PreviewDrainSystemSteps(ExerciseSession session)
