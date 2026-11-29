@@ -19,6 +19,8 @@ import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { parseSeatCredentialJson } from '../v2/codec';
 import { OpeningChoice, OpeningForm } from '../v2/opening-form';
 import { Audience, CampaignV2Error } from '../v2/types';
+import { SeatMap } from './seat-map';
+import { ScenarioPanel } from './scenario-panel';
 import { FoundOpening, HotSeatSession, seatLabel } from './hot-seat.session';
 
 /**
@@ -29,7 +31,7 @@ import { FoundOpening, HotSeatSession, seatLabel } from './hot-seat.session';
  */
 @Component({
   selector: 'mr-hot-seat',
-  imports: [AtlasPanel, AtlasStatus, OpeningForm, DatePipe],
+  imports: [AtlasPanel, AtlasStatus, OpeningForm, DatePipe, SeatMap, ScenarioPanel],
   providers: [HotSeatSession],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hot-seat.html',
@@ -127,6 +129,10 @@ export class HotSeat {
 
   protected choose(found: FoundOpening, choice: OpeningChoice): void {
     void this.session.choose(found, choice.publicActionRef);
+  }
+
+  protected confirmMap(intent: { found: FoundOpening; ref: string }): void {
+    void this.session.choose(intent.found, intent.ref, true);
   }
 
   protected outcomeFor(found: FoundOpening) {
