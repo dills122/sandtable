@@ -116,7 +116,7 @@ outside any UI.
 | `src/Cna.Intelligence.Gateway` / `Cna.Intelligence.Contracts` | The gRPC boundary for any future model-backed commander. |
 | `src/Cna.ExerciseRunner` | CLI for running and comparing deterministic simulation scenarios without a UI. |
 | `tools/Cna.LoadHarness` | [Development-only Host load harness (in-process and HTTP)](tools/Cna.LoadHarness/README.md); standalone build outside the solution. |
-| `tools/race-to-the-wells` | [Deterministic generator for the original synthetic Race to the Wells V6 fixture and hash-bound source companions](tools/race-to-the-wells/README.md); setups `tp.race-to-the-wells.v1` and `tp.race-to-the-wells.contact-lab.v1` are registered for campaign creation. |
+| `tools/race-to-the-wells` | [Deterministic generator for the original synthetic Race to the Wells V6 fixtures and hash-bound source companions](tools/race-to-the-wells/README.md); setups `tp.race-to-the-wells.v1`, `tp.race-to-the-wells.contact-lab.v1` and `tp.race-to-the-wells.v2` are registered for campaign creation. |
 | `src/Cna.DecisionWorker`, `Cna.ServiceDefaults` | Supporting services for the Aspire stack. |
 | `docs/` | Specs, design docs, research notes, and the current roadmap. |
 

@@ -8,6 +8,39 @@ namespace Cna.Core.Tests.Content;
 public sealed class RaceToTheWellsSetupTests
 {
     [Fact]
+    public void V2UsesSeparatePinnedContentAndCertifiedRoleFacts()
+    {
+        Assert.True(Cna1979BreakdownSetupCatalog.TryGet("tp.race-to-the-wells.v2", out var setup));
+        var artifact = Assert.IsType<ContentPackV6Artifact>(Cna1979SyntheticContentCatalog.ResolveV6(
+            setup.Content.Pack.PackId, setup.Content.Pack.Hash).Artifact);
+        Assert.Equal("rules-lab.content.race-to-the-wells.v2", artifact.Identity.PackId);
+        Assert.Equal("sha256:211a31dd6b296a315b76dcdfe18b2de492411c691508d40e6397ae9ab08dc749", setup.Hash);
+        Assert.Equal("sha256:6364d94a0c46e5fcc2e8e21929823d0755aa1c3d1ad6904fbc296e580160f3ce", artifact.Identity.Hash);
+        Assert.Equal(artifact.GetCanonicalBytes(), ContentPackV6Serializer.SerializeCanonical(artifact.Definition));
+        Assert.True(Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(setup.Snapshot));
+        Assert.Equal(setup.Snapshot, CampaignSetupV6Codec.Deserialize(CampaignSetupV6Codec.Serialize(setup.Snapshot)));
+        var source = Assert.IsType<ContentCombatSourceV1>(ContentCombatSourceV1.Resolve(artifact));
+        Assert.Equal("sha256:cbe062a40b5e20221c5796292a0080a14691c8501288dc6f5af2d73f0665a7e4", source.Hash);
+        Assert.Equal("sha256:eb71fb4d8ac49d3e2661fb8fa5f812f6c95e2560c67c2524f2bfd0c92ec4e110", Assert.IsType<ContentCombatRetreatSourceV1>(ContentCombatRetreatSourceV1.Resolve(artifact)).Hash);
+        var costs = Cna1979CombatAdjudication.Definition.Costs;
+        var scenario = Assert.Single(artifact.Definition.LegacyDefinition.Scenarios);
+        Assert.Equal(new ContentScenarioBoundary(3, 3), scenario.End);
+        Assert.Equal(28, scenario.InitialPlacements.Select(placement => placement.LocationId).Distinct().Count());
+        Assert.Equal(28, artifact.Definition.LegacyDefinition.Elements.Count);
+        Assert.All(artifact.Definition.LegacyDefinition.Elements, element =>
+        {
+            Assert.Equal(costs.BaseCapabilityPointAllowance, element.BaseCapabilityPointAllowance);
+            Assert.Equal(costs.BasicMoralePerRole, source.BasicMorale(element.ParentFormationId));
+            var component = Assert.Single(artifact.Definition.ElementCombatFacts.Single(fact => fact.ElementId == element.ElementId).Components);
+            Assert.Equal(costs.RatingPerRole, component.DefensiveCloseAssaultRating);
+            Assert.Equal(costs.RatingPerRole, source.OffensiveRating(component.ComponentId));
+        });
+        var request = new CampaignCreationRequest(1, "wells-v2", Cna1979Ruleset.Manifest.Hash,
+            12345, setup.SetupId, setup.Hash, setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId);
+        Assert.True(CampaignCreationExecution.Execute(request).IsCreated);
+    }
+
+    [Fact]
     public void ContactLabUsesSameBoardWithDistinctPinnedIdentity()
     {
         Assert.True(Cna1979BreakdownSetupCatalog.TryGet("tp.race-to-the-wells.contact-lab.v1", out var setup));

@@ -5,14 +5,14 @@ namespace Cna.LoadHarness;
 internal sealed record HarnessConfig(int Campaigns, string Policy, ulong RootSeed, int MaxStepsPerCampaign,
     string Output, string Store, string Until, int HotPool, string Driver, Uri? BaseUrl,
     int RampSeconds, int ThinkMsMin, int ThinkMsMax, int MaxInflight, double? StopSubmitP95Ms, double? StopErrorRate,
-    string[] RequireCoverage, bool VerifyState = false, bool CombatGt1 = false, bool RaceToTheWells = false, bool ContactLab = false)
+    string[] RequireCoverage, bool VerifyState = false, bool CombatGt1 = false, bool RaceToTheWells = false, bool ContactLab = false, bool RaceToTheWellsV2 = false)
 {
     internal const string Usage = "Usage: cna-load --output <new-directory> [--campaigns 1..16 (inproc) or 1..100 (http)] " +
         "[--policy first|last|random-legal|random-legal-full] [--root-seed 7] [--max-steps-per-campaign 50|112|512] " +
         "[--store sqlite|postgres] [--until stage2|turn2-reserve] [--hot-pool 16] " +
         "[--driver inproc|http] [--base-url http://127.0.0.1:port] [--ramp-seconds 0] " +
         "[--think-ms-min 0] [--think-ms-max 0] [--max-inflight 16] " +
-        "[--stop-submit-p95-ms ms] [--stop-error-rate fraction] [--require-coverage moves,attacks] [--verify-state] [--combat-gt1] [--race-to-the-wells|--race-to-the-wells-contact-lab]";
+        "[--stop-submit-p95-ms ms] [--stop-error-rate fraction] [--require-coverage moves,attacks] [--verify-state] [--combat-gt1] [--race-to-the-wells|--race-to-the-wells-contact-lab|--race-to-the-wells-v2]";
 
     internal static HarnessConfig Parse(string[] args)
     {
@@ -21,12 +21,14 @@ internal sealed record HarnessConfig(int Campaigns, string Policy, ulong RootSee
         var combatGt1 = false;
         var raceToTheWells = false;
         var contactLab = false;
+        var raceToTheWellsV2 = false;
         for (var i = 0; i < args.Length;)
         {
-            if (args[i] is "--race-to-the-wells" or "--race-to-the-wells-contact-lab")
+            if (args[i] is "--race-to-the-wells" or "--race-to-the-wells-contact-lab" or "--race-to-the-wells-v2")
             {
                 if (raceToTheWells) throw new ArgumentException("Duplicate or conflicting Race to the Wells selectors.");
                 contactLab = args[i] == "--race-to-the-wells-contact-lab";
+                raceToTheWellsV2 = args[i] == "--race-to-the-wells-v2";
                 raceToTheWells = true;
                 i++;
                 continue;
@@ -97,7 +99,7 @@ internal sealed record HarnessConfig(int Campaigns, string Policy, ulong RootSee
             throw new ArgumentException("Invalid --require-coverage; expected moves,attacks.");
         return new(campaigns, policy, seed, steps, output, store, until, hotPool, driver, baseUrl,
             ramp, minThink, maxThink, maxInflight, Threshold("--stop-submit-p95-ms", double.MaxValue),
-            Threshold("--stop-error-rate", 1, allowZero: true), required, verifyState, combatGt1, raceToTheWells, contactLab);
+            Threshold("--stop-error-rate", 1, allowZero: true), required, verifyState, combatGt1, raceToTheWells, contactLab, raceToTheWellsV2);
 
         double? Threshold(string key, double max, bool allowZero = false)
         {

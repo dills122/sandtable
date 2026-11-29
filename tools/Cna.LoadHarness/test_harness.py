@@ -64,6 +64,20 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual([row['status'] for row in summary['perCampaign']], ['step-limit', 'step-limit'])
             self.assertEqual(summary['coverage']['journalCampaigns'], 2)
 
+    def test_race_to_the_wells_v2_seeded_creation_and_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = pathlib.Path(tmp) / 'run'
+            result = self.run_harness(output, '--race-to-the-wells-v2', '--until', 'turn2-reserve',
+                                      '--policy', 'random-legal-full', '--campaigns', '2', '--root-seed', '100',
+                                      '--max-steps-per-campaign', '1')
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            manifest = json.loads((output / 'run-manifest.json').read_text())
+            self.assertEqual(manifest['scenario'], 'tp.race-to-the-wells.v2')
+            summary = json.loads((output / 'summary.json').read_text())
+            self.assertEqual([row['engineSeed'] for row in summary['perCampaign']], [100, 101])
+            self.assertEqual([row['status'] for row in summary['perCampaign']], ['step-limit', 'step-limit'])
+            self.assertEqual(summary['coverage']['journalCampaigns'], 2)
+
     def test_full_policy_coverage_gate_and_repeat(self):
         with tempfile.TemporaryDirectory() as tmp:
             outputs = [pathlib.Path(tmp) / name for name in ('a', 'b')]

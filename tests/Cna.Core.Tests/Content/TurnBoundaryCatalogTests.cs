@@ -13,6 +13,7 @@ public sealed class TurnBoundaryCatalogTests
         var identities = Cna1979BreakdownSetupCatalog.Definitions
             .Where(setup => !setup.SetupId.StartsWith("rules-lab.breakdown.turn-boundary.", StringComparison.Ordinal)
                 && setup.SetupId != Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId
+                && setup.SetupId != Cna1979BreakdownSetupCatalog.RaceToTheWellsV2SetupId
                 && setup.SetupId != Cna1979BreakdownSetupCatalog.RaceToTheWellsContactLabSetupId)
             .Select(setup => $"{setup.SetupId} {setup.Hash} {setup.Content.Pack.Hash}")
             .Order(StringComparer.Ordinal);

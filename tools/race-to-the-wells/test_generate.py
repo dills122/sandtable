@@ -42,6 +42,18 @@ class MapTests(unittest.TestCase):
         for suffix, data in companion_bytes(config, contact_lab=True).items():
             self.assertEqual(path.with_name(f"{path.stem}.{suffix}.json").read_bytes(), data)
 
+    def test_v2_fixtures_are_reproducible_and_distinct(self):
+        from generate import V2_CONFIG, V2_PACK_ID
+        path = OUTPUT.with_name(f"{V2_PACK_ID}.json")
+        pack = build_pack(V2_CONFIG)
+        self.assertEqual(V2_PACK_ID, pack["packId"])
+        self.assertEqual(28, len(pack["elements"]))
+        self.assertEqual({10}, {element["baseCapabilityPointAllowance"] for element in pack["elements"]})
+        self.assertEqual({1}, {component["defensiveCloseAssaultRating"] for element in pack["elements"] for component in element["components"]})
+        self.assertEqual(path.read_bytes(), canonical_bytes(V2_CONFIG))
+        for suffix, data in companion_bytes(V2_CONFIG).items():
+            self.assertEqual(path.with_name(f"{path.stem}.{suffix}.json").read_bytes(), data)
+
     def test_roster_is_symmetric_and_configurable(self):
         for count in (14, 20):
             config = ScenarioConfig(elements_per_side=count)

@@ -62,6 +62,39 @@ public sealed class RaceToTheWellsMovementTests
         CheckRoute(["c06-r01", "c06-r02", "c05-r03", "c05-r04", "c05-r05", "c06-r06", "c06-r07", "c06-r08"], 6, 17);
     }
 
+    [Theory]
+    [InlineData(2, 3, 4, 70)]
+    [InlineData(6, 1, 5, 84)]
+    [InlineData(10, 1, 5, 81)]
+    public void V2BoardRoutesReachWellsDuringTurnTwo(int column, int firstRow, int expectedStages, int expectedHalfPoints)
+    {
+        var board = Cna1979BreakdownContentCatalog.RaceToTheWellsV2Artifact.Definition.LegacyDefinition;
+        var foot = board.Elements.Single(element => element.ElementId == "north-rifle-01");
+        Assert.Equal(10, foot.BaseCapabilityPointAllowance);
+        for (var reflected = 0; reflected <= 1; reflected++)
+        {
+            var route = Enumerable.Range(firstRow, 19 - firstRow).Select(row =>
+                FormattableString.Invariant($"c{column:D2}-r{(reflected == 0 ? row : 36 - row):D2}")).ToArray();
+            var stages = 1;
+            var used = CapabilityPointAmount.Zero;
+            var total = CapabilityPointAmount.Zero;
+            for (var i = 1; i < route.Length; i++)
+            {
+                var cost = Cost(route[i - 1], route[i], foot.MobilityId, foot.BaseCapabilityPointAllowance,
+                    CapabilityPointAmount.Zero, board).Cost.TotalCost;
+                if (used + cost > new CapabilityPointAmount(foot.BaseCapabilityPointAllowance, 1))
+                {
+                    stages++;
+                    used = CapabilityPointAmount.Zero;
+                }
+                used = Cost(route[i - 1], route[i], foot.MobilityId, foot.BaseCapabilityPointAllowance, used, board).ExpendedAfter;
+                total += cost;
+            }
+            Assert.Equal(expectedStages, stages);
+            Assert.Equal(new CapabilityPointAmount(expectedHalfPoints, 2), total);
+        }
+    }
+
     [Fact]
     public void LedgeAdjacencyAndZocUseExistingBoundedProfile()
     {
@@ -130,15 +163,17 @@ public sealed class RaceToTheWellsMovementTests
         world.BrokenVehicleLots);
 
     private static CampaignElementMovedV3Factory.MovementResult Cost(string from, string to, string mobility,
-        int allowance, CapabilityPointAmount used)
+        int allowance, CapabilityPointAmount used, ContentPackDefinition? board = null)
     {
+        board ??= Board;
         var content = new ContentCombatElement(Foot.ElementId, Foot.SideId, Foot.ParentFormationId, Foot.OrganizationId,
             mobility, allowance, Foot.PlacementMode, Foot.Origin);
         var state = new CampaignElementStateV5(Foot.ElementId, from, CampaignElementReserveStatus.None,
             new CampaignElementOperationalStateV5(1, 1, used, 0, null, null), []);
         var world = new CampaignWorldSnapshotV6(6, [state], [], []);
-        return CampaignElementMovedV3Factory.CalculateMovement(world, Board, content, state, Edge(from, to),
-            Board.Locations.Single(location => location.LocationId == to), from, to);
+        return CampaignElementMovedV3Factory.CalculateMovement(world, board, content, state,
+            Assert.IsType<ContentHexEdge>(CampaignElementMovedV3Factory.FindEdge(board, from, to)),
+            board.Locations.Single(location => location.LocationId == to), from, to);
     }
 
     private static ContentHexEdge Edge(string from, string to) => Assert.IsType<ContentHexEdge>(
