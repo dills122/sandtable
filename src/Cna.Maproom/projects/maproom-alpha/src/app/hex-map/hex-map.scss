@@ -1,0 +1,151 @@
+:host {
+  display: block;
+  max-width: 58rem;
+  margin-inline: auto;
+}
+.controls,
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+button {
+  color: #17272c;
+  background: #fff9e8;
+  border: 1px solid #526268;
+  padding: 0.4rem 0.6rem;
+  border-radius: 3px;
+}
+button:disabled {
+  opacity: 0.55;
+}
+button:focus-visible,
+.board:focus-visible {
+  outline: 3px solid var(--color-focus, #155c81);
+  outline-offset: 2px;
+}
+.legend span {
+  border-bottom: 3px solid #85734f;
+  padding-inline: 0.25rem;
+}
+.clear-key {
+  background: #ddd5b9;
+  color: #17272c;
+}
+.desert-key {
+  background: #f2dfb4;
+  color: #17272c;
+}
+.legend .ridge-key {
+  border-color: #754127;
+}
+.legend .track-key {
+  border-color: #476a38;
+  border-bottom-style: dashed;
+}
+.legend .road-key {
+  border-color: #536579;
+}
+.legend .destination-key {
+  border-color: #17684c;
+}
+.board {
+  overflow: clip;
+  position: relative;
+  background: #faf4e6;
+  border: 1px solid #85734f;
+  touch-action: pan-y;
+  user-select: none;
+}
+.board.zoomed {
+  touch-action: none;
+  cursor: grab;
+}
+.scene {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+}
+svg,
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hex {
+  fill: #ddd5b9;
+  stroke: #85734f;
+  stroke-width: 1;
+}
+.hex.desert {
+  fill: #f2dfb4;
+}
+.ridge {
+  stroke: #754127;
+  stroke-width: 5;
+}
+.track {
+  stroke: #476a38;
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+}
+.road {
+  stroke: #536579;
+  stroke-width: 3;
+}
+.highlights {
+  pointer-events: none;
+}
+.offer {
+  fill: #8dbe89;
+  fill-opacity: 0.65;
+  stroke: #17684c;
+  stroke-width: 4;
+}
+.active {
+  fill: none;
+  stroke: #155c81;
+  stroke-width: 3;
+}
+.marker,
+fa-unit-counter,
+.destination {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.marker {
+  color: #144d67;
+  font-size: clamp(0.5rem, 1.2vw, 0.8rem);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+fa-unit-counter {
+  transform: translate(-50%, -50%) scale(0.75);
+}
+.destination {
+  background: #e1f4d9;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tooltip {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  background: #17272c;
+  color: white;
+  padding: 0.3rem 0.5rem;
+  pointer-events: none;
+}
+@media (max-width: 45rem) {
+  fa-unit-counter {
+    transform: translate(-50%, -50%) scale(0.48);
+  }
+  .destination {
+    padding: 0.15rem;
+    font-size: 0.65rem;
+  }
+}

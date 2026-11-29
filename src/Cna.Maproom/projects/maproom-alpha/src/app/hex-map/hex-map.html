@@ -1,0 +1,139 @@
+<div class="controls" role="group" aria-label="Hex map camera">
+  <button type="button" (click)="camera.fitMap()">Fit map</button>
+  <button
+    type="button"
+    aria-label="Zoom out"
+    (click)="camera.zoomBy(-0.25)"
+    [disabled]="camera.zoom() <= 1"
+  >
+    −
+  </button>
+  <span>{{ camera.zoom() * 100 }}%</span>
+  <button
+    type="button"
+    aria-label="Zoom in"
+    (click)="camera.zoomBy(0.25)"
+    [disabled]="camera.zoom() >= 2"
+  >
+    +
+  </button>
+</div>
+<p class="legend">
+  <span class="clear-key">Clear</span>
+  <span class="desert-key">Desert</span>
+  <span class="ridge-key">Ridge</span>
+  <span class="track-key">Track</span>
+  <span class="road-key">Road</span>
+  <span>◆ Well</span>
+  <span class="destination-key">Offered destination (CP)</span>
+</p>
+<p>
+  Tab to counters and offers, or focus the board and use arrow keys to explore; Enter chooses. Drag
+  to pan when zoomed.
+</p>
+<div
+  class="board"
+  role="region"
+  aria-label="Hex map board"
+  tabindex="0"
+  [style.aspect-ratio]="geometry().width + ' / ' + geometry().height"
+  [class.zoomed]="camera.zoom() > 1"
+  (click)="clickBoard($event)"
+  (keydown)="keyBoard($event)"
+  (pointerdown)="pointerDown($event)"
+  (pointermove)="pointerMove($event)"
+  (pointerup)="pointerEnd()"
+  (pointercancel)="pointerEnd()"
+  (lostpointercapture)="pointerEnd()"
+  (pointerleave)="hoveredId.set(null); pointerEnd()"
+>
+  <div #scene class="scene" [style.transform]="camera.transform()">
+    @if (large()) {
+      <canvas #terrainCanvas aria-hidden="true"></canvas>
+    } @else {
+      <svg aria-hidden="true" [attr.viewBox]="'0 0 ' + geometry().width + ' ' + geometry().height">
+        @for (cell of geometry().cells; track cell.id) {
+          <polygon
+            class="hex"
+            [class.desert]="cell.terrain === 'desert'"
+            [attr.points]="cell.points"
+            [attr.data-hex-id]="cell.id"
+          />
+        }
+        @for (edge of geometry().edges; track $index) {
+          <line
+            [attr.class]="edge.kind"
+            [attr.x1]="edge.a.x"
+            [attr.y1]="edge.a.y"
+            [attr.x2]="edge.b.x"
+            [attr.y2]="edge.b.y"
+          />
+        }
+      </svg>
+    }
+    <svg
+      class="highlights"
+      aria-hidden="true"
+      [attr.viewBox]="'0 0 ' + geometry().width + ' ' + geometry().height"
+    >
+      @for (destination of destinations(); track destination.cell.id) {
+        <polygon class="offer" [attr.points]="destination.cell.points" />
+      }
+      @if (active(); as cell) {
+        <polygon class="active" [attr.points]="cell.points" />
+      }
+    </svg>
+    @for (entry of markers(); track entry.marker.hexId) {
+      <span
+        class="marker"
+        [style.left.%]="left(entry.cell)"
+        [style.top.%]="top(entry.cell)"
+        [title]="entry.marker.label"
+        >◆ {{ entry.marker.label }}</span
+      >
+    }
+    @for (entry of units(); track entry.unit.id) {
+      <fa-unit-counter
+        [style.left.%]="left(entry.cell)"
+        [style.top.%]="top(entry.cell)"
+        [label]="unitLabel(entry.unit)"
+        [code]="entry.unit.label.split('-').at(-1) ?? entry.unit.label"
+        [selected]="selection()?.unit?.id === entry.unit.id"
+        [disabled]="entry.unit.side !== ownSide()"
+        (focusin)="reveal(entry.cell)"
+        (chosen)="select(entry.unit)"
+      />
+    }
+    @for (entry of destinations(); track entry.cell.id) {
+      <button
+        class="destination"
+        type="button"
+        [style.left.%]="left(entry.cell)"
+        [style.top.%]="top(entry.cell)"
+        [attr.aria-label]="destinationLabel(entry.offer)"
+        [title]="destinationLabel(entry.offer)"
+        (focus)="reveal(entry.cell)"
+        (click)="choose(entry.cell.id)"
+      >
+        {{ entry.offer.cpCost }} CP
+      </button>
+    }
+  </div>
+  @if (hovered(); as cell) {
+    <div class="tooltip" aria-hidden="true">{{ cell.id }} · {{ cell.terrain }}</div>
+  }
+</div>
+<p role="status">
+  {{ geometry().cells.length }} visible hexes · {{ units().length }} visible units ·
+  {{ destinations().length }} offered destinations. {{ status() }}
+</p>
+@if (selection(); as selected) {
+  <p>Selected: {{ unitLabel(selected.unit) }}</p>
+  @if (destinations().length) {
+    <ul>
+      @for (entry of destinations(); track entry.cell.id) {
+        <li>{{ destinationLabel(entry.offer) }}</li>
+      }
+    </ul>
+  }
+}
