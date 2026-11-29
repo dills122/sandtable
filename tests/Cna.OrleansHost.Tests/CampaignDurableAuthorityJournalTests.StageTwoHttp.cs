@@ -230,7 +230,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal("land.position.operation-1.first-player.reserve-designation", CampaignExercises.QueryCheckpoint(actualReserve).PositionId);
         if (observationCheck is not null)
             await observationCheck(outward, Other(holder), CampaignExercises.QueryCheckpoint(actualReserve), boundaryTurn.Value + 1);
-        Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(Other(holder), "land.stage-entry-reserve", "stage-entry-reserve", opening.Revision, opening.Refs[^1])).Status);
+        // Retain the original, unaccepted boundary for the archived replay evidence.
+        // A1 admits the owner submission; the waiting seat and stale revision still refuse.
+        Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(holder, "land.stage-entry-reserve", "stage-entry-reserve", opening.Revision, opening.Refs[^1])).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(Other(holder), "land.stage-entry-reserve", "stage-entry-reserve", opening.Revision + 1, opening.Refs[^1])).Status);
         Assert.Equal(CampaignExercises.QueryCheckpoint(actualReserve).StateVersion,
             CampaignExercises.QueryCheckpoint(fixture.Open(clock).ReadVerified(request.CampaignId)).StateVersion);
         Replay();

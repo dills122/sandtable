@@ -9,15 +9,21 @@ namespace Cna.OrleansHost.Tests;
 public sealed partial class CampaignDurableAuthorityJournalTests
 {
     [Theory]
-    [InlineData(1, 2UL)]
-    [InlineData(1, 3UL)]
-    [InlineData(12, 12345UL)]
-    public async Task FreshHttpCampaignCompletesSuccessorFirstMovement(int initialTurn, ulong seed)
+    [InlineData(1, 2UL, false)]
+    [InlineData(1, 3UL, false)]
+    [InlineData(12, 12345UL, false)]
+    [InlineData(1, 106UL, true)]
+    public async Task FreshHttpCampaignCompletesSuccessorFirstMovement(int initialTurn, ulong seed, bool raceToTheWells)
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
         var journal = fixture.Create(clock);
-        var template = TurnBoundaryRequest(initialTurn);
+        var template = raceToTheWells ? new CampaignCreationRequest(1, "campaign-turn-successor-wells",
+            Cna.Core.Rules.Cna1979Ruleset.Manifest.Hash, seed, "tp.race-to-the-wells.v1",
+            "sha256:d61102e6537885077a8a6a6914a2f08af13cec4b2b0b5ef69e5f68149834f518",
+            "rules-lab.content.race-to-the-wells.v1",
+            "sha256:c302d76fe7c024e9fe3c8b8bbf3c42fbf415a941af4df929b6f75cc392c3800e",
+            "race-to-the-wells") : TurnBoundaryRequest(initialTurn);
         var request = new CampaignCreationRequest(template.ContractVersion, template.CampaignId, template.RulesetHash,
             seed, template.SetupId, template.SetupHash, template.ContentPackId, template.ContentHash, template.ScenarioId);
         await using var outward = await OwnerHttpHarness.Start(journal, request.CampaignId);
@@ -92,8 +98,18 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.True(complete >= 0);
                 action = cut.Refs[complete];
             }
+            var successorOwnerStep = declarations == 4 && selected.Stage is "stage-entry-reserve" or "stage-entry-movement-completion";
+            if (successorOwnerStep)
+            {
+                var other = Assert.Single(seats, seat => seat.Audience != selected.Seat.Audience);
+                Assert.Equal(HttpStatusCode.Conflict, (await outward.OpeningResponse(other, selected.Key, selected.Stage)).Status);
+                Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(other, selected.Key, selected.ActionStage, cut.Revision, action)).Status);
+                Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision + 1, action)).Status);
+            }
             var (accepted, response) = await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action);
             Assert.True(accepted == HttpStatusCode.OK, $"{selected.Stage}: {accepted} {response}");
+            if (successorOwnerStep)
+                Assert.Equal((accepted, response), await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action));
             if (declarations == 4)
             {
                 var session = VerifyReplay();

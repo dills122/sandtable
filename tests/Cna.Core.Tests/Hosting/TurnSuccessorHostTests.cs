@@ -30,6 +30,7 @@ public sealed class TurnSuccessorHostTests
         session = Accept(CampaignHostAdapter.SubmitStageEntryReserve(session, Command(session, owner, complete)));
         Assert.Contains("stage-entry-movement-completion", CampaignOpenSeatCatalog.CandidatesFor(session).Stages);
         var moved = false;
+        var refused = 0;
         foreach (var elementId in CampaignOpenSeatCatalog.OwnedElementIds(session, owner))
         {
             CampaignHostCycleControlOwnerDraft movement;
@@ -38,15 +39,25 @@ public sealed class TurnSuccessorHostTests
             foreach (var action in movement.PrivateActionIds)
             {
                 var result = CampaignHostAdapter.SubmitStageEntryMovement(session, Command(session, owner, action), elementId);
-                if (!result.IsAccepted) continue;
+                if (!result.IsAccepted)
+                {
+                    Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, result.RejectionReason);
+                    refused++;
+                    continue;
+                }
                 session = Accept(result);
-                Assert.IsType<CampaignNativeSecondMoveV44>(session.CurrentHistory[^1]);
+                var move = Assert.IsType<CampaignNativeSecondMoveV44>(session.CurrentHistory[^1]);
+                Assert.Equal(move.DestinationLocationId, CampaignHostObservation.Query(session, owner).OwnElements
+                    .Single(element => element.ElementId == move.ElementId).CurrentLocationId);
+                Assert.DoesNotContain(CampaignHostObservation.Query(session, other).OwnElements,
+                    element => element.ElementId == move.ElementId);
                 moved = true;
                 break;
             }
             if (moved) break;
         }
         Assert.Equal(expectMove, moved);
+        TestContext.Current.TestOutputHelper?.WriteLine($"GT{initialTurn}, seed {seed}: accepted move={moved}, unsupported offers={refused}");
         var draft = CampaignHostAdapter.QueryStageEntryMovementCompletionOwnerDraft(session, owner);
         Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryMovementCompletionOwnerDraft(session, other));
         session = Accept(CampaignHostAdapter.SubmitStageEntryMovementCompletion(session,
