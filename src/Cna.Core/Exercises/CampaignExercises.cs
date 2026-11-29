@@ -4074,7 +4074,7 @@ public static partial class CampaignExercises
         ExerciseSession session, Cna.Core.Rules.LandSide side, string actingElementId)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.Pending is not null || HasAdvancedCombatSelection(session))
+        if (session.PendingCheckpoint is not null || HasAdvancedCombatSelection(session))
             throw new InvalidOperationException("Legacy Movement is not open at this authority cut.");
         return CampaignContactOwnerMovementCut.Project(session.CurrentSnapshot, session.Context,
             session.CurrentContacts, side, actingElementId);
@@ -4687,7 +4687,7 @@ public static partial class CampaignExercises
         // would otherwise answer for the wrong stage.
         if (IsStageThreeCombatUnwired(session) && session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown) is null)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
-        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve) is not null && session.Pending is not ThirdStageSecondBreakdownPending)
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve) is not null && session.PendingCheckpoint?.Key is not { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown })
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
         // #394 extra-2: this method now also serves the second side's first
         // Combat decision after their own Breakdown (V46) completes -- gated
@@ -4928,7 +4928,7 @@ public static partial class CampaignExercises
                 throw new InvalidOperationException("Combat selection Breakdown does not match current authority.");
             return (CampaignSelectionTimeoutEvidenceV38.Digest(breakdown.SerializeCanonical()), breakdown.StateVersion);
         }
-        if (session.Pending is not null)
+        if (session.PendingCheckpoint is not null)
             throw new InvalidOperationException("No pending Combat selection.");
         var timeout = CreateSelectionTimeout(session, CampaignSelectionTimeoutEvidenceV38.NoTimingConfigurationHash,
             -1, -1, -1, null, "selection-unavailable", legacyInitiativeOwner);
@@ -4939,24 +4939,24 @@ public static partial class CampaignExercises
 
     // Resolve only the current retained Breakdown occurrence. Earlier cuts are never reset.
     private static CampaignNativeSecondBreakdownV46? PendingSelectionBreakdown(ExerciseSession session) =>
-        session.Pending switch
+        session.PendingCheckpoint?.Key switch
         {
-            ThirdStageSecondBreakdownPending => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown),
-            ThirdStageBreakdownPending => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown),
-            StageEntrySecondBreakdownPending => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown),
-            StageEntryBreakdownPending => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown),
-            SecondBreakdownPending => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown),
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Breakdown),
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Breakdown),
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown),
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown),
+            { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown } => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.Second, CheckpointMechanic.Breakdown),
             _ => null,
         };
 
     private static (CampaignWorldSnapshotV6 World, LandSequencePosition Position)
-        QueryPendingSelectionWorldAndPosition(ExerciseSession session) => session.Pending switch
+        QueryPendingSelectionWorldAndPosition(ExerciseSession session) => session.PendingCheckpoint?.Key switch
         {
-            ThirdStageSecondBreakdownPending => QueryThirdStageSecondCombatWorldAndPosition(session),
-            ThirdStageBreakdownPending => QueryThirdStageCombatWorldAndPosition(session),
-            StageEntrySecondBreakdownPending => QueryStageEntrySecondCombatWorldAndPosition(session),
-            StageEntryBreakdownPending => QueryStageEntryCombatWorldAndPosition(session),
-            SecondBreakdownPending => QuerySecondCombatWorldAndPosition(session),
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown } => QueryThirdStageSecondCombatWorldAndPosition(session),
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Breakdown } => QueryThirdStageCombatWorldAndPosition(session),
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown } => QueryStageEntrySecondCombatWorldAndPosition(session),
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown } => QueryStageEntryCombatWorldAndPosition(session),
+            { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown } => QuerySecondCombatWorldAndPosition(session),
             _ => throw new InvalidOperationException("No pending native Breakdown selection."),
         };
 
@@ -5017,13 +5017,13 @@ public static partial class CampaignExercises
                 var secondSelected = new CampaignNativeSecondCombatDecisionStateV47(session.CurrentSnapshot,
                     secondWorld, ExerciseSession.LatestCursor(session.CurrentSnapshot.RandomState, session.CurrentHistory), secondTimeout);
                 var secondContacts = session.CurrentContacts.AdvanceSecondCombatSelection(secondTimeout);
-                var secondNext = session.Pending switch
+                var secondNext = session.PendingCheckpoint?.Key switch
                 {
-                    ThirdStageSecondBreakdownPending => session.WithThirdStageSecondCombatSelection(secondSelected, secondContacts),
-                    ThirdStageBreakdownPending => session.WithThirdStageCombatSelection(secondSelected, secondContacts),
-                    StageEntrySecondBreakdownPending => session.WithStageEntrySecondCombatSelection(secondSelected, secondContacts),
-                    StageEntryBreakdownPending => session.WithStageEntryCombatSelection(secondSelected, secondContacts),
-                    SecondBreakdownPending => session.WithSecondCombatSelection(secondSelected, secondContacts),
+                    { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown } => session.WithThirdStageSecondCombatSelection(secondSelected, secondContacts),
+                    { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Breakdown } => session.WithThirdStageCombatSelection(secondSelected, secondContacts),
+                    { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown } => session.WithStageEntrySecondCombatSelection(secondSelected, secondContacts),
+                    { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown } => session.WithStageEntryCombatSelection(secondSelected, secondContacts),
+                    { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown } => session.WithSecondCombatSelection(secondSelected, secondContacts),
                     _ => throw new InvalidOperationException("No pending native Breakdown selection."),
                 };
                 var secondBytes = secondTimeout.SerializeCanonical();
@@ -5033,7 +5033,7 @@ public static partial class CampaignExercises
                 return ExerciseStepResult.Accepted(secondNext,
                     new ExerciseStepEvidence(secondReceipt, secondBytes, secondBytes));
             }
-            if (session.Pending is not null)
+            if (session.PendingCheckpoint is not null)
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
             var timeout = CreateSelectionTimeout(session, configuration?.Hash ?? CampaignSelectionTimeoutEvidenceV38.NoTimingConfigurationHash,
                 openedAtUnixMilliseconds, deadlineUnixMilliseconds, highWaterUnixMilliseconds, cancelledAtUnixMilliseconds, reason,

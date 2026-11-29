@@ -1133,10 +1133,10 @@ public static class CampaignHostAdapter
 
     /// <summary>System-only structural continuation of an accepted voluntary finish.</summary>
     public static ExerciseStepResult CompleteNativeCombatNoAttack(ExerciseSession session) =>
-        session.Pending switch
+        session.PendingCheckpoint?.Key switch
         {
-            StageEntryCombatSelectionPending => CampaignExercises.CompleteStageEntryCombatNoAttack(session),
-            ThirdStageCombatSelectionPending => CampaignExercises.CompleteThirdStageCombatNoAttack(session),
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteStageEntryCombatNoAttack(session),
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteThirdStageCombatNoAttack(session),
             _ => CampaignExercises.CompleteNativeCombatNoAttack(session),
         };
 
@@ -1146,10 +1146,10 @@ public static class CampaignHostAdapter
     /// <see cref="CampaignExercises.CompleteSecondCombatNoAttack"/>'s remarks.
     /// </summary>
     public static ExerciseStepResult CompleteSecondCombatNoAttack(ExerciseSession session) =>
-        session.Pending switch
+        session.PendingCheckpoint?.Key switch
         {
-            StageEntrySecondCombatSelectionPending => CampaignExercises.CompleteStageEntrySecondCombatNoAttack(session),
-            ThirdStageSecondCombatSelectionPending => CampaignExercises.CompleteThirdStageSecondCombatNoAttack(session),
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteStageEntrySecondCombatNoAttack(session),
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteThirdStageSecondCombatNoAttack(session),
             _ => CampaignExercises.CompleteSecondCombatNoAttack(session),
         };
 
@@ -1187,13 +1187,15 @@ public static class CampaignHostAdapter
         CampaignNativeCombatRbaCancellationV33.NoTimingConfigurationHash;
 
     private static CampaignNativeRepeatAssaultRuntime? CurrentOccurrenceAssault(ExerciseSession? session) =>
-        session?.Pending switch
+        session?.PendingCheckpoint?.Key switch
         {
-            SecondCombatSelectionPending or SecondAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault),
-            StageEntryCombatSelectionPending or StageEntryAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
-            StageEntrySecondCombatSelectionPending or StageEntrySecondAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault),
-            ThirdStageCombatSelectionPending or ThirdStageAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault),
-            ThirdStageSecondCombatSelectionPending or ThirdStageSecondAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault),
+            {
+                Occurrence: CheckpointOccurrence.Second or CheckpointOccurrence.StageEntry
+                    or CheckpointOccurrence.StageEntrySecond or CheckpointOccurrence.ThirdStage
+                    or CheckpointOccurrence.ThirdStageSecond,
+                Mechanic: CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
+            } key =>
+                session.RetainedState<CampaignNativeRepeatAssaultRuntime>(key.Occurrence, CheckpointMechanic.Assault),
             null => session?.CurrentRepeatAssault,
             _ => null,
         };
@@ -1209,7 +1211,7 @@ public static class CampaignHostAdapter
             return (repeated.Selection.Decision.ActionId,
                 "sha256:" + Convert.ToHexStringLower(
                     System.Security.Cryptography.SHA256.HashData(repeatedBarrage.SerializeCanonical())));
-        if (session.Pending is not null || CurrentOccurrenceAssault(session) is not null
+        if (session.PendingCheckpoint is not null || CurrentOccurrenceAssault(session) is not null
             || session.CurrentCombatDecision is not { } selected
             || session.CurrentCombatBarrage is not { } barrage
             || session.CurrentCombatRetreatDecline is not null
@@ -1225,7 +1227,7 @@ public static class CampaignHostAdapter
         CampaignExercises.CanCompleteNativeCombatForceAssignment(session);
 
     public static bool IsInitialNativeCombatForceRound(ExerciseSession session) =>
-        session.Pending is null && CurrentOccurrenceAssault(session) is null && session.CurrentPostRepeat is null
+        session.PendingCheckpoint is null && CurrentOccurrenceAssault(session) is null && session.CurrentPostRepeat is null
         && session.CurrentCombatRetreatDecline is not null
         && session.CurrentCombatForceCompletion is null
         && session.CurrentCombatForceCancellation is null;
@@ -1262,7 +1264,7 @@ public static class CampaignHostAdapter
         CampaignExercises.CompleteNoPostResultRetreat(session);
 
     public static bool IsNativeCombatNoPostResultRetreat(ExerciseSession session) =>
-        (session.Pending is null && session.CurrentCombatAssaultResult is { Facts.RequiredRetreat: 0 }
+        (session.PendingCheckpoint is null && session.CurrentCombatAssaultResult is { Facts.RequiredRetreat: 0 }
             && session.CurrentCombatPostResultRetreat is null)
         || CurrentOccurrenceAssault(session) is
         {
@@ -1270,7 +1272,7 @@ public static class CampaignHostAdapter
         };
 
     public static bool IsNativeCombatForcePrepared(ExerciseSession session) =>
-        (session.Pending is null && session.CurrentCombatForceSeals.Count == 2
+        (session.PendingCheckpoint is null && session.CurrentCombatForceSeals.Count == 2
             && session.CurrentCombatForceCompletion is null)
         || CurrentOccurrenceAssault(session) is
         {
@@ -1283,21 +1285,21 @@ public static class CampaignHostAdapter
     // match live contact authority. In all other occurrences, only the
     // selection arm owns an accepted selection awaiting continuation.
     private static string? CurrentFirstSideCombatChoice(ExerciseSession session) =>
-        session.Pending switch
+        session.PendingCheckpoint?.Key switch
         {
-            StageEntryCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            ThirdStageCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)!.Decision.Choice,
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!.Decision.Choice,
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)!.Decision.Choice,
             null when session.CurrentCombatDecision is { } selection
                 && selection.StateVersion == session.CurrentContacts.AuthorityVersion => selection.Decision.Choice,
             _ => null,
         };
 
     private static string? CurrentSecondSideCombatChoice(ExerciseSession session) =>
-        session.Pending switch
+        session.PendingCheckpoint?.Key switch
         {
-            SecondCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            StageEntrySecondCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            ThirdStageSecondCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)!.Decision.Choice,
+            { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!.Decision.Choice,
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)!.Decision.Choice,
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)!.Decision.Choice,
             _ => null,
         };
 
@@ -1312,20 +1314,20 @@ public static class CampaignHostAdapter
 
     /// <summary>
     /// W4: the occurrence slot a Combat Selection (or its V48 timeout) currently belongs to,
-    /// derived only from the live <see cref="ExerciseSession.Pending"/> subtype and the
+    /// derived only from the live <see cref="ExerciseSession.PendingCheckpoint"/> key and the
     /// checkpoint position, never from retained Stage 1 fields. Null when no native
     /// first/second-side selection occurrence is current (for example a repeat cycle).
     /// </summary>
     public static CampaignCombatSelectionSlot? QueryCombatSelectionSlot(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return session.Pending switch
+        return session.PendingCheckpoint?.Key switch
         {
-            SecondBreakdownPending or SecondCombatSelectionPending => CampaignCombatSelectionSlot.StageOneSecond,
-            StageEntryBreakdownPending or StageEntryCombatSelectionPending => CampaignCombatSelectionSlot.StageTwoFirst,
-            StageEntrySecondBreakdownPending or StageEntrySecondCombatSelectionPending => CampaignCombatSelectionSlot.StageTwoSecond,
-            ThirdStageBreakdownPending or ThirdStageCombatSelectionPending => CampaignCombatSelectionSlot.StageThreeFirst,
-            ThirdStageSecondBreakdownPending or ThirdStageSecondCombatSelectionPending => CampaignCombatSelectionSlot.StageThreeSecond,
+            { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageOneSecond,
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoFirst,
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoSecond,
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageThreeFirst,
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageThreeSecond,
             null when CampaignExercises.QueryCheckpoint(session).PositionId.StartsWith(
                 "land.position.operation-1.", StringComparison.Ordinal) => CampaignCombatSelectionSlot.StageOneFirst,
             _ => null,
@@ -1333,9 +1335,9 @@ public static class CampaignHostAdapter
     }
 
     public static bool IsSecondSideCombatPending(ExerciseSession session) =>
-        session.Pending is SecondBreakdownPending or SecondCombatSelectionPending
-            or StageEntrySecondBreakdownPending or StageEntrySecondCombatSelectionPending
-            or ThirdStageSecondBreakdownPending or ThirdStageSecondCombatSelectionPending;
+        session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection }
+            or { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection }
+            or { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection };
 
     public static bool IsNativeCombatSelectedAssault(ExerciseSession session) =>
         CurrentFirstSideCombatChoice(session) == "select-contact-assault";
@@ -1362,14 +1364,14 @@ public static class CampaignHostAdapter
     // unrelated Combat's initial Selection timeout is never misrouted to
     // CompleteNativeRepeatCombatNoAttack.
     public static bool IsNativeRepeatCombatNoAttackPending(ExerciseSession session) =>
-        session.Pending is null
+        session.PendingCheckpoint is null
         && (session.CurrentPostRepeat?.Selection
             ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "finish-combat-without-attack"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
 
     public static bool IsNativeRepeatCombatSelectedAssault(ExerciseSession session) =>
-        session.Pending is null
+        session.PendingCheckpoint is null
         && (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "select-contact-assault"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
@@ -1388,7 +1390,7 @@ public static class CampaignHostAdapter
                 "sha256:" + Convert.ToHexStringLower(
                     System.Security.Cryptography.SHA256.HashData(
                         repeatedDecline.SerializeCanonical())));
-        if (session.Pending is not null || CurrentOccurrenceAssault(session) is not null
+        if (session.PendingCheckpoint is not null || CurrentOccurrenceAssault(session) is not null
             || session.CurrentCombatDecision is not { } selected
             || session.CurrentCombatRetreatDecline is not { } decline
             || session.CurrentCombatForceCompletion is not null
@@ -1402,21 +1404,21 @@ public static class CampaignHostAdapter
     // Slot-scoped: the predecessor's own occurrence decides which retained fields prove the
     // completion, so a stale Stage 1 field can neither satisfy nor block a later-stage check.
     private static bool CurrentFirstSideNoAttackCompleted(ExerciseSession predecessor, ExerciseSession? successor) =>
-        successor is not null && predecessor.Pending switch
+        successor is not null && predecessor.PendingCheckpoint?.Key switch
         {
-            StageEntryCombatSelectionPending => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not null
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not null
                 && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack) is not null,
-            ThirdStageCombatSelectionPending => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection) is not null
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection) is not null
                 && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.NoAttack) is not null,
             _ => predecessor.CurrentCombatDecision is not null && successor.CurrentNoAttackCompletion is not null,
         };
 
     private static bool CurrentSecondSideNoAttackCompleted(ExerciseSession predecessor, ExerciseSession? successor) =>
-        successor is not null && predecessor.Pending switch
+        successor is not null && predecessor.PendingCheckpoint?.Key switch
         {
-            StageEntrySecondCombatSelectionPending => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection) is not null
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection) is not null
                 && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack) is not null,
-            ThirdStageSecondCombatSelectionPending => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection) is not null
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection) is not null
                 && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.NoAttack) is not null,
             _ => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not null
                 && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack) is not null,
@@ -1481,7 +1483,7 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { Barrage: null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Barrage is null
-                : predecessor.Pending is not null || predecessor.CurrentCombatDecision is null
+                : predecessor.PendingCheckpoint is not null || predecessor.CurrentCombatDecision is null
                     || accepted.SuccessorSession?.CurrentCombatBarrage is null))
             throw new ArgumentException("Accepted Barrage completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
@@ -1497,7 +1499,7 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted ||
             (CurrentOccurrenceAssault(predecessor) is { Seals.Count: 2 }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.ForceCompletion is null
-                : predecessor.Pending is not null || predecessor.CurrentCombatForceSeals.Count != 2
+                : predecessor.PendingCheckpoint is not null || predecessor.CurrentCombatForceSeals.Count != 2
                     || accepted.SuccessorSession?.CurrentCombatForceCompletion is null))
             throw new ArgumentException("Accepted Force completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
@@ -1514,7 +1516,7 @@ public static class CampaignHostAdapter
             || (CurrentOccurrenceAssault(predecessor) is { } repeated
                 ? repeated.Seals.Count > 1
                     || CurrentOccurrenceAssault(accepted.SuccessorSession)?.ForceCancellation is null
-                : predecessor.Pending is not null || predecessor.CurrentCombatForceSeals.Count > 1
+                : predecessor.PendingCheckpoint is not null || predecessor.CurrentCombatForceSeals.Count > 1
                     || accepted.SuccessorSession?.CurrentCombatForceCancellation is null))
             throw new ArgumentException("Accepted Force cancellation required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
@@ -1530,7 +1532,7 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted || accepted.Evidence is not { EventRecords.Count: 1 } evidence
             || (CurrentOccurrenceAssault(predecessor) is not null
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.RbaCancellation is null
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatRbaCancellation is null))
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatRbaCancellation is null))
             throw new ArgumentException("Accepted RBA cancellation required.", nameof(accepted));
         var cancellation = CampaignNativeCombatRbaCancellationV33.Deserialize(evidence.EventRecords[0]);
         var binding = QueryNativeCombatRbaRoundBinding(predecessor);
@@ -1554,7 +1556,7 @@ public static class CampaignHostAdapter
             (CurrentOccurrenceAssault(predecessor) is
         { ForceCompletion: not null } or { ForceCancellation: not null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.AntiArmor is null
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatAntiArmor is null))
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatAntiArmor is null))
             throw new ArgumentException("Accepted Anti Armor completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
         return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
@@ -1569,7 +1571,7 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { ForceCancellation: not null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.CancelledAssault is null
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatCancelledAssault is null))
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatCancelledAssault is null))
             throw new ArgumentException("Accepted cancelled assault completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
         return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
@@ -1584,7 +1586,7 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted ||
             (CurrentOccurrenceAssault(predecessor) is { AntiArmor: not null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Result is null
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatAssaultResult is null))
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatAssaultResult is null))
             throw new ArgumentException("Accepted native assault result required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
         return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
@@ -1600,7 +1602,7 @@ public static class CampaignHostAdapter
             || (CurrentOccurrenceAssault(predecessor) is { Result: not null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.PostResultRetreat
                     is not { Disposition: "not-required" }
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatPostResultRetreat
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatPostResultRetreat
                     is not { Disposition: "not-required" }))
             throw new ArgumentException("Accepted no-retreat completion required.",
                 nameof(accepted));
@@ -1783,7 +1785,7 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(session);
         var cut = CampaignExercises.QueryContactPostResultRetreatCut(session);
         var result = CurrentOccurrenceAssault(session) is { Result: not null, PostResultRetreat: null } repeat
-            ? repeat.Result : session.Pending is null && session.CurrentCombatAssaultResult is { } legacy
+            ? repeat.Result : session.PendingCheckpoint is null && session.CurrentCombatAssaultResult is { } legacy
                 ? legacy : throw new InvalidOperationException("No collecting Retreat round is available.");
         return ($"sha256:{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(result.SerializeCanonical()))}", result.StateVersion);
     }
@@ -1954,7 +1956,8 @@ public static class CampaignHostAdapter
     public static (string Kind, ExerciseStepResult Result)? TryCompleteStageEntrySystemStep(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.Pending is TurnBoundaryPending or ThirdStageSecondAssaultPending)
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
+            || session.PendingCheckpoint?.Key == new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
             return CampaignExercises.QueryCheckpoint(session).PositionId switch
             {
                 "land.position.end-of-turn" => (CampaignHostAcceptedStep.NativeEndOfTurnKind, CampaignExercises.CompleteEndOfTurn(session)),
@@ -1968,22 +1971,22 @@ public static class CampaignHostAdapter
                 "land.position.operation-1.commonwealth-fleet.repair" => (CampaignHostAcceptedStep.NativeTurnStartFleetRepairKind, CampaignExercises.CompleteTurnStartFleetRepair(session)),
                 _ => null,
             };
-        return session.Pending switch
+        return session.PendingCheckpoint?.Key switch
         {
-            InitiativeDeclarationPending => (CampaignHostAcceptedStep.NativeStageEntryWeatherKind, CampaignExercises.CompleteStageEntryWeather(session)),
-            StageEntryWeatherPending => (CampaignHostAcceptedStep.NativeStageEntryOrganizationKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryOrganization(session)),
-            NoObligationOrganizationPending => (CampaignHostAcceptedStep.NativeStageEntryNavalConvoyArrivalKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryNavalConvoyArrival(session)),
-            NoObligationNavalConvoyArrivalPending => (CampaignHostAcceptedStep.NativeStageEntryFleetAssignmentKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryFleetAssignment(session)),
-            NoObligationFleetAssignmentPending => (CampaignHostAcceptedStep.NativeStageEntryFleetRepairKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryFleetRepair(session)),
-            StageEntryMovementCompletionPending => (CampaignHostAcceptedStep.NativeStageEntryBreakdownKind, CampaignExercises.CompleteStageEntryBreakdown(session)),
-            StageEntrySecondMovementCompletionPending => (CampaignHostAcceptedStep.NativeStageEntrySecondBreakdownKind, CampaignExercises.CompleteStageEntrySecondBreakdown(session)),
-            ThirdStageInitiativeDeclarationPending => (CampaignHostAcceptedStep.NativeStageThreeWeatherKind, CampaignExercises.CompleteStageEntryWeather(session)),
-            ThirdStageWeatherPending => (CampaignHostAcceptedStep.NativeStageThreeOrganizationKind, CampaignStageThreePreambleAuthority.CompleteStageThreeOrganization(session)),
-            ThirdStageNoObligationOrganizationPending => (CampaignHostAcceptedStep.NativeStageThreeNavalConvoyArrivalKind, CampaignStageThreePreambleAuthority.CompleteStageThreeNavalConvoyArrival(session)),
-            ThirdStageNoObligationNavalConvoyArrivalPending => (CampaignHostAcceptedStep.NativeStageThreeFleetAssignmentKind, CampaignStageThreePreambleAuthority.CompleteStageThreeFleetAssignment(session)),
-            ThirdStageNoObligationFleetAssignmentPending => (CampaignHostAcceptedStep.NativeStageThreeFleetRepairKind, CampaignStageThreePreambleAuthority.CompleteStageThreeFleetRepair(session)),
-            ThirdStageMovementCompletionPending => (CampaignHostAcceptedStep.NativeStageThreeBreakdownKind, CampaignExercises.CompleteThirdStageBreakdown(session)),
-            ThirdStageSecondMovementCompletionPending => (CampaignHostAcceptedStep.NativeStageThreeSecondBreakdownKind, CampaignExercises.CompleteThirdStageSecondBreakdown(session)),
+            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration } => (CampaignHostAcceptedStep.NativeStageEntryWeatherKind, CampaignExercises.CompleteStageEntryWeather(session)),
+            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Weather } => (CampaignHostAcceptedStep.NativeStageEntryOrganizationKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryOrganization(session)),
+            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.Organization } => (CampaignHostAcceptedStep.NativeStageEntryNavalConvoyArrivalKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryNavalConvoyArrival(session)),
+            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival } => (CampaignHostAcceptedStep.NativeStageEntryFleetAssignmentKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryFleetAssignment(session)),
+            { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.FleetAssignment } => (CampaignHostAcceptedStep.NativeStageEntryFleetRepairKind, CampaignStageEntryPreambleAuthority.CompleteStageEntryFleetRepair(session)),
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.MovementCompletion } => (CampaignHostAcceptedStep.NativeStageEntryBreakdownKind, CampaignExercises.CompleteStageEntryBreakdown(session)),
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.MovementCompletion } => (CampaignHostAcceptedStep.NativeStageEntrySecondBreakdownKind, CampaignExercises.CompleteStageEntrySecondBreakdown(session)),
+            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration } => (CampaignHostAcceptedStep.NativeStageThreeWeatherKind, CampaignExercises.CompleteStageEntryWeather(session)),
+            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Weather } => (CampaignHostAcceptedStep.NativeStageThreeOrganizationKind, CampaignStageThreePreambleAuthority.CompleteStageThreeOrganization(session)),
+            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.Organization } => (CampaignHostAcceptedStep.NativeStageThreeNavalConvoyArrivalKind, CampaignStageThreePreambleAuthority.CompleteStageThreeNavalConvoyArrival(session)),
+            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.NavalConvoyArrival } => (CampaignHostAcceptedStep.NativeStageThreeFleetAssignmentKind, CampaignStageThreePreambleAuthority.CompleteStageThreeFleetAssignment(session)),
+            { Occurrence: CheckpointOccurrence.Stage3Preamble, Mechanic: CheckpointMechanic.FleetAssignment } => (CampaignHostAcceptedStep.NativeStageThreeFleetRepairKind, CampaignStageThreePreambleAuthority.CompleteStageThreeFleetRepair(session)),
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.MovementCompletion } => (CampaignHostAcceptedStep.NativeStageThreeBreakdownKind, CampaignExercises.CompleteThirdStageBreakdown(session)),
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.MovementCompletion } => (CampaignHostAcceptedStep.NativeStageThreeSecondBreakdownKind, CampaignExercises.CompleteThirdStageSecondBreakdown(session)),
             _ => null,
         };
     }
@@ -2134,7 +2137,7 @@ public static class CampaignHostAdapter
         CreateStageEntryReserveOwnerDraft(ExerciseSession session, CampaignActionAudience audience)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var turnStart = session.Pending is TurnBoundaryPending;
+        var turnStart = session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary;
         var slot = turnStart ? (Stage: 1, Second: false) : StageEntrySlot(session, LandPhaseIds.ReserveDesignation);
         var side = audience switch
         {
@@ -2207,7 +2210,7 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.UnexpectedPosition);
         var action = cut.Actions.SingleOrDefault(value => value.ActionId == submission.ActionId);
         if (action is null) return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
-        if (session.Pending is TurnBoundaryPending)
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         var elementId = action is DesignateReserveAction designated ? designated.ElementId : null;
         return StageEntrySlot(session, LandPhaseIds.ReserveDesignation) switch
@@ -2332,7 +2335,7 @@ public static class CampaignHostAdapter
             throw new InvalidOperationException("Only the initiative holder may declare.");
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         (string CampaignId, long StateVersion, string NextPositionId) predecessor;
-        if (session.Pending is TurnBoundaryPending)
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
         {
             var phase = CampaignExercises.QueryTurnStartDeclarationSource(session);
             predecessor = (phase.CampaignId, phase.StateVersion, phase.NextPositionId);
@@ -2397,7 +2400,7 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.UnexpectedPosition);
         var action = cut.Actions.SingleOrDefault(value => value.ActionId == submission.ActionId);
         if (action is null) return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
-        if (session.Pending is TurnBoundaryPending)
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
             return CampaignExercises.SubmitStageOneDeclaration(session, submission.Audience,
                 submission.ActionId, action is ActFirstAction);
         return checkpoint.PositionId == "land.position.operation-3.initiative-declaration"
@@ -2800,7 +2803,7 @@ public static class CampaignHostAdapter
     }
 
     // Retained exception contract for an explicitly unsupported Reaction owner cut.
-    // Native windows are resolved through NativeReactionPending instead.
+    // Native windows are resolved through the NativeReaction key instead.
     public sealed class CampaignReactionWindowRuleNotImplementedException : InvalidOperationException
     {
         public CampaignReactionWindowRuleNotImplementedException(string message) : base(message) { }
@@ -2811,7 +2814,7 @@ public static class CampaignHostAdapter
     public static bool IsNativeReactionPending(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return session.Pending is NativeReactionPending;
+        return session.PendingCheckpoint?.Key.Mechanic == CheckpointMechanic.NativeReaction;
     }
 
     private static (CampaignHostCycleControlOwnerDraft Draft, CampaignActionCandidate[] Actions)
@@ -2969,7 +2972,7 @@ public static class CampaignHostAdapter
         };
         var release = CampaignExercises.QueryNativeReserveReleaseState(session);
         // Repeat movement is only wired for the legacy first-side occurrence.
-        if (session.Pending is not null)
+        if (session.PendingCheckpoint is not null)
             throw new InvalidOperationException("Repeated Movement is unavailable.");
         if ((session.CurrentPostRepeat?.Movement is not null
                 || session.CurrentPostRepeat is null
@@ -3128,7 +3131,7 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { Custody: not null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Successor is null
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatSuccessor is null))
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatSuccessor is null))
             throw new ArgumentException("Accepted Combat successor required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
@@ -3138,7 +3141,7 @@ public static class CampaignHostAdapter
     }
 
     public static bool IsNativeCombatNoCustody(ExerciseSession session) =>
-        (session.Pending is null && session.CurrentCombatSettlement is { PendingCaptives.Count: 0 }
+        (session.PendingCheckpoint is null && session.CurrentCombatSettlement is { PendingCaptives.Count: 0 }
             && session.CurrentCombatCustodyDisposition is null)
         || CurrentOccurrenceAssault(session) is
         {
@@ -3147,7 +3150,7 @@ public static class CampaignHostAdapter
         };
 
     public static bool IsNativeCombatCustodyPending(ExerciseSession session) =>
-        (session.Pending is null && session.CurrentCombatSettlement is { PendingCaptives.Count: > 0 }
+        (session.PendingCheckpoint is null && session.CurrentCombatSettlement is { PendingCaptives.Count: > 0 }
             && session.CurrentCombatCustodyDisposition is null)
         || CurrentOccurrenceAssault(session) is
         {
@@ -3183,7 +3186,7 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted ||
             (CurrentOccurrenceAssault(predecessor) is { PostResultRetreat: not null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Settlement is null
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatSettlement is null))
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatSettlement is null))
             throw new ArgumentException("Accepted native settlement required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
         return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
@@ -3199,7 +3202,7 @@ public static class CampaignHostAdapter
             || (CurrentOccurrenceAssault(predecessor) is { Settlement: not null }
                 ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Custody
                     is not { ChoiceKind: "not-required" }
-                : predecessor.Pending is not null || accepted.SuccessorSession?.CurrentCombatCustodyDisposition
+                : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatCustodyDisposition
                     is not { ChoiceKind: "not-required" }))
             throw new ArgumentException("Accepted no-custody completion required.",
                 nameof(accepted));

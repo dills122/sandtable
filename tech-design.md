@@ -24,8 +24,11 @@ Core chunks reuse existing tests and CI allocation without changing runtime boun
 
 The sequence executor in `Cna.Core/Exercises/Sequencing` derives the exercise's pending decision
 from accepted history and the ordered catalog cursor, including native Reaction and later-turn
-heads. `PendingFromCursor.DeriveKey` yields a typed occurrence/mechanic key, and
-`ExerciseSession.Pending` projects that key onto the existing in-memory decision types.
+heads. `PendingFromCursor.DeriveKey` yields a typed occurrence/mechanic key.
+`ExerciseSession.PendingCheckpoint` binds that key to its immediate retained predecessor;
+Host adapters, observation, open-seat discovery and Core preamble/selection consumers read
+this binding directly. The old `PendingDecision` projection remains only for compatibility tests
+until its removal in the follow-on slice.
 `QueryCheckpoint` and `ReconstructOne` select the same key; retained event/predecessor slots
 supply payloads and must bind the selected history. An open native Reaction cut owns the
 transition; its V44 trigger still replays the Movement payload, and a closed V60 resumes the
