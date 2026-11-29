@@ -176,8 +176,8 @@ public sealed class CampaignStageThreeFirstSideTests
         Assert.IsType<CampaignNativeSecondMovementCompletedV45>(f.AfterMovementCompletion.CurrentHistory[^1]);
         Assert.IsType<CampaignNativeSecondBreakdownV46>(f.AfterBreakdown.CurrentHistory[^1]);
         // Stage 2's own slots are untouched by Stage 3 (no cross-stage field reuse).
-        Assert.Same(f.PreambleTerminal.CurrentStageEntryBreakdown, f.AfterBreakdown.CurrentStageEntryBreakdown);
-        Assert.Same(f.PreambleTerminal.CurrentStageEntrySecondBreakdown, f.AfterBreakdown.CurrentStageEntrySecondBreakdown);
+        Assert.Same(f.PreambleTerminal.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown), f.AfterBreakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown));
+        Assert.Same(f.PreambleTerminal.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown), f.AfterBreakdown.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown));
         Assert.Equal(f.PreambleTerminal.CurrentHistory.Count + 3, f.AfterBreakdown.CurrentHistory.Count);
         Assert.Equal(3, Cna1979LandSequenceV4.CreateTurn(f.AfterBreakdown.CurrentSnapshot.Setup.InitialGameTurn)
             .Single(value => value.PositionId == f.AfterBreakdown.CurrentThirdStageBreakdown!.PositionId).OperationStage);
@@ -296,9 +296,9 @@ public sealed class CampaignStageThreeFirstSideTests
         // crucially it is not the stale Stage 2 runtime. Every Tier-2 method reads CurrentThirdStageAssault directly.
         Assert.True(session.CurrentThirdStageAssault.IsSecondSideFinish);
         Assert.Null(session.CurrentRepeatAssault);
-        Assert.NotNull(session.CurrentStageEntrySecondAssault);
-        Assert.Same(f.PreambleTerminal.CurrentStageEntrySecondAssault, session.CurrentStageEntrySecondAssault);
-        Assert.Same(f.PreambleTerminal.CurrentStageEntryAssault, session.CurrentStageEntryAssault);
+        Assert.NotNull(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
+        Assert.Same(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
+        Assert.Same(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault), session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
         AssertPostDecisionEntryPointsClosed(session, f.FirstAudience);
         // The Stage 2 siblings never accept Stage 3 state, and nothing runs ahead of the No-Attack completion.
         Assert.False(CampaignExercises.CompleteStageEntryCombatNoAttack(session).IsAccepted);
@@ -342,8 +342,8 @@ public sealed class CampaignStageThreeFirstSideTests
         Assert.All(chain, session => Assert.Contains("operation-3",
             CampaignExercises.QueryCheckpoint(session).PositionId, StringComparison.Ordinal));
         // Stage 2's own slots and runtimes are unchanged by the whole Stage 3 chain.
-        Assert.Same(f.PreambleTerminal.CurrentStageEntryAssault, f.AfterPostCombatPasses.CurrentStageEntryAssault);
-        Assert.Same(f.PreambleTerminal.CurrentStageEntrySecondAssault, f.AfterPostCombatPasses.CurrentStageEntrySecondAssault);
+        Assert.Same(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault), f.AfterPostCombatPasses.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
+        Assert.Same(f.PreambleTerminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault), f.AfterPostCombatPasses.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
         Assert.Null(f.PreambleTerminal.CurrentThirdStageAssault);
         // Once Stage 3's own chain finished no runtime is active (never the stale Stage 2 one).
         Assert.Null(f.AfterPostCombatPasses.CurrentRepeatAssault);
@@ -622,7 +622,7 @@ public sealed class CampaignStageThreeFirstSideTests
             session = CloseOutStageEntrySide(session, otherAudience, Element(otherAudience), isSecondSide: true);
             var stageTwoTerminal = session;
 
-            var predecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+            var predecessor = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
             var thirdDeclared = CampaignNativeInitiativeDeclarationV49.Create(predecessor, holder, actFirst: true,
                 gameTurn, predecessor.StateVersion);
             session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, thirdDeclared,

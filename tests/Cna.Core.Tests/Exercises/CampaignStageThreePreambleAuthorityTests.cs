@@ -133,7 +133,7 @@ public sealed class CampaignStageThreePreambleAuthorityTests
             terminal, CampaignActionAudience.System, actionId, actFirst: true));
 
         var expected = CampaignNativeInitiativeDeclarationV49.Create(
-            terminal.CurrentStageEntrySecondAssault!.PostCombatPasses[^1], holder, actFirst: true,
+            terminal.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1], holder, actFirst: true,
             terminal.CurrentSnapshot.Setup.InitialGameTurn, terminal.CurrentContacts.AuthorityVersion);
         var result = CampaignStageThreePreambleAuthority.SubmitStageThreeInitiativeDeclaration(
             terminal, audience, actionId, actFirst: true);

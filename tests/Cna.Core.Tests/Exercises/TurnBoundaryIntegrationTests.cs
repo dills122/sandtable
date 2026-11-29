@@ -3,6 +3,7 @@ using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Content;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -175,8 +176,8 @@ public sealed class TurnBoundaryIntegrationTests
         var contacts = session.CurrentContacts.AppendNativeSecondMove(world, projected, candidate, session.Context);
         var detached = (stage, second) switch
         {
-            (2, false) => session.WithStageEntryMove(candidate, projected, contacts),
-            (2, true) => session.WithStageEntrySecondMove(candidate, projected, contacts),
+            (2, false) => session.WithStageEntryEvent(CheckpointOccurrence.StageEntry, candidate, contacts, projected),
+            (2, true) => session.WithStageEntryEvent(CheckpointOccurrence.StageEntrySecond, candidate, contacts, projected),
             (3, false) => session.WithThirdStageMove(candidate, projected, contacts),
             _ => session.WithThirdStageSecondMove(candidate, projected, contacts),
         };
@@ -213,7 +214,7 @@ public sealed class TurnBoundaryIntegrationTests
         foreach (var stage in new[] { 2, 3 })
         {
             var fresh = samples.Single(s => s.Label == $"op{stage}.first.reserve").Session;
-            var world = stage == 2 ? fresh.CurrentStageEntryReserveWorld! : fresh.CurrentThirdStageReserveWorld!;
+            var world = stage == 2 ? fresh.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)! : fresh.CurrentThirdStageReserveWorld!;
             Assert.All(world.Elements, element =>
             {
                 Assert.Equal(1, element.OperationalState.LedgerGameTurn);
@@ -227,12 +228,12 @@ public sealed class TurnBoundaryIntegrationTests
             var cut = stage == 2 ? CampaignExercises.QueryStageEntryMovementCut(fresh, reserve.Side, movement.ElementId)
                 : CampaignExercises.QueryThirdStageMovementCut(fresh, reserve.Side, movement.ElementId);
             Assert.NotEmpty(cut.MovementOffers);
-            var spent = stage == 2 ? move.CurrentStageEntryMoveWorld! : move.CurrentThirdStageMoveWorld!;
+            var spent = stage == 2 ? move.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)! : move.CurrentThirdStageMoveWorld!;
             var state = spent.Elements.Single(element => element.ElementId == movement.ElementId).OperationalState;
             Assert.Equal(stage, state.LedgerOperationStage);
             Assert.True(state.CapabilityPointsExpended > CapabilityPointAmount.Zero);
             var second = samples.Single(s => s.Label == $"op{stage}.second.reserve").Session;
-            var secondWorld = stage == 2 ? second.CurrentStageEntrySecondReserveWorld! : second.CurrentThirdStageSecondReserveWorld!;
+            var secondWorld = stage == 2 ? second.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)! : second.CurrentThirdStageSecondReserveWorld!;
             Assert.Equal(CampaignNativeSecondReserveV43.CurrentContractVersion,
                 Assert.IsType<CampaignNativeSecondReserveV43>(second.CurrentHistory[^1]).ContractVersion);
             Assert.Equal(state.CapabilityPointsExpended,

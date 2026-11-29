@@ -158,7 +158,7 @@ public sealed class PendingDecisionReconstructCoverageTests
 
     [Theory]
     [InlineData(nameof(SecondAssaultPending), "CurrentSecondAssault")]
-    [InlineData(nameof(StageEntryMovePending), nameof(ExerciseSession.CurrentStageEntryMove))]
+    [InlineData(nameof(StageEntryMovePending), "CurrentStageEntryMove")]
     [InlineData(nameof(ThirdStageSecondBreakdownPending), nameof(ExerciseSession.CurrentThirdStageSecondBreakdown))]
     public void MissingSelectedPayloadDoesNotChangePendingAndReconstructionFailsClosed(string typeName, string slot)
     {
@@ -194,13 +194,13 @@ internal static class SessionTamper
 
     internal static object? Get(ExerciseSession session, string property)
     {
-        if (RetainedSlotTestAccess.SecondSlot(property) is { } second)
+        if (RetainedSlotTestAccess.RuntimeSlot(property) is { } slotMember)
         {
-            var retained = session.RetainedEvents.Find(second.Key);
-            return second.Member switch
+            var retained = session.RetainedEvents.Find(slotMember.Key);
+            return slotMember.Member switch
             {
                 RetainedSlotTestAccess.Member.Predecessor => retained?.Predecessor,
-                RetainedSlotTestAccess.Member.World => session.RetainedWorld(second.Key.Occurrence, second.Key.Mechanic),
+                RetainedSlotTestAccess.Member.World => session.RetainedWorld(slotMember.Key.Occurrence, slotMember.Key.Mechanic),
                 RetainedSlotTestAccess.Member.State => retained?.State,
                 _ => retained?.Event,
             };
@@ -216,11 +216,11 @@ internal static class SessionTamper
 
     internal static void Set(ExerciseSession session, string property, object? value)
     {
-        if (RetainedSlotTestAccess.SecondSlot(property) is { } second)
+        if (RetainedSlotTestAccess.RuntimeSlot(property) is { } slotMember)
         {
-            var key = second.Key;
+            var key = slotMember.Key;
             var retained = session.RetainedEvents.Find(key) ?? new RetainedOccurrenceEvent(null, null);
-            if (second.Member == RetainedSlotTestAccess.Member.World && key.Mechanic == CheckpointMechanic.Move
+            if (slotMember.Member == RetainedSlotTestAccess.Member.World && key.Mechanic == CheckpointMechanic.Move
                 && retained.Predecessor is { } movePredecessor)
             {
                 var reactionKey = key with { Mechanic = CheckpointMechanic.NativeReaction };
@@ -228,7 +228,7 @@ internal static class SessionTamper
                     && reactionPredecessor.CurrentHistory.Count > movePredecessor.CurrentHistory.Count)
                     (key, retained) = (reactionKey, reaction);
             }
-            var replacement = second.Member switch
+            var replacement = slotMember.Member switch
             {
                 RetainedSlotTestAccess.Member.Predecessor => retained with { Predecessor = (ExerciseSession?)value },
                 RetainedSlotTestAccess.Member.World => retained with { World = (CampaignWorldSnapshotV6?)value },
@@ -455,7 +455,7 @@ internal static class PendingFixtures
         private void DriveThirdStagePreamble(ExerciseSession session, LandSide holder, int gameTurn,
             CampaignNativeWeatherDeterminationV50 stageTwoWeather)
         {
-            var realPredecessor = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+            var realPredecessor = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
             var declared = CampaignNativeInitiativeDeclarationV49.Create(
                 realPredecessor, holder, actFirst: false, gameTurn, realPredecessor.StateVersion);
             session = Cap(session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, declared,

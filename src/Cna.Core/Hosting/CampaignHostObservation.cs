@@ -153,11 +153,11 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
             ?? session.CurrentThirdStageSecondMoveWorld ?? session.CurrentThirdStageSecondReserveWorld
             ?? AssaultWorld(session.CurrentThirdStageAssault) ?? session.CurrentThirdStageCombatDecision?.World
             ?? session.CurrentThirdStageMoveWorld ?? session.CurrentThirdStageReserveWorld
-            ?? AssaultWorld(session.CurrentStageEntrySecondAssault)
-            ?? session.CurrentStageEntrySecondCombatDecision?.World
-            ?? session.CurrentStageEntrySecondMoveWorld ?? session.CurrentStageEntrySecondReserveWorld
-            ?? AssaultWorld(session.CurrentStageEntryAssault) ?? session.CurrentStageEntryCombatDecision?.World
-            ?? session.CurrentStageEntryMoveWorld ?? session.CurrentStageEntryReserveWorld
+            ?? AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault))
+            ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)?.World
+            ?? session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve)
+            ?? AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)) ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)?.World
+            ?? session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)
             ?? AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)) ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)?.World
             ?? session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Move) ?? session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)
             ?? AssaultWorld(session.CurrentPostRepeat?.ActiveAssault) ?? session.CurrentPostRepeat?.World

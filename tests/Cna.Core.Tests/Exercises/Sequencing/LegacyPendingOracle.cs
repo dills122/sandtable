@@ -73,24 +73,24 @@ internal static class LegacyPendingOracle
             return new ThirdStageWeatherPending(session.RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.Weather));
         if (session.CurrentThirdStageReserve is null && session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
             return new ThirdStageInitiativeDeclarationPending(session.RetainedPredecessor(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration));
-        if (session.CurrentStageEntrySecondAssault is { Events.Count: > 0 })
-            return new StageEntrySecondAssaultPending(session.StageEntrySecondAssaultPredecessor);
-        if (session.CurrentStageEntrySecondNoAttackCompletion is not null)
-            return new StageEntrySecondNoAttackPending(session.StageEntrySecondNoAttackPredecessor);
-        if (session.CurrentStageEntrySecondCombatDecision is not null)
-            return new StageEntrySecondCombatSelectionPending(session.StageEntrySecondCombatSelectionPredecessor);
-        if (session.CurrentStageEntrySecondBreakdown is not null)
-            return new StageEntrySecondBreakdownPending(session.StageEntrySecondBreakdownPredecessor);
-        if (session.CurrentStageEntrySecondMovementCompletion is not null)
-            return new StageEntrySecondMovementCompletionPending(session.StageEntrySecondMovementCompletionPredecessor);
-        if (session.CurrentStageEntrySecondMove is not null)
-            return new StageEntrySecondMovePending(session.StageEntrySecondMovePredecessor);
-        if (session.CurrentStageEntrySecondReserve is not null)
-            return new StageEntrySecondReservePending(session.StageEntrySecondReservePredecessor);
-        if (session.CurrentStageEntryAssault is { Events.Count: > 0 })
-            return new StageEntryAssaultPending(session.StageEntryAssaultPredecessor);
-        if (session.CurrentStageEntryNoAttackCompletion is not null)
-            return new StageEntryNoAttackPending(session.StageEntryNoAttackPredecessor);
+        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { Events.Count: > 0 })
+            return new StageEntrySecondAssaultPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault));
+        if (session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack) is not null)
+            return new StageEntrySecondNoAttackPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack));
+        if (session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection) is not null)
+            return new StageEntrySecondCombatSelectionPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection));
+        if (session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown) is not null)
+            return new StageEntrySecondBreakdownPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Breakdown));
+        if (session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion) is not null)
+            return new StageEntrySecondMovementCompletionPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.MovementCompletion));
+        if (session.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move) is not null)
+            return new StageEntrySecondMovePending(session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Move));
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve) is not null)
+            return new StageEntrySecondReservePending(session.RetainedPredecessor(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Reserve));
+        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { Events.Count: > 0 })
+            return new StageEntryAssaultPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault));
+        if (session.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack) is not null)
+            return new StageEntryNoAttackPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack));
         // See this property's remarks: guarded so a stale, never-reset
         // CurrentSecondAssault cannot intercept the chronologically later
         // preamble chain below (mirrors ReconstructOne's MTS-TASK-003 fix).
@@ -127,28 +127,28 @@ internal static class LegacyPendingOracle
         // chain. CurrentStageEntryReserve is this next group's own first
         // field, the same role CurrentInitiativeDeclaration itself plays as
         // guard for the group above.
-        if (session.CurrentStageEntryReserve is null && session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair) is not null)
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is null && session.RetainedEvent<CampaignNativeNoObligationFleetRepairV54>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair) is not null)
             return new NoObligationFleetRepairPending(session.RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetRepair));
-        if (session.CurrentStageEntryReserve is null && session.RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment) is not null)
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is null && session.RetainedEvent<CampaignNativeNoObligationFleetAssignmentV53>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment) is not null)
             return new NoObligationFleetAssignmentPending(session.RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.FleetAssignment));
-        if (session.CurrentStageEntryReserve is null && session.RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival) is not null)
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is null && session.RetainedEvent<CampaignNativeNoObligationNavalConvoyArrivalV52>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival) is not null)
             return new NoObligationNavalConvoyArrivalPending(session.RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.NavalConvoyArrival));
-        if (session.CurrentStageEntryReserve is null && session.RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization) is not null)
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is null && session.RetainedEvent<CampaignNativeNoObligationOrganizationV51>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization) is not null)
             return new NoObligationOrganizationPending(session.RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Organization));
-        if (session.CurrentStageEntryReserve is null && session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather) is not null)
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is null && session.RetainedEvent<CampaignNativeWeatherDeterminationV50>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather) is not null)
             return new StageEntryWeatherPending(session.RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather));
-        if (session.CurrentStageEntryReserve is null && session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is null && session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
             return new InitiativeDeclarationPending(session.RetainedPredecessor(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration));
-        if (session.CurrentStageEntryCombatDecision is not null)
-            return new StageEntryCombatSelectionPending(session.StageEntryCombatSelectionPredecessor);
-        if (session.CurrentStageEntryBreakdown is not null)
-            return new StageEntryBreakdownPending(session.StageEntryBreakdownPredecessor);
-        if (session.CurrentStageEntryMovementCompletion is not null)
-            return new StageEntryMovementCompletionPending(session.StageEntryMovementCompletionPredecessor);
-        if (session.CurrentStageEntryMove is not null)
-            return new StageEntryMovePending(session.StageEntryMovePredecessor);
-        if (session.CurrentStageEntryReserve is not null)
-            return new StageEntryReservePending(session.StageEntryReservePredecessor);
+        if (session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not null)
+            return new StageEntryCombatSelectionPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection));
+        if (session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown) is not null)
+            return new StageEntryBreakdownPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown));
+        if (session.RetainedEvent<CampaignNativeSecondMovementCompletedV45>(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion) is not null)
+            return new StageEntryMovementCompletionPending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion));
+        if (session.RetainedEvent<CampaignNativeSecondMoveV44>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move) is not null)
+            return new StageEntryMovePending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move));
+        if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is not null)
+            return new StageEntryReservePending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve));
         if (session.CurrentPostCombatPass is not null)
             return new PostCombatPassPending(session.PostCombatPassPredecessor);
         if (session.CurrentTruckConvoyPass is not null)

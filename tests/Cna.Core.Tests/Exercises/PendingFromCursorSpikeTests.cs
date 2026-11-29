@@ -305,7 +305,7 @@ public sealed class PendingFromCursorSpikeTests
 
         // Stage 3 preamble (retained by #570), same construction as
         // CampaignStageThreeEntryVerificationTests.
-        var terminal = session.CurrentStageEntrySecondAssault!.PostCombatPasses[^1];
+        var terminal = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)!.PostCombatPasses[^1];
         var declared3 = CampaignNativeInitiativeDeclarationV49.Create(terminal, holder, actFirst: false, gameTurn, terminal.StateVersion);
         session = session.WithPreambleEvent(CheckpointOccurrence.Stage3Preamble, declared3, session.CurrentContacts.AdvanceInitiativeDeclaration(declared3));
         Rec("op3.initiative-declaration", session);

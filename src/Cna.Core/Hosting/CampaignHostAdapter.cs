@@ -1190,8 +1190,8 @@ public static class CampaignHostAdapter
         session?.Pending switch
         {
             SecondCombatSelectionPending or SecondAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault),
-            StageEntryCombatSelectionPending or StageEntryAssaultPending => session.CurrentStageEntryAssault,
-            StageEntrySecondCombatSelectionPending or StageEntrySecondAssaultPending => session.CurrentStageEntrySecondAssault,
+            StageEntryCombatSelectionPending or StageEntryAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
+            StageEntrySecondCombatSelectionPending or StageEntrySecondAssaultPending => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault),
             ThirdStageCombatSelectionPending or ThirdStageAssaultPending => session.CurrentThirdStageAssault,
             ThirdStageSecondCombatSelectionPending or ThirdStageSecondAssaultPending => session.CurrentThirdStageSecondAssault,
             null => session?.CurrentRepeatAssault,
@@ -1285,7 +1285,7 @@ public static class CampaignHostAdapter
     private static string? CurrentFirstSideCombatChoice(ExerciseSession session) =>
         session.Pending switch
         {
-            StageEntryCombatSelectionPending => session.CurrentStageEntryCombatDecision!.Decision.Choice,
+            StageEntryCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!.Decision.Choice,
             ThirdStageCombatSelectionPending => session.CurrentThirdStageCombatDecision!.Decision.Choice,
             null when session.CurrentCombatDecision is { } selection
                 && selection.StateVersion == session.CurrentContacts.AuthorityVersion => selection.Decision.Choice,
@@ -1296,7 +1296,7 @@ public static class CampaignHostAdapter
         session.Pending switch
         {
             SecondCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            StageEntrySecondCombatSelectionPending => session.CurrentStageEntrySecondCombatDecision!.Decision.Choice,
+            StageEntrySecondCombatSelectionPending => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)!.Decision.Choice,
             ThirdStageSecondCombatSelectionPending => session.CurrentThirdStageSecondCombatDecision!.Decision.Choice,
             _ => null,
         };
@@ -1404,8 +1404,8 @@ public static class CampaignHostAdapter
     private static bool CurrentFirstSideNoAttackCompleted(ExerciseSession predecessor, ExerciseSession? successor) =>
         successor is not null && predecessor.Pending switch
         {
-            StageEntryCombatSelectionPending => predecessor.CurrentStageEntryCombatDecision is not null
-                && successor.CurrentStageEntryNoAttackCompletion is not null,
+            StageEntryCombatSelectionPending => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not null
+                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack) is not null,
             ThirdStageCombatSelectionPending => predecessor.CurrentThirdStageCombatDecision is not null
                 && successor.CurrentThirdStageNoAttackCompletion is not null,
             _ => predecessor.CurrentCombatDecision is not null && successor.CurrentNoAttackCompletion is not null,
@@ -1414,8 +1414,8 @@ public static class CampaignHostAdapter
     private static bool CurrentSecondSideNoAttackCompleted(ExerciseSession predecessor, ExerciseSession? successor) =>
         successor is not null && predecessor.Pending switch
         {
-            StageEntrySecondCombatSelectionPending => predecessor.CurrentStageEntrySecondCombatDecision is not null
-                && successor.CurrentStageEntrySecondNoAttackCompletion is not null,
+            StageEntrySecondCombatSelectionPending => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection) is not null
+                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack) is not null,
             ThirdStageSecondCombatSelectionPending => predecessor.CurrentThirdStageSecondCombatDecision is not null
                 && successor.CurrentThirdStageSecondNoAttackCompletion is not null,
             _ => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not null
