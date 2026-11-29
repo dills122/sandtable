@@ -32,8 +32,11 @@ internal static class CampaignNativeReactionActions
         var candidates = new List<CampaignActionCandidate>();
         foreach (var opportunity in unresolved)
             foreach (var option in cut.MoveOptions(opportunity))
+            {
+                if (cut.ProjectMove(opportunity, option).WouldOpenWindow) continue;
                 candidates.Add(new MoveReactingElementAction(windowId, opportunity.OpportunityId.Value,
                     option.OriginLocationId, option.DestinationLocationId, option.CostBreakdown));
+            }
         if (active is null)
         {
             if (anyOptions) candidates.Add(new DeclineReactionWindowAction(windowId));

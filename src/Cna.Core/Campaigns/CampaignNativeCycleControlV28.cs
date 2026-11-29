@@ -48,8 +48,8 @@ internal record CampaignNativeCycleControlV28(
         if (choice == CampaignNativeCycleControlChoiceV28.Repeat)
         {
             // Owner ruling 2026-11-21: the second acting side's Repeat edge is
-            // source-legal but not built this release. It stays offered and is
-            // refused explicitly, never silently dropped from the legal set.
+            // source-legal but not built this release. Discovery excludes it (#719),
+            // and direct requests remain explicitly refused.
             if (release.Position.ActorRole == LandActorRole.SecondActingSide)
                 throw new CampaignRuleNotImplementedException(
                     "The second acting side's Movement and Combat Repeat is not implemented.");

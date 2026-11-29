@@ -68,6 +68,31 @@ internal sealed record CampaignNativeReactionCut(string CampaignId, long Version
         ContentHexEdge edge, ContentHex destination) => CampaignReactingElementMovedV2Factory.CalculateAccounting(
             content, element, edge, destination, () => ApplicableWeather(destination.LocationId));
 
+    // #716: compute the same projected move and D6 refusal for discovery and event creation.
+    // MoveOptions stays source-legal (including unsupported moves) for V60 closure and replay.
+    internal (CampaignWorldSnapshotV6 World, CampaignMovementCost Cost, bool WouldOpenWindow) ProjectMove(
+        CampaignFrozenReactionOpportunity opportunity, ObservedReactionMoveOption option)
+    {
+        var elementId = opportunity.ReactingRepresentation.BoundElementIds.Single();
+        var element = World.Elements.Single(x => x.ElementId == elementId);
+        var representation = World.Representations.Single(x => x.RepresentationId == opportunity.ReactingRepresentation.RepresentationId);
+        var definition = Artifact.Definition.LegacyDefinition;
+        var content = definition.Elements.Single(x => x.ElementId == elementId);
+        var destinationLocationId = option.DestinationLocationId;
+        var edge = CampaignElementMovedV3Factory.FindEdge(definition, option.OriginLocationId, destinationLocationId)!;
+        var destination = definition.Locations.Single(x => x.LocationId == destinationLocationId);
+        var movement = CampaignElementMovedV3Factory.CalculateMovement(World, definition, content, element, edge,
+            destination, option.OriginLocationId, destinationLocationId);
+        var accounting = Accounting(content, element, edge, destination);
+        var moved = new CampaignMapRepresentationState(representation.RepresentationId, destinationLocationId,
+            representation.BindingKind, representation.BoundElementIds);
+        var projected = CampaignElementMovedV3Factory.ProjectMoveForAuthority(World, element, moved,
+            movement.ExpendedAfter, accounting, element.OperationalState.MovementEnded);
+        var wouldOpenWindow = CampaignElementMovedV3Factory.FindAdjacentCombatRepresentations(projected, Artifact,
+            Window.PhasingSide, destinationLocationId).Length != 0;
+        return (projected, movement.Cost, wouldOpenWindow);
+    }
+
     // Match the legacy weather mapping without changing the frozen V11 validator.
     private BreakdownWeatherKind ApplicableWeather(string locationId)
     {
