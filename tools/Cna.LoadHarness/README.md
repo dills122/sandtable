@@ -91,6 +91,19 @@ tracked in [#704](https://github.com/dills122/sandtable/issues/704). A diagnosti
 repeat preserved each decision fingerprint. This is a measured engine gap, not a
 harness success criterion; re-run after the engine fix.
 
+## Race to the Wells contact lab
+
+The additive `--race-to-the-wells-contact-lab` selector follows the same in-process, full-policy, Turn 2 Reserve gate and root-seed sequence as `--race-to-the-wells`; the two selectors are mutually exclusive. The new setup pre-places six counters at adjacent pass hexes with existing certified force-assignment profile facts to expose combat decisions earlier. Run a 40-seed sweep in four batches:
+
+```sh
+for seed in 100 110 120 130; do
+  dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll \
+    --race-to-the-wells-contact-lab --driver inproc --policy random-legal-full \
+    --until turn2-reserve --root-seed "$seed" --campaigns 10 --hot-pool 2 \
+    --output "/tmp/wells-contact-$seed"
+done
+```
+
 ## Full owner-action bot (Bot S1)
 
 ```sh

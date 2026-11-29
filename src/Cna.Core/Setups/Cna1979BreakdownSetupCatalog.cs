@@ -11,6 +11,7 @@ internal static class Cna1979BreakdownSetupCatalog
     public const string TruckSetupId = "rules-lab.breakdown.truck.v1";
     public const string ReactionSetupId = "rules-lab.breakdown.reaction.v1";
     internal const string RaceToTheWellsSetupId = "tp.race-to-the-wells.v1";
+    internal const string RaceToTheWellsContactLabSetupId = "tp.race-to-the-wells.contact-lab.v1";
 
     internal static CampaignOpeningPreamblePolicy TurnBoundaryPreamblePolicy { get; } = new(
         CampaignOpeningPreamblePolicy.LaterTurnContractVersion,
@@ -25,7 +26,9 @@ internal static class Cna1979BreakdownSetupCatalog
         setup.IsSynthetic && setup.OpeningPreamble == TurnBoundaryPreamblePolicy
         && (Cna1979BreakdownContentCatalog.TurnBoundaryArtifacts.Any(artifact => MatchesTurnBoundaryArtifact(setup, artifact))
             || (setup.Content.Pack.PackId == Cna1979BreakdownContentCatalog.RaceToTheWellsPackId
-                && MatchesTurnBoundaryArtifact(setup, Cna1979BreakdownContentCatalog.RaceToTheWellsArtifact)));
+                && MatchesTurnBoundaryArtifact(setup, Cna1979BreakdownContentCatalog.RaceToTheWellsArtifact))
+            || (setup.Content.Pack.PackId == Cna1979BreakdownContentCatalog.RaceToTheWellsContactLabPackId
+                && MatchesTurnBoundaryArtifact(setup, Cna1979BreakdownContentCatalog.RaceToTheWellsContactLabArtifact)));
 
     private static bool MatchesTurnBoundaryArtifact(CampaignSetupSnapshotV6 setup, ContentPackV6Artifact artifact) =>
         artifact.Identity == setup.Content.Pack && artifact.Definition.LegacyDefinition.Scenarios.Any(scenario =>
@@ -42,6 +45,10 @@ internal static class Cna1979BreakdownSetupCatalog
             .. Cna1979BreakdownContentCatalog.TurnBoundaryArtifacts.Select(CreateTurnBoundarySetup),
             CreateSetup(RaceToTheWellsSetupId, "Race to the Wells", Cna1979BreakdownContentCatalog.RaceToTheWellsArtifact,
                 "race-to-the-wells.v1", initiative: new ContestedInitiative(new AxisInitiativeSourceFacts(
+                    AxisInitiativeLocation.OffMapOrUnavailable, [AxisInitiativeLocation.QualifyingGameMap])),
+                openingPreamble: TurnBoundaryPreamblePolicy),
+            CreateSetup(RaceToTheWellsContactLabSetupId, "Race to the Wells: Contact Lab", Cna1979BreakdownContentCatalog.RaceToTheWellsContactLabArtifact,
+                "race-to-the-wells.contact-lab.v1", initiative: new ContestedInitiative(new AxisInitiativeSourceFacts(
                     AxisInitiativeLocation.OffMapOrUnavailable, [AxisInitiativeLocation.QualifyingGameMap])),
                 openingPreamble: TurnBoundaryPreamblePolicy),
         ]);

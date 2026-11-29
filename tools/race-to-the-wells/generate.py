@@ -8,6 +8,8 @@ from hashlib import sha256
 SOURCE = "sandtable-race-to-the-wells"
 PACK_ID = "rules-lab.content.race-to-the-wells.v1"
 SCENARIO_ID = "race-to-the-wells"
+CONTACT_LAB_PACK_ID = "rules-lab.content.race-to-the-wells.contact-lab.v1"
+CONTACT_LAB_SCENARIO_ID = "race-to-the-wells-contact-lab"
 OUTPUT = Path(__file__).resolve().parents[2] / "src/Cna.Core/Content/Fixtures" / f"{PACK_ID}.json"
 
 
@@ -160,15 +162,37 @@ def build_pack(config: ScenarioConfig) -> dict:
                            "initialPlacements": placements, "origin": origin(SCENARIO_ID)}]}
 
 
-def canonical_bytes(config: ScenarioConfig) -> bytes:
-    return json.dumps(build_pack(config), separators=(",", ":"), ensure_ascii=True).encode("ascii")
-
-
-
-def companion_bytes(config: ScenarioConfig) -> dict[str, bytes]:
+def contact_lab_pack(config: ScenarioConfig) -> dict:
     pack = build_pack(config)
-    binding = {"contractVersion": 1, "contentPackId": PACK_ID,
-               "contentHash": f"sha256:{sha256(canonical_bytes(config)).hexdigest()}"}
+    pack["packId"] = CONTACT_LAB_PACK_ID
+    scenario = pack["scenarios"][0]
+    scenario["scenarioId"] = CONTACT_LAB_SCENARIO_ID
+    moved = {f"{side}-rifle-{index:02}": location_id(column, row)
+             for side, row in (("north", config.ledge_row - 1), ("south", config.ledge_row))
+             for index, column in enumerate(sorted(config.pass_columns), 1)}
+    for placement in scenario["initialPlacements"]:
+        if placement["elementId"] in moved:
+            placement["locationId"] = moved[placement["elementId"]]
+            placement["origin"] = origin(placement["elementId"] + ".contact-lab-placement")
+    # Only the adjacent test counters use the existing certified force-assignment
+    # profile. The original scenario has lower allowances and mixed ratings.
+    for element in pack["elements"]:
+        if element["elementId"] in moved:
+            element["baseCapabilityPointAllowance"] = 10
+            element["components"][0]["defensiveCloseAssaultRating"] = 1
+    return pack
+
+
+def canonical_bytes(config: ScenarioConfig, contact_lab: bool = False) -> bytes:
+    pack = contact_lab_pack(config) if contact_lab else build_pack(config)
+    return json.dumps(pack, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+
+def companion_bytes(config: ScenarioConfig, contact_lab: bool = False) -> dict[str, bytes]:
+    pack = contact_lab_pack(config) if contact_lab else build_pack(config)
+    binding = {"contractVersion": 1, "contentPackId": pack["packId"],
+               "contentHash": f"sha256:{sha256(canonical_bytes(config, contact_lab)).hexdigest()}"}
 
     def fact(id_key: str, identifier: str, value_key: str, value: int, label: str) -> dict:
         return {id_key: identifier, value_key: value, "sourceId": SOURCE,
@@ -193,7 +217,8 @@ def companion_bytes(config: ScenarioConfig) -> dict[str, bytes]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--contact-lab", action="store_true", help="Generate the adjacent-counter variant")
     parser.add_argument("--elements-per-side", type=int, default=ScenarioConfig.elements_per_side)
     parser.add_argument("--rows", type=int, default=ScenarioConfig.rows)
     parser.add_argument("--start-zone-depth", type=int, default=ScenarioConfig.start_zone_depth)
@@ -204,9 +229,10 @@ def main() -> None:
     config = replace(ScenarioConfig(), elements_per_side=args.elements_per_side, rows=args.rows,
                      start_zone_depth=args.start_zone_depth, clear_pairs=args.clear_pairs,
                      start_zone_clear_pairs=args.start_zone_clear_pairs)
-    artifacts = {args.output: canonical_bytes(config)}
-    artifacts.update({args.output.with_name(f"{args.output.stem}.{suffix}.json"): content
-                      for suffix, content in companion_bytes(config).items()})
+    output = args.output or (OUTPUT.with_name(f"{CONTACT_LAB_PACK_ID}.json") if args.contact_lab else OUTPUT)
+    artifacts = {output: canonical_bytes(config, args.contact_lab)}
+    artifacts.update({output.with_name(f"{output.stem}.{suffix}.json"): content
+                      for suffix, content in companion_bytes(config, args.contact_lab).items()})
     for path, data in artifacts.items():
         if args.check:
             if path.read_bytes() != data:

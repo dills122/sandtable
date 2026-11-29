@@ -20,6 +20,12 @@ internal static class Cna1979BreakdownContentCatalog
 
     internal static ContentPackV6Artifact RaceToTheWellsArtifact => RaceToTheWells.Value;
 
+    internal const string RaceToTheWellsContactLabPackId = "rules-lab.content.race-to-the-wells.contact-lab.v1";
+
+    private static readonly Lazy<ContentPackV6Artifact> RaceToTheWellsContactLab = new(() => CreateArtifact($"{RaceToTheWellsContactLabPackId}.json"));
+
+    internal static ContentPackV6Artifact RaceToTheWellsContactLabArtifact => RaceToTheWellsContactLab.Value;
+
     private static ContentPackV6Artifact CreateArtifact(string resourceName)
     {
         using var source = typeof(Cna1979BreakdownContentCatalog).Assembly.GetManifestResourceStream(

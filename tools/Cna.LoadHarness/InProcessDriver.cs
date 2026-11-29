@@ -26,6 +26,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     internal const string TurnBoundarySetupId = "rules-lab.breakdown.turn-boundary.gt1.v1";
     internal const string CombatGt1SetupId = "rules-lab.breakdown.turn-boundary.combat.gt1.v1";
     internal const string RaceToTheWellsSetupId = "tp.race-to-the-wells.v1";
+    internal const string ContactLabSetupId = "tp.race-to-the-wells.contact-lab.v1";
     internal const ulong LabSeed = 12345;
     internal const int BudgetMs = 3_600_000;
     internal const string Boundary = "land.position.operation-2.initiative-declaration";
@@ -95,7 +96,13 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
 
     internal static (CampaignCreationRequest Request, CampaignDecisionTimingConfigurationV1 Timing) Creation(HarnessConfig config, string id, int ordinal = 0)
     {
-        var request = config.RaceToTheWells
+        var request = config.ContactLab
+            ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, EngineSeed(config, ordinal), ContactLabSetupId,
+                "sha256:45949317b83635769298a708370530a085c0aba56628cb7fa0de8b79cab65e17",
+                "rules-lab.content.race-to-the-wells.contact-lab.v1",
+                "sha256:b0fa34eed06568260c862e4f4bc7b147e07f0c5f3e5f675d98e478709517cb56",
+                "race-to-the-wells-contact-lab")
+            : config.RaceToTheWells
             ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, EngineSeed(config, ordinal), RaceToTheWellsSetupId,
                 "sha256:d61102e6537885077a8a6a6914a2f08af13cec4b2b0b5ef69e5f68149834f518",
                 "rules-lab.content.race-to-the-wells.v1",

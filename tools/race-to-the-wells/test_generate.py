@@ -1,6 +1,6 @@
 import unittest
 from collections import Counter
-from generate import build_map, build_pack, canonical_bytes, OUTPUT, ScenarioConfig, location_id
+from generate import build_map, build_pack, canonical_bytes, companion_bytes, CONTACT_LAB_PACK_ID, OUTPUT, ScenarioConfig, location_id
 
 
 class MapTests(unittest.TestCase):
@@ -34,6 +34,13 @@ class MapTests(unittest.TestCase):
     def test_default_map_is_reproducible(self):
         self.assertEqual(build_map(ScenarioConfig()), build_map(ScenarioConfig()))
         self.assertEqual(OUTPUT.read_bytes(), canonical_bytes(ScenarioConfig()))
+
+    def test_contact_lab_fixtures_are_reproducible(self):
+        config = ScenarioConfig()
+        path = OUTPUT.with_name(f"{CONTACT_LAB_PACK_ID}.json")
+        self.assertEqual(path.read_bytes(), canonical_bytes(config, contact_lab=True))
+        for suffix, data in companion_bytes(config, contact_lab=True).items():
+            self.assertEqual(path.with_name(f"{path.stem}.{suffix}.json").read_bytes(), data)
 
     def test_roster_is_symmetric_and_configurable(self):
         for count in (14, 20):

@@ -64,7 +64,7 @@ internal static class HarnessRun
             config.Policy,
             config.RootSeed,
             config.MaxStepsPerCampaign,
-            scenario = config.RaceToTheWells ? InProcessDriver.RaceToTheWellsSetupId : config.CombatGt1 ? InProcessDriver.CombatGt1SetupId
+            scenario = config.ContactLab ? InProcessDriver.ContactLabSetupId : config.RaceToTheWells ? InProcessDriver.RaceToTheWellsSetupId : config.CombatGt1 ? InProcessDriver.CombatGt1SetupId
                 : config.Until == "stage2" ? InProcessDriver.SetupId : InProcessDriver.TurnBoundarySetupId,
             labSeed = InProcessDriver.EngineSeed(config, 0),
             decisionBudgetMs = InProcessDriver.BudgetMs,
