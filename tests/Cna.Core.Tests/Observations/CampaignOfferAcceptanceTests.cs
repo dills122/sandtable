@@ -42,6 +42,52 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
         AssertHistoryOffers(session);
     }
 
+    [Fact]
+    public void AllUnsupportedUnstartedReactionMovesStillAllowDecline()
+    {
+        var session = ContactLabCut(132, 2);
+        var native = Assert.IsType<NativeReactionCut>(session.NativeReaction);
+        var trigger = Assert.IsType<CampaignNativeSecondMoveV44>(native.Last);
+        var window = native.Window!;
+        Assert.Null(window.ActiveOpportunityId);
+        var position = window.ReactingPosition.SuspendedMovementPosition;
+        var ruleset = session.CurrentSnapshot.RulesetHash;
+        var weather = CampaignExercises.NativeReactionWeather(session, position.GameTurn, position.OperationStage);
+        var cut = CampaignNativeReactionCut.Bind(trigger, native.World, session.Context,
+            position.GameTurn, ruleset, weather, native.WindowId);
+        var target = Assert.Single(window.FrozenOpportunities, opportunity =>
+            cut.MoveOptions(opportunity).Any(option => option.DestinationLocationId == "c10-r06"));
+        var reactors = window.FrozenOpportunities.SelectMany(opportunity => opportunity.ReactingRepresentation.BoundElementIds)
+            .ToHashSet(StringComparer.Ordinal);
+        var targetId = target.ReactingRepresentation.BoundElementIds.Single();
+        // Leave only one CP for the reactor whose one-CP move is refused by D6.
+        var constrained = new CampaignWorldSnapshotV6(native.World.ContractVersion, native.World.Elements.Select(element =>
+        {
+            if (!reactors.Contains(element.ElementId)) return element;
+            var allowance = cut.Artifact.Definition.LegacyDefinition.Elements.Single(value => value.ElementId == element.ElementId)
+                .BaseCapabilityPointAllowance;
+            var state = element.OperationalState;
+            return new CampaignElementStateV5(element.ElementId, element.CurrentLocationId, element.ReserveStatus,
+                new CampaignElementOperationalStateV5(state.LedgerGameTurn, state.LedgerOperationStage,
+                    new CapabilityPointAmount(allowance - (element.ElementId == targetId ? 1 : 0), 1),
+                    state.CohesionLevel, state.VehicleBreakdownState, state.MovementEnded), element.Components);
+        }), native.World.Representations, native.World.BrokenVehicleLots);
+        trigger = trigger with { ResultWorldHash = CampaignNativeCombatPaidWorldV22.Hash(constrained) };
+        cut = CampaignNativeReactionCut.Bind(trigger, constrained, session.Context, position.GameTurn, ruleset, weather, native.WindowId);
+        var options = window.FrozenOpportunities.SelectMany(opportunity => cut.MoveOptions(opportunity)
+            .Select(option => (opportunity, option))).ToArray();
+        Assert.NotEmpty(options);
+        foreach (var (opportunity, option) in options)
+            Assert.Throws<CampaignRuleNotImplementedException>(() => CampaignNativeReactionMoveV59.Create(
+                trigger, constrained, session.Context, position.GameTurn, ruleset, weather, native.WindowId,
+                opportunity.OpportunityId, option.DestinationLocationId));
+        Assert.IsType<DeclineReactionWindowAction>(Assert.Single(CampaignNativeReactionActions.Derive(cut, CampaignActionAudience.Axis)));
+        var close = CampaignNativeReactionClosedV60.Create(trigger, constrained, session.Context, position.GameTurn,
+            ruleset, weather, native.WindowId, CampaignNativeReactionCloseKind.PlayerDecline);
+        Assert.Null(close.WindowAfter);
+        Assert.Same(constrained, close.Replay(trigger, constrained, session.Context, position.GameTurn, ruleset, weather));
+    }
+
     [Theory]
     [InlineData(130, 0)]
     [InlineData(131, 1)]

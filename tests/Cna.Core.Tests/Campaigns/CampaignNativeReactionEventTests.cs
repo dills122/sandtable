@@ -190,12 +190,8 @@ public sealed class CampaignNativeReactionEventTests
         var cut = CampaignNativeReactionCut.Bind(move, result, context, weather.GameTurn,
             rulesetHash, weather, window.WindowId);
         var offers = CampaignNativeReactionActions.Derive(cut, CampaignActionAudience.Commonwealth);
-        Assert.DoesNotContain(offers.OfType<MoveReactingElementAction>(),
-            offer => offer.DestinationLocationId == "reactor-b-start");
-        Assert.Contains(offers, offer => offer is CompleteReactionParticipantAction);
-        foreach (var offer in offers.OfType<MoveReactingElementAction>())
-            CampaignNativeReactionMoveV59.Create(move, result, context, weather.GameTurn,
-                rulesetHash, weather, window.WindowId, new(offer.OpportunityId), offer.DestinationLocationId);
+        var complete = Assert.IsType<CompleteReactionParticipantAction>(Assert.Single(offers));
+        Assert.Equal(b.OpportunityId.Value, complete.OpportunityId);
         Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(move, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, a.OpportunityId, "reactor-a-end"));
         var close = CampaignNativeReactionClosedV60.Create(move, result, context,
