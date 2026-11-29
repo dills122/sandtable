@@ -1187,31 +1187,29 @@ public static class CampaignHostAdapter
         CampaignNativeCombatRbaCancellationV33.NoTimingConfigurationHash;
 
     private static CampaignNativeRepeatAssaultRuntime? CurrentOccurrenceAssault(ExerciseSession? session) =>
-        session?.PendingCheckpoint?.Key switch
-        {
-            {
-                Occurrence: CheckpointOccurrence.Second or CheckpointOccurrence.StageEntry
-                    or CheckpointOccurrence.StageEntrySecond or CheckpointOccurrence.ThirdStage
-                    or CheckpointOccurrence.ThirdStageSecond,
-                Mechanic: CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
-            } key =>
-                session.RetainedState<CampaignNativeRepeatAssaultRuntime>(key.Occurrence, CheckpointMechanic.Assault),
-            null => session?.CurrentRepeatAssault,
-            _ => null,
-        };
+        OccurrenceAssaultOwnership.SelectCurrent(session)?.Runtime;
+
+    // A completion must remain owned by the predecessor's occurrence, not merely
+    // find a matching payload on whichever retained runtime happens to be current.
+    private static CampaignNativeRepeatAssaultRuntime? CurrentOccurrenceSuccessor(
+        ExerciseSession predecessor, ExerciseSession? successor) =>
+        OccurrenceAssaultOwnership.SelectCurrent(predecessor) is { Key: var prior }
+        && OccurrenceAssaultOwnership.SelectCurrent(successor) is { } next && next.Key == prior
+            ? next.Runtime : null;
 
     public static (string DecisionActionId, string BarrageEventHash)
         QueryNativeCombatRbaRoundBinding(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
-        if (CurrentOccurrenceAssault(session) is
+        var runtime = CurrentOccurrenceAssault(session);
+        if (runtime is
             { Barrage: { } repeatedBarrage, Decline: null, RbaCancellation: null } repeated
             && checkpoint.StateVersion == ((repeated.RetreatMoves.Count > 0 ? repeated.RetreatMoves[^1].StateVersion : (long?)null) ?? repeatedBarrage.StateVersion))
             return (repeated.Selection.Decision.ActionId,
                 "sha256:" + Convert.ToHexStringLower(
                     System.Security.Cryptography.SHA256.HashData(repeatedBarrage.SerializeCanonical())));
-        if (session.PendingCheckpoint is not null || CurrentOccurrenceAssault(session) is not null
+        if (session.PendingCheckpoint is not null || runtime is not null
             || session.CurrentCombatDecision is not { } selected
             || session.CurrentCombatBarrage is not { } barrage
             || session.CurrentCombatRetreatDecline is not null
@@ -1287,21 +1285,17 @@ public static class CampaignHostAdapter
     private static string? CurrentFirstSideCombatChoice(ExerciseSession session) =>
         session.PendingCheckpoint?.Key switch
         {
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection)!.Decision.Choice,
+            { IsRetainedRole: true, IsSecondRole: false, Mechanic: CheckpointMechanic.CombatSelection } key =>
+                session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(key.Occurrence, key.Mechanic)!.Decision.Choice,
             null when session.CurrentCombatDecision is { } selection
                 && selection.StateVersion == session.CurrentContacts.AuthorityVersion => selection.Decision.Choice,
             _ => null,
         };
 
     private static string? CurrentSecondSideCombatChoice(ExerciseSession session) =>
-        session.PendingCheckpoint?.Key switch
-        {
-            { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.CombatSelection } => session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)!.Decision.Choice,
-            _ => null,
-        };
+        session.PendingCheckpoint?.Key is { IsSecondRole: true, Mechanic: CheckpointMechanic.CombatSelection } key
+            ? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(key.Occurrence, key.Mechanic)!.Decision.Choice
+            : null;
 
     public static bool IsNativeCombatVoluntaryFinish(ExerciseSession session) =>
         CurrentFirstSideCombatChoice(session) == "finish-combat-without-attack";
@@ -1335,9 +1329,7 @@ public static class CampaignHostAdapter
     }
 
     public static bool IsSecondSideCombatPending(ExerciseSession session) =>
-        session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection }
-            or { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection }
-            or { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection };
+        session.PendingCheckpoint?.Key is { IsSecondRole: true, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection };
 
     public static bool IsNativeCombatSelectedAssault(ExerciseSession session) =>
         CurrentFirstSideCombatChoice(session) == "select-contact-assault";
@@ -1380,7 +1372,8 @@ public static class CampaignHostAdapter
         QueryNativeCombatForceRoundBinding(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (CurrentOccurrenceAssault(session) is
+        var runtime = CurrentOccurrenceAssault(session);
+        if (runtime is
             {
                 Decline: { } repeatedDecline,
                 ForceCompletion: null,
@@ -1390,7 +1383,7 @@ public static class CampaignHostAdapter
                 "sha256:" + Convert.ToHexStringLower(
                     System.Security.Cryptography.SHA256.HashData(
                         repeatedDecline.SerializeCanonical())));
-        if (session.PendingCheckpoint is not null || CurrentOccurrenceAssault(session) is not null
+        if (session.PendingCheckpoint is not null || runtime is not null
             || session.CurrentCombatDecision is not { } selected
             || session.CurrentCombatRetreatDecline is not { } decline
             || session.CurrentCombatForceCompletion is not null
@@ -1403,26 +1396,24 @@ public static class CampaignHostAdapter
 
     // Slot-scoped: the predecessor's own occurrence decides which retained fields prove the
     // completion, so a stale Stage 1 field can neither satisfy nor block a later-stage check.
+    private static bool RetainedNoAttackCompleted(ExerciseSession predecessor, ExerciseSession successor, CheckpointOccurrence occurrence) =>
+        predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(occurrence, CheckpointMechanic.CombatSelection) is not null
+        && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(occurrence, CheckpointMechanic.NoAttack) is not null;
+
     private static bool CurrentFirstSideNoAttackCompleted(ExerciseSession predecessor, ExerciseSession? successor) =>
-        successor is not null && predecessor.PendingCheckpoint?.Key switch
-        {
-            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not null
-                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack) is not null,
-            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.CombatSelection) is not null
-                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.NoAttack) is not null,
-            _ => predecessor.CurrentCombatDecision is not null && successor.CurrentNoAttackCompletion is not null,
-        };
+        successor is not null && (predecessor.PendingCheckpoint?.Key is
+        { IsRetainedRole: true, IsSecondRole: false, Mechanic: CheckpointMechanic.CombatSelection } key
+                ? RetainedNoAttackCompleted(predecessor, successor, key.Occurrence)
+                : predecessor.CurrentCombatDecision is not null && successor.CurrentNoAttackCompletion is not null);
 
     private static bool CurrentSecondSideNoAttackCompleted(ExerciseSession predecessor, ExerciseSession? successor) =>
-        successor is not null && predecessor.PendingCheckpoint?.Key switch
-        {
-            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.CombatSelection) is not null
-                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.NoAttack) is not null,
-            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.CombatSelection } => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection) is not null
-                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.NoAttack) is not null,
-            _ => predecessor.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.Second, CheckpointMechanic.CombatSelection) is not null
-                && successor.RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.Second, CheckpointMechanic.NoAttack) is not null,
-        };
+        successor is not null && RetainedNoAttackCompleted(predecessor, successor,
+            predecessor.PendingCheckpoint?.Key is { IsSecondRole: true, Mechanic: CheckpointMechanic.CombatSelection } key
+                ? key.Occurrence : CheckpointOccurrence.Second);
+
+    private static CampaignActionSubmission SystemCommand(ExerciseCheckpoint checkpoint, CampaignActionAcceptanceReceipt receipt) =>
+        new(CampaignActionSubmission.CurrentContractVersion, checkpoint.CampaignId, checkpoint.StateVersion,
+            checkpoint.PositionId, CampaignActionAudience.System, receipt.ActionId);
 
     /// <summary>Deterministic System command retained alongside the no-attack event.</summary>
     public static CampaignActionSubmission NativeCombatNoAttackCommand(
@@ -1433,9 +1424,7 @@ public static class CampaignHostAdapter
             || !CurrentFirstSideNoAttackCompleted(predecessor, accepted.SuccessorSession))
             throw new ArgumentException("Accepted no-attack completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     /// <summary>
@@ -1450,9 +1439,7 @@ public static class CampaignHostAdapter
             || !CurrentSecondSideNoAttackCompleted(predecessor, accepted.SuccessorSession))
             throw new ArgumentException("Accepted second-side no-attack completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeRepeatCombatNoAttackCommand(
@@ -1469,11 +1456,7 @@ public static class CampaignHostAdapter
                 "Accepted repeated no-attack completion required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(
-            CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion,
-            checkpoint.PositionId, CampaignActionAudience.System,
-            accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatBarrageCommand(
@@ -1482,14 +1465,12 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { Barrage: null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Barrage is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.Barrage is null
                 : predecessor.PendingCheckpoint is not null || predecessor.CurrentCombatDecision is null
                     || accepted.SuccessorSession?.CurrentCombatBarrage is null))
             throw new ArgumentException("Accepted Barrage completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatForceCompletionCommand(
@@ -1498,14 +1479,12 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted ||
             (CurrentOccurrenceAssault(predecessor) is { Seals.Count: 2 }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.ForceCompletion is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.ForceCompletion is null
                 : predecessor.PendingCheckpoint is not null || predecessor.CurrentCombatForceSeals.Count != 2
                     || accepted.SuccessorSession?.CurrentCombatForceCompletion is null))
             throw new ArgumentException("Accepted Force completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatForceCancellationCommand(
@@ -1515,14 +1494,12 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { } repeated
                 ? repeated.Seals.Count > 1
-                    || CurrentOccurrenceAssault(accepted.SuccessorSession)?.ForceCancellation is null
+                    || CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.ForceCancellation is null
                 : predecessor.PendingCheckpoint is not null || predecessor.CurrentCombatForceSeals.Count > 1
                     || accepted.SuccessorSession?.CurrentCombatForceCancellation is null))
             throw new ArgumentException("Accepted Force cancellation required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatRbaCancellationCommand(
@@ -1531,7 +1508,7 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted || accepted.Evidence is not { EventRecords.Count: 1 } evidence
             || (CurrentOccurrenceAssault(predecessor) is not null
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.RbaCancellation is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.RbaCancellation is null
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatRbaCancellation is null))
             throw new ArgumentException("Accepted RBA cancellation required.", nameof(accepted));
         var cancellation = CampaignNativeCombatRbaCancellationV33.Deserialize(evidence.EventRecords[0]);
@@ -1543,9 +1520,7 @@ public static class CampaignHostAdapter
             || cancellation.DecisionActionId != binding.DecisionActionId
             || cancellation.BarrageEventHash != binding.BarrageEventHash)
             throw new ArgumentException("RBA cancellation differs from predecessor.", nameof(accepted));
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, evidence.Receipt.ActionId);
+        return SystemCommand(checkpoint, evidence.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatAntiArmorCommand(
@@ -1555,13 +1530,11 @@ public static class CampaignHostAdapter
         if (!accepted.IsAccepted ||
             (CurrentOccurrenceAssault(predecessor) is
         { ForceCompletion: not null } or { ForceCancellation: not null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.AntiArmor is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.AntiArmor is null
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatAntiArmor is null))
             throw new ArgumentException("Accepted Anti Armor completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatCancelledAssaultCommand(
@@ -1570,13 +1543,11 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { ForceCancellation: not null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.CancelledAssault is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.CancelledAssault is null
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatCancelledAssault is null))
             throw new ArgumentException("Accepted cancelled assault completion required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatAssaultResultCommand(
@@ -1585,13 +1556,11 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted ||
             (CurrentOccurrenceAssault(predecessor) is { AntiArmor: not null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Result is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.Result is null
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatAssaultResult is null))
             throw new ArgumentException("Accepted native assault result required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatNoPostAssaultRetreatCommand(
@@ -1600,16 +1569,14 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { Result: not null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.PostResultRetreat
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.PostResultRetreat
                     is not { Disposition: "not-required" }
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatPostResultRetreat
                     is not { Disposition: "not-required" }))
             throw new ArgumentException("Accepted no-retreat completion required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static ExerciseStepResult SettleNativeCombatWorld(ExerciseSession session) =>
@@ -1775,9 +1742,7 @@ public static class CampaignHostAdapter
             || timeout.EntryHash != binding.EntryHash || timeout.PositionId != checkpoint.PositionId
             || evidence.Receipt.Audience != CampaignActionAudience.System)
             throw new ArgumentException("Selection timeout differs from predecessor.", nameof(accepted));
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, evidence.Receipt.ActionId);
+        return SystemCommand(checkpoint, evidence.Receipt);
     }
 
     public static (string ResultHash, long StateVersion) QueryNativeCombatRetreatRoundBinding(ExerciseSession session)
@@ -1812,9 +1777,7 @@ public static class CampaignHostAdapter
             || timeout.ResultHash != binding.ResultHash || timeout.PositionId != checkpoint.PositionId
             || evidence.Receipt.Audience != CampaignActionAudience.System)
             throw new ArgumentException("Retreat timeout differs from predecessor.", nameof(accepted));
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, evidence.Receipt.ActionId);
+        return SystemCommand(checkpoint, evidence.Receipt);
     }
 
     public static (string SettlementHash, long StateVersion) QueryNativeCombatCustodyRoundBinding(ExerciseSession session)
@@ -1849,9 +1812,7 @@ public static class CampaignHostAdapter
             || timeout.SettlementHash != binding.SettlementHash || timeout.PositionId != checkpoint.PositionId
             || evidence.Receipt.Audience != CampaignActionAudience.System)
             throw new ArgumentException("Custody timeout differs from predecessor.", nameof(accepted));
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, evidence.Receipt.ActionId);
+        return SystemCommand(checkpoint, evidence.Receipt);
     }
 
     public static ExerciseStepResult CompleteNativeReserveRelease(ExerciseSession session) =>
@@ -1893,9 +1854,7 @@ public static class CampaignHostAdapter
             || timeout.CycleOrdinal != binding.CycleOrdinal
             || evidence.Receipt.Audience != CampaignActionAudience.System)
             throw new ArgumentException("Reserve Release timeout differs from predecessor.", nameof(accepted));
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, evidence.Receipt.ActionId);
+        return SystemCommand(checkpoint, evidence.Receipt);
     }
 
     public static (string ReleaseEventHash, long StateVersion, int CycleOrdinal)
@@ -1933,9 +1892,7 @@ public static class CampaignHostAdapter
             || timeout.PriorCycleOrdinal != binding.CycleOrdinal
             || evidence.Receipt.Audience != CampaignActionAudience.System)
             throw new ArgumentException("Cycle timeout differs from predecessor.", nameof(accepted));
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, evidence.Receipt.ActionId);
+        return SystemCommand(checkpoint, evidence.Receipt);
     }
 
     // The same Stage Entry wire kinds serve both stages and acting roles. Retained Pending
@@ -3086,9 +3043,7 @@ public static class CampaignHostAdapter
             throw new ArgumentException("Accepted Reserve Release completion required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static ExerciseStepResult CompleteNativeRepeatBreakdown(
@@ -3119,9 +3074,7 @@ public static class CampaignHostAdapter
             throw new ArgumentException("Accepted repeated Breakdown required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatSuccessorCommand(
@@ -3130,14 +3083,12 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { Custody: not null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Successor is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.Successor is null
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatSuccessor is null))
             throw new ArgumentException("Accepted Combat successor required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static bool IsNativeCombatNoCustody(ExerciseSession session) =>
@@ -3185,13 +3136,11 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted ||
             (CurrentOccurrenceAssault(predecessor) is { PostResultRetreat: not null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Settlement is null
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.Settlement is null
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatSettlement is null))
             throw new ArgumentException("Accepted native settlement required.", nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     public static CampaignActionSubmission NativeCombatNoCustodyCommand(
@@ -3200,16 +3149,14 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(predecessor);
         if (!accepted.IsAccepted
             || (CurrentOccurrenceAssault(predecessor) is { Settlement: not null }
-                ? CurrentOccurrenceAssault(accepted.SuccessorSession)?.Custody
+                ? CurrentOccurrenceSuccessor(predecessor, accepted.SuccessorSession)?.Custody
                     is not { ChoiceKind: "not-required" }
                 : predecessor.PendingCheckpoint is not null || accepted.SuccessorSession?.CurrentCombatCustodyDisposition
                     is not { ChoiceKind: "not-required" }))
             throw new ArgumentException("Accepted no-custody completion required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
-        return new CampaignActionSubmission(CampaignActionSubmission.CurrentContractVersion,
-            checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId,
-            CampaignActionAudience.System, accepted.Evidence!.Receipt.ActionId);
+        return SystemCommand(checkpoint, accepted.Evidence!.Receipt);
     }
 
     /// <summary>Private typed decision proof for one accepted step. It neither publishes a

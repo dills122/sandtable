@@ -15,7 +15,7 @@ public static class PendingOracleAssertions
 
     public static void SetRetainedMember(ExerciseSession session, string member, object? value) => SessionTamper.Set(session, member, value);
 
-    public static void AssertPendingPair(ExerciseSession live, ExerciseSession cold)
+    public static void AssertPendingPair(ExerciseSession live, ExerciseSession cold, string? captureAddress = null)
     {
         var position = CampaignExercises.QueryCheckpoint(live).PositionId;
         var expected = LegacyPendingOracle.Resolve(live);
@@ -29,8 +29,8 @@ public static class PendingOracleAssertions
         Assert.Equal(LegacyPendingOracle.Resolve(cold, false), cold.StagePending);
         Assert.Equal(live.CurrentHistory.Count, cold.CurrentHistory.Count);
         Assert.Equal(position, CampaignExercises.QueryCheckpoint(cold).PositionId);
-        var (liveCheckpoint, liveKey, liveReplay) = CheckpointArmEquivalenceTests.AssertEquivalent(live, "live HTTP prefix");
-        var (coldCheckpoint, coldKey, coldReplay) = CheckpointArmEquivalenceTests.AssertEquivalent(cold, "cold HTTP prefix");
+        var (liveCheckpoint, liveKey, liveReplay) = CheckpointArmEquivalenceTests.AssertEquivalent(live, "live HTTP prefix", captureAddress is null ? null : $"{captureAddress}/live");
+        var (coldCheckpoint, coldKey, coldReplay) = CheckpointArmEquivalenceTests.AssertEquivalent(cold, "cold HTTP prefix", captureAddress is null ? null : $"{captureAddress}/cold");
         Assert.Equal(liveKey, coldKey);
         Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion,
                 liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),
@@ -61,6 +61,30 @@ public static class PendingOracleAssertions
             Assert.Equal(left is null, right is null);
         }
     }
+
+    // Additional targeted histories need only the builder proof, not another
+    // full archived checkpoint/discovery/observation differential pass.
+    public static void AssertHostBuilderPrefix(ExerciseSession live, ExerciseSession cold, string address)
+    {
+        var liveCheckpoint = CampaignExercises.QueryCheckpoint(live, out var liveKey);
+        var coldCheckpoint = CampaignExercises.QueryCheckpoint(cold, out var coldKey);
+        Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion, liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),
+            (coldCheckpoint.ContractVersion, coldCheckpoint.CampaignId, coldCheckpoint.StateVersion, coldCheckpoint.RulesetHash, coldCheckpoint.PositionId));
+        Assert.Equal(liveKey, coldKey);
+        foreach (var (mode, session) in new[] { ("live", live), ("cold", cold) })
+        {
+            var checkpoint = CampaignExercises.QueryCheckpoint(session, out var key);
+            var prefixAddress = $"{address}/{mode}";
+            HostBuilderEquivalenceAssertions.AssertEquivalent(session, prefixAddress, prefixAddress);
+            S7cPrefixCapture.Write("targeted-checkpoint", prefixAddress, new { QueryKey = key, checkpoint.StateVersion, checkpoint.PositionId });
+        }
+    }
+
+    public static void AssertPersistedBuilder(ExerciseSession predecessor, ExerciseSession successor,
+        CampaignHostAcceptedStep step, string address) =>
+        HostBuilderEquivalenceAssertions.AssertPersistedStep(predecessor, successor, step, address);
+
+    public static void AssertHostBuilderHistoryGolden(string address) => HostBuilderRoleGoldens.AssertHistory(address);
 
     public static int HistoryCount(ExerciseSession session) => session.CurrentHistory.Count;
 

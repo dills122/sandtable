@@ -29,18 +29,42 @@ internal static class OccurrenceAssaultOwnership
     internal static bool ThirdStageDeclared(ExerciseSession session) =>
         session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null;
 
+    private static OccurrenceAssaultOwner? At(ExerciseSession session, CheckpointOccurrence occurrence)
+    {
+        var key = new CheckpointKey(occurrence, CheckpointMechanic.Assault);
+        return session.RetainedEvents.Find(key)?.State is CampaignNativeRepeatAssaultRuntime runtime
+            ? new(key, runtime) : null;
+    }
+
+    // Host reads are scoped to the accepted stage key, including finished retained
+    // runtimes. A non-role pending key is never a license to select an earlier role.
+    internal static OccurrenceAssaultOwner? SelectCurrent(ExerciseSession? session)
+    {
+        if (session is null)
+            return null;
+        if (session.PendingCheckpoint?.Key is { } key)
+            return key.IsRetainedRole && key.Mechanic is CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
+                ? At(session, key.Occurrence) : null;
+
+        return SelectUnfinishedRepeat(session);
+    }
+
+    private static OccurrenceAssaultOwner? SelectUnfinishedRepeat(ExerciseSession session)
+    {
+        if (Select(session, OccurrenceAssaultSelection.UnfinishedRepeat) is { } owner)
+            return owner;
+        // Legacy Repeat is constructor-owned, not a retained map entry. Its key
+        // identifies ownership for Host comparisons only, never a map write.
+        return ThirdStageSecondOpened(session) || ThirdStageDeclared(session)
+            || LegacyRepeat(session) is not { } legacy
+            ? null : new(new(CheckpointOccurrence.Legacy, CheckpointMechanic.Assault), legacy);
+    }
+
     internal static OccurrenceAssaultOwner? Select(ExerciseSession session, OccurrenceAssaultSelection selection)
     {
-        OccurrenceAssaultOwner? At(CheckpointOccurrence occurrence)
-        {
-            var key = new CheckpointKey(occurrence, CheckpointMechanic.Assault);
-            return session.RetainedEvents.Find(key)?.State is CampaignNativeRepeatAssaultRuntime runtime
-                ? new(key, runtime) : null;
-        }
-
         var secondOpened = ThirdStageSecondOpened(session);
         var declared = ThirdStageDeclared(session);
-        var third = At(secondOpened ? CheckpointOccurrence.ThirdStageSecond : CheckpointOccurrence.ThirdStage);
+        var third = At(session, secondOpened ? CheckpointOccurrence.ThirdStageSecond : CheckpointOccurrence.ThirdStage);
         if (selection == OccurrenceAssaultSelection.ThirdStageRole)
             return third;
         if (selection == OccurrenceAssaultSelection.UnfinishedRepeat)
@@ -56,7 +80,7 @@ internal static class OccurrenceAssaultOwnership
             if (occurrence == CheckpointOccurrence.Second && selection == OccurrenceAssaultSelection.GuardedWrite
                 && session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
                 break;
-            if (At(occurrence) is not { } candidate)
+            if (At(session, occurrence) is not { } candidate)
                 continue;
             if (selection switch
             {
@@ -76,6 +100,5 @@ internal static class OccurrenceAssaultOwnership
         session.CurrentPostRepeat is { } later ? later.ActiveAssault : session.CurrentFirstRepeatAssault;
 
     internal static CampaignNativeRepeatAssaultRuntime? CurrentRepeat(ExerciseSession session) =>
-        Select(session, OccurrenceAssaultSelection.UnfinishedRepeat)?.Runtime
-        ?? (ThirdStageSecondOpened(session) || ThirdStageDeclared(session) ? null : LegacyRepeat(session));
+        SelectUnfinishedRepeat(session)?.Runtime;
 }

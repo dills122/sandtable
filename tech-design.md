@@ -38,7 +38,12 @@ successor-turn, native Reaction, Stage 1 standalone tail and second-side payload
 payloads in Stages 2 and 3 with their exact predecessors in an immutable map, including associated World and in-memory runtime state where
 needed. World lookup for a migrated Move selects only a later Reaction of the same occurrence;
 shared turn dispatch addresses additionally carry the chronological turn and catalog position.
-Remaining occurrence fields, runtime consumers and pending types migrate in follow-on slices.
+The shared occurrence-ownership selector also supplies the Host system-command builders.
+It resolves the exact current retained role even when its runtime is finished, and retains
+the unfinished Repeat selection and constructor-owned legacy fallback only for null pending
+bindings. Runtime successor proofs match the predecessor's owning key, without changing
+command or receipt serialization. Legacy first-side storage and pending types remain separate
+follow-on work.
 
 ## Proposed multi-server campaign hosting
 

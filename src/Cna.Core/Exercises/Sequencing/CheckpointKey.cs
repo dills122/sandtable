@@ -42,6 +42,13 @@ internal enum CheckpointMechanic
 
 internal readonly record struct CheckpointKey(CheckpointOccurrence Occurrence, CheckpointMechanic Mechanic)
 {
+    internal bool IsRetainedRole => Occurrence is CheckpointOccurrence.Second
+        or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
+        or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond;
+
+    internal bool IsSecondRole => Occurrence is CheckpointOccurrence.Second
+        or CheckpointOccurrence.StageEntrySecond or CheckpointOccurrence.ThirdStageSecond;
+
     internal static CheckpointKey Legacy => new(CheckpointOccurrence.Legacy, CheckpointMechanic.Legacy);
     internal static CheckpointKey Invalid => new(CheckpointOccurrence.Legacy, CheckpointMechanic.Invalid);
 

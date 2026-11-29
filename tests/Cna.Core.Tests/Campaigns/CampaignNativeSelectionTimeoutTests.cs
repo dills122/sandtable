@@ -7,6 +7,7 @@ using Cna.Core.Hosting;
 using Cna.Core.Observations;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.Core.Visibility;
 
 namespace Cna.Core.Tests.Campaigns;
@@ -29,8 +30,12 @@ public sealed class CampaignNativeSelectionTimeoutTests
         Assert.Equal(CampaignActionAudience.System, CampaignHostAdapter.NativeCombatSelectionTimeoutCommand(session, accepted).Audience);
         Assert.Equal(38, CampaignExercises.QueryCheckpoint(next).ContractVersion);
         Assert.True(CampaignExercises.Reconstruct(next).IsVerified);
-        var completed = Accept(repeated ? CampaignHostAdapter.CompleteNativeRepeatCombatNoAttack(next)
-            : CampaignHostAdapter.CompleteNativeCombatNoAttack(next));
+        HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(session, accepted, CampaignHostAcceptedStep.NativeCombatSelectionTimeoutKind);
+        var noAttack = repeated ? CampaignHostAdapter.CompleteNativeRepeatCombatNoAttack(next)
+            : CampaignHostAdapter.CompleteNativeCombatNoAttack(next);
+        HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(next, noAttack, repeated
+            ? CampaignHostAcceptedStep.NativeRepeatCombatNoAttackKind : CampaignHostAcceptedStep.NativeCombatNoAttackKind);
+        var completed = Accept(noAttack);
         if (repeated) Assert.Equal(evidence.Hash,
             CampaignNativeRepeatCombatDecisionV31.Deserialize(next.CurrentRepeatCombatSelection!.SerializeCanonical()).ActionId);
         else Assert.Equal(evidence.Hash, completed.CurrentNoAttackCompletion!.DecisionActionId);
@@ -176,7 +181,12 @@ public sealed class CampaignNativeSelectionTimeoutTests
             var unguarded = custody.Choices.Single(value => value.Kind == "leave-unguarded");
             session = Accept(CampaignExercises.SubmitNativeCombatCustody(session, Command(session, CampaignActionAudience.Axis, unguarded.ActionId)));
         }
-        else session = Accept(CampaignHostAdapter.CompleteNoNativeCombatCustody(session));
+        else
+        {
+            var noCustody = CampaignHostAdapter.CompleteNoNativeCombatCustody(session);
+            HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(session, noCustody, CampaignHostAcceptedStep.NativeCombatNoCustodyKind);
+            session = Accept(noCustody);
+        }
         session = Accept(CampaignHostAdapter.CompleteNativeCombatSuccessor(session));
         var release = CampaignExercises.QueryNativeReserveReleaseState(session);
         if (release.Pending(session.Context).Count > 0)
@@ -193,7 +203,9 @@ public sealed class CampaignNativeSelectionTimeoutTests
         session = Accept(CampaignHostAdapter.SubmitNativeCycleControl(session, Command(session, CampaignActionAudience.Axis, cycleCut.ActionIds[repeatIndex])));
         var moves = CampaignHostAdapter.QueryNativeRepeatMovementOwnerDraft(session, CampaignActionAudience.Axis);
         session = Accept(CampaignHostAdapter.SubmitNativeRepeatMovement(session, Command(session, CampaignActionAudience.Axis, moves.PrivateActionIds[0])));
-        session = Accept(CampaignHostAdapter.CompleteNativeRepeatBreakdown(session));
+        var breakdown = CampaignHostAdapter.CompleteNativeRepeatBreakdown(session);
+        HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(session, breakdown, CampaignHostAcceptedStep.NativeRepeatBreakdownKind);
+        session = Accept(breakdown);
         return session;
     }
     private static CampaignActionSubmission Command(ExerciseSession session, CampaignActionAudience audience, string action)

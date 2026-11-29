@@ -2471,7 +2471,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         // both incrementally and independently from genesis. Use the exact accepted
         // command/event/receipt/checkpoint/contact bytes and persisted timing configuration.
         // The journal separately validates the record hash chain on terminal ReadVerified.
-        internal async Task<int> AssertEveryPersistedPendingPrefix(CampaignCreationRequest request, ExerciseSession terminal, string label = "checkpoint")
+        internal async Task<int> AssertEveryPersistedPendingPrefix(CampaignCreationRequest request, ExerciseSession terminal,
+            string label = "checkpoint", bool buildersOnly = false)
         {
             byte[] creation;
             byte[] initial;
@@ -2527,8 +2528,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var started = CampaignHostAdapter.Import(request, creation, initial, [], initialContacts, [], timing);
             Assert.True(started.IsVerified, started.RejectionReason.ToString());
             var live = started.Session!;
+            var priorCold = live;
+            var terminalHash = CampaignExercises.Reconstruct(terminal).EventStreamHash;
+            var terminalPosition = CampaignExercises.QueryCheckpoint(terminal).PositionId;
+            var oldAddress = $"{request.CampaignId}/{request.Seed}/{terminalPosition}/{steps.Count + 1}/{label}";
+            var historyAddress = $"{oldAddress}/{terminalHash}";
+            PendingOracleAssertions.AssertHostBuilderHistoryGolden(historyAddress);
+            S7cPrefixCapture.Write("manifest", oldAddress, new { Prefixes = steps.Count + 1 });
+            S7cPrefixCapture.Write("exact-manifest", historyAddress, new { Prefixes = steps.Count + 1 });
             for (var prefix = 0; prefix <= steps.Count; prefix++)
             {
+                var priorLive = live;
                 if (prefix > 0)
                 {
                     var next = PendingOracleAssertions.ResumeOne(live, steps[prefix - 1], stepContacts[prefix - 1], timing);
@@ -2539,19 +2549,33 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.True(replay.IsVerified, $"cold prefix {prefix}: {replay.RejectionReason}");
                 var cold = replay.Session!;
                 Assert.Equal(prefix + 1, PendingOracleAssertions.HistoryCount(live));
-                AssertPendingPair(live, cold);
-                foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
-                {
-                    var liveOpenBytes = CaptureOpenForSeat(live, request.CampaignId, audience);
-                    var coldOpenBytes = CaptureOpenForSeat(cold, request.CampaignId, audience);
-                    var liveObservation = CampaignHostObservation.Query(live, audience);
-                    var coldObservation = CampaignHostObservation.Query(cold, audience);
-                    var liveObservationBytes = JsonSerializer.SerializeToUtf8Bytes(liveObservation);
-                    var coldObservationBytes = JsonSerializer.SerializeToUtf8Bytes(coldObservation);
-                    Assert.Equal(liveOpenBytes, coldOpenBytes);
-                    Assert.Equal(liveObservationBytes, coldObservationBytes);
-                }
                 var reconstruction = CampaignExercises.Reconstruct(cold);
+                var prefixAddress = $"{historyAddress}/{prefix}/{reconstruction.EventStreamHash}";
+                if (prefix > 0)
+                {
+                    PendingOracleAssertions.AssertPersistedBuilder(priorLive, live, steps[prefix - 1], $"{prefixAddress}/live");
+                    PendingOracleAssertions.AssertPersistedBuilder(priorCold, cold, steps[prefix - 1], $"{prefixAddress}/cold");
+                }
+                priorCold = cold;
+                if (buildersOnly)
+                    PendingOracleAssertions.AssertHostBuilderPrefix(live, cold, prefixAddress);
+                else
+                {
+                    PendingOracleAssertions.AssertPendingPair(live, cold, prefixAddress);
+                    foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
+                    {
+                        var liveOpenBytes = CaptureOpenForSeat(live, request.CampaignId, audience);
+                        var coldOpenBytes = CaptureOpenForSeat(cold, request.CampaignId, audience);
+                        var liveObservation = CampaignHostObservation.Query(live, audience);
+                        var coldObservation = CampaignHostObservation.Query(cold, audience);
+                        var liveObservationBytes = JsonSerializer.SerializeToUtf8Bytes(liveObservation);
+                        var coldObservationBytes = JsonSerializer.SerializeToUtf8Bytes(coldObservation);
+                        Assert.Equal(liveOpenBytes, coldOpenBytes);
+                        Assert.Equal(liveObservationBytes, coldObservationBytes);
+                        S7cPrefixCapture.Write("seat", $"{prefixAddress}/live/{audience}", new { Discovery = liveOpenBytes, Observation = liveObservationBytes });
+                        S7cPrefixCapture.Write("seat", $"{prefixAddress}/cold/{audience}", new { Discovery = coldOpenBytes, Observation = coldObservationBytes });
+                    }
+                }
                 Assert.True(reconstruction.IsVerified, $"cold prefix {prefix}: {reconstruction.FailureReason}");
             }
             Assert.Equal(PendingOracleAssertions.HistoryCount(terminal), PendingOracleAssertions.HistoryCount(live));

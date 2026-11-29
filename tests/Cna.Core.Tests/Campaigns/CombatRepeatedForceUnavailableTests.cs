@@ -5,6 +5,7 @@ using Cna.Core.Exercises;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
+using Cna.Core.Tests.Exercises.Sequencing;
 
 namespace Cna.Core.Tests.Campaigns;
 
@@ -42,13 +43,16 @@ public sealed class CombatRepeatedForceUnavailableTests
             Assert.Equal(-1, root.GetProperty("openedAtUnixMilliseconds").GetInt64());
             Assert.False(root.TryGetProperty("retainedSealHash", out _));
         }
+        HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(session, cancelled, CampaignHostAcceptedStep.NativeCombatForceCancellationKind);
         session = cancelled.SuccessorSession!;
         Assert.Equal("force-unavailable", session.CurrentRepeatAssault!.ForceCancellation!.Reason);
         Assert.False(CampaignHostAdapter.IsRepeatedNativeCombatForceRound(session));
         Assert.True(CampaignExercises.Reconstruct(session).IsVerified);
 
         session = Accept(CampaignHostAdapter.CompleteNativeCombatAntiArmor(session));
-        session = Accept(CampaignHostAdapter.CompleteNativeCombatCancelledAssault(session));
+        var cancelledAssault = CampaignHostAdapter.CompleteNativeCombatCancelledAssault(session);
+        HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(session, cancelledAssault, CampaignHostAcceptedStep.NativeCombatCancelledAssaultKind);
+        session = Accept(cancelledAssault);
         Assert.True(CampaignExercises.Reconstruct(session).IsVerified);
         Assert.NotNull(session.CurrentRepeatAssault!.CancelledAssault);
         Assert.Equal(CampaignActionSubmissionRejectionReason.InvalidAuthority,
@@ -204,7 +208,12 @@ public sealed class CombatRepeatedForceUnavailableTests
         session = Accept(CampaignHostAdapter.SettleNativeCombatWorld(session));
         if (CampaignCombatAudienceDecisions.QueryCustody(session, attackerAudience, "axis-infantry") is { } custody)
             session = Submit(custody, session, custody.OfferRefs.Count - 1);
-        else session = Accept(CampaignHostAdapter.CompleteNoNativeCombatCustody(session));
+        else
+        {
+            var noCustody = CampaignHostAdapter.CompleteNoNativeCombatCustody(session);
+            HostBuilderEquivalenceAssertions.AssertAcceptedBuilder(session, noCustody, CampaignHostAcceptedStep.NativeCombatNoCustodyKind);
+            session = Accept(noCustody);
+        }
         session = Accept(CampaignHostAdapter.CompleteNativeCombatSuccessor(session));
         session = Submit(CampaignCombatAudienceDecisions.QueryReserveRelease(session,
             CampaignActionAudience.Axis, "axis-infantry-second"), session, 0);
