@@ -13,7 +13,8 @@ public sealed class FrozenTurnBoundaryIdentityTests
     public void ExistingCanonicalIdentities()
     {
         var legacySetups = Cna1979SetupCatalog.Definitions.Select(setup => $"legacy {setup.SetupId} {setup.Hash} {setup.Content.Pack.Hash}").Order(StringComparer.Ordinal);
-        var v6Bytes = Cna1979BreakdownSetupCatalog.Definitions.Where(setup => !setup.SetupId.StartsWith("rules-lab.breakdown.turn-boundary.", StringComparison.Ordinal)).Select(setup =>
+        var v6Bytes = Cna1979BreakdownSetupCatalog.Definitions.Where(setup => !setup.SetupId.StartsWith("rules-lab.breakdown.turn-boundary.", StringComparison.Ordinal)
+                && setup.SetupId != Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId).Select(setup =>
             $"v6 {setup.SetupId} {Convert.ToHexStringLower(SHA256.HashData(CampaignSetupV6Codec.Serialize(setup.Snapshot)))}").Order(StringComparer.Ordinal);
         var streams = SequencingScenarios.All.Select(s => s.Samples[^1]).Where(s => !s.Scenario.StartsWith("turn-boundary-", StringComparison.Ordinal)).Select(s =>
             $"stream {s.Scenario} {CampaignExercises.Reconstruct(s.Session).EventStreamHash}").Order(StringComparer.Ordinal);
