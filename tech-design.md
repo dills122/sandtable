@@ -31,8 +31,8 @@ supply payloads and must bind the selected history. An open native Reaction cut 
 transition; its V44 trigger still replays the Movement payload, and a closed V60 resumes the
 Movement key while replaying the retained closure. This changes no canonical event, snapshot,
 or Host admission contract. `OccurrenceEventStore` now retains the preamble, boundary,
-successor-turn, native Reaction, Stage 1 second-side and both role payloads in Stages 2 and 3 with their exact
-predecessors in an immutable map, including associated World and in-memory runtime state where
+successor-turn, native Reaction, Stage 1 standalone tail and second-side payloads, and both role
+payloads in Stages 2 and 3 with their exact predecessors in an immutable map, including associated World and in-memory runtime state where
 needed. World lookup for a migrated Move selects only a later Reaction of the same occurrence;
 shared turn dispatch addresses additionally carry the chronological turn and catalog position.
 Remaining occurrence fields, runtime consumers and pending types migrate in follow-on slices.

@@ -9,6 +9,61 @@ public sealed class OccurrenceEventStoreTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void LegacyTailRequiresExactOccurrenceAndPredecessor(bool postCombat)
+    {
+        var original = PendingFixtures.All[postCombat ? typeof(PostCombatPassPending) : typeof(TruckConvoyPassPending)]();
+        var key = new CheckpointKey(CheckpointOccurrence.Legacy,
+            postCombat ? CheckpointMechanic.PostCombatPass : CheckpointMechanic.TruckConvoyPass);
+        var retained = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(key));
+        Assert.Same(original.CurrentHistory[^1], retained.Event);
+        Assert.NotNull(retained.Predecessor);
+        var clone = SessionTamper.Clone(original);
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(key with { Occurrence = CheckpointOccurrence.Second }, retained)
+            .Set(key, retained with { Predecessor = null }));
+        Assert.Equal(key, PendingFromCursor.DeriveKey(clone));
+        Assert.Equal(CheckpointKey.Invalid, CheckpointDispatch.Resolve(clone));
+        Assert.Throws<InvalidCampaignHistoryException>(() => CampaignExercises.QueryCheckpoint(clone));
+        Assert.False(CampaignExercises.ReconstructOne(clone, true, true, out _).IsVerified);
+    }
+
+    [Fact]
+    public void LegacyPostCombatPassRetainsPreviousSessionAndConvoyEntry()
+    {
+        var session = SequencingScenarios.All.SelectMany(scenario => scenario.Samples)
+            .First(sample => sample.Label == "op1.first.post-combat-pass-1").Session;
+        var postKey = new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass);
+        var convoyKey = postKey with { Mechanic = CheckpointMechanic.TruckConvoyPass };
+        var latest = Assert.IsType<RetainedOccurrenceEvent>(session.RetainedEvents.Find(postKey));
+        var prior = Assert.IsType<ExerciseSession>(latest.Predecessor);
+        var previous = Assert.IsType<RetainedOccurrenceEvent>(prior.RetainedEvents.Find(postKey));
+        Assert.Same(session.CurrentHistory[^1], latest.Event);
+        Assert.Same(prior.CurrentHistory[^1], previous.Event);
+        Assert.NotSame(previous, latest);
+        Assert.Same(prior.RetainedEvents.Find(convoyKey), session.RetainedEvents.Find(convoyKey));
+    }
+
+    [Fact]
+    public void LegacyTailReplacementCannotChangeLaterOccurrence()
+    {
+        var original = PendingFixtures.All[typeof(SecondReservePending)]();
+        var postKey = new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass);
+        var retained = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(postKey));
+        var clone = SessionTamper.Clone(original);
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(postKey, retained with { Event = null, Predecessor = null }));
+        var expected = CampaignExercises.ReconstructOne(original, true, true, out var expectedKey);
+        var actual = CampaignExercises.ReconstructOne(clone, true, true, out var actualKey);
+        Assert.Equal(expectedKey, actualKey);
+        Assert.Equal(new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Reserve), actualKey);
+        Assert.True(actual.IsVerified);
+        Assert.Equal(expected.ReconstructedSnapshotBytes, actual.ReconstructedSnapshotBytes);
+        Assert.Equal(expected.EventStreamHash, actual.EventStreamHash);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void StageThreeReserveCannotBeSuppliedByAnotherOccurrence(bool second)
     {
         var original = PendingFixtures.All[second ? typeof(ThirdStageSecondReservePending) : typeof(ThirdStageReservePending)]();

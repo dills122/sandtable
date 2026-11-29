@@ -149,10 +149,10 @@ internal static class LegacyPendingOracle
             return new StageEntryMovePending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move));
         if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve) is not null)
             return new StageEntryReservePending(session.RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve));
-        if (session.CurrentPostCombatPass is not null)
-            return new PostCombatPassPending(session.PostCombatPassPredecessor);
-        if (session.CurrentTruckConvoyPass is not null)
-            return new TruckConvoyPassPending(session.TruckConvoyPassPredecessor);
+        if (session.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass) is not null)
+            return new PostCombatPassPending(session.RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass));
+        if (session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass) is not null)
+            return new TruckConvoyPassPending(session.RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass));
         return null;
     }
 }

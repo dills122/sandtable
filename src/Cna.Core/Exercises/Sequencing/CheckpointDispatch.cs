@@ -68,14 +68,13 @@ internal static class CheckpointDispatch
             }
             return (retained?.Predecessor, retained?.Event);
         }
-        return key switch
+        if (key.Occurrence == CheckpointOccurrence.Legacy
+            && key.Mechanic is CheckpointMechanic.PostCombatPass or CheckpointMechanic.TruckConvoyPass)
         {
-            { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.PostCombatPass } =>
-                (session.PostCombatPassPredecessor, session.CurrentPostCombatPass),
-            { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.TruckConvoyPass } =>
-                (session.TruckConvoyPassPredecessor, session.CurrentTruckConvoyPass),
-            _ => (null, null),
-        };
+            var retained = session.RetainedEvents.Find(key);
+            return (retained?.Predecessor, retained?.Event);
+        }
+        return (null, null);
     }
 
     private static bool IsNativeOccurrenceEvent(object value) => value is
