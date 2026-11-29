@@ -2593,7 +2593,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 static byte[] Refusal(int status, string code, Exception error) =>
                     JsonSerializer.SerializeToUtf8Bytes(new
                     {
-                        status, code, type = error.GetType().FullName, error.Message,
+                        status,
+                        code,
+                        type = error.GetType().FullName,
+                        error.Message,
                     });
             }
 
