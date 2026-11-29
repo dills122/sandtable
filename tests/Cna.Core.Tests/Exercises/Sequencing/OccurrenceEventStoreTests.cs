@@ -288,6 +288,24 @@ public sealed class OccurrenceEventStoreTests
     }
 
     [Fact]
+    public void EarlierRetainedPredecessorCannotChangeLaterBinding()
+    {
+        var original = PendingFixtures.All[typeof(ThirdStageWeatherPending)]();
+        var earlierKey = new CheckpointKey(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.Weather);
+        var earlier = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(earlierKey));
+        var clone = SessionTamper.Clone(original);
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(earlierKey, earlier with { Predecessor = original }));
+        Assert.Equal(original.PendingCheckpoint, clone.PendingCheckpoint);
+        Assert.Equal(original.ReconstructionCheckpoint, clone.ReconstructionCheckpoint);
+        var expected = CampaignExercises.Reconstruct(original);
+        var actual = CampaignExercises.Reconstruct(clone);
+        Assert.True(actual.IsVerified);
+        Assert.Equal(expected.ReconstructedSnapshotBytes, actual.ReconstructedSnapshotBytes);
+        Assert.Equal(expected.EventStreamHash, actual.EventStreamHash);
+    }
+
+    [Fact]
     public void MatchingPayloadUnderWrongOccurrenceCannotSupplyCheckpoint()
     {
         var original = PendingFixtures.All[typeof(ThirdStageWeatherPending)]();

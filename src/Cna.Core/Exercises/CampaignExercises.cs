@@ -3940,7 +3940,7 @@ public static partial class CampaignExercises
         CampaignActionAudience audience)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.Pending is TurnBoundaryPending)
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
             return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidState);
         return CampaignCombatExerciseActions.Query(session, audience) ?? Query(session, audience);
     }
@@ -3955,7 +3955,7 @@ public static partial class CampaignExercises
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(submission);
-        if (session.Pending is TurnBoundaryPending)
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
             return SubmitTurnStartReserve(session, submission)
                 ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         return CampaignCombatExerciseActions.Submit(session, submission) ?? Submit(session, submission);
@@ -8809,13 +8809,12 @@ public static partial class CampaignExercises
         {
             if (!seen.Add(cursor))
                 return InvalidNativeHistory(completedSession);
-            // S4: this chain walk only retrieves retained predecessor pointers. ReconstructOne
-            // selects its transition separately using the same derived key as QueryCheckpoint.
-            // S5 replaces these retained predecessor slots with the occurrence-keyed store.
-            PendingDecision? pending;
+            // Walk the exact retained predecessor of the history head. The public cursor
+            // may have resumed its stage even though the head is a Reaction closure.
+            CheckpointBinding? pending;
             try
             {
-                pending = cursor.ReconstructionPending;
+                pending = cursor.ReconstructionCheckpoint;
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException)
             {
@@ -9919,11 +9918,7 @@ public static partial class CampaignExercises
         if (key == CheckpointKey.Invalid) return InvalidNativeHistory(completedSession);
         // V44 opened the overlay, but the event payload remains a stage Move. V59/V60 are
         // independently replayable overlay events, even when V60 resumes the Move key.
-        var payloadKey = key;
-        if (key.Mechanic == CheckpointMechanic.NativeReaction && completedSession.CurrentHistory[^1] is CampaignNativeSecondMoveV44)
-            payloadKey = key with { Mechanic = CheckpointMechanic.Move };
-        if (key.Mechanic == CheckpointMechanic.Move && completedSession.CurrentHistory[^1] is CampaignNativeReactionClosedV60)
-            payloadKey = key with { Mechanic = CheckpointMechanic.NativeReaction };
+        var payloadKey = key == CheckpointKey.Legacy ? key : CheckpointDispatch.PayloadKey(completedSession, key);
         return ReconstructCheckpointPayload(completedSession, payloadKey, includeStreamHash, predecessorVerified);
     }
 

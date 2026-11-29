@@ -56,8 +56,8 @@ public static class PendingOracleAssertions
         for (ExerciseSession? left = live, right = cold; left is not null && right is not null;)
         {
             AssertPendingPair(left, right);
-            left = left.ReconstructionPending?.Predecessor;
-            right = right.ReconstructionPending?.Predecessor;
+            left = left.ReconstructionCheckpoint?.Predecessor;
+            right = right.ReconstructionCheckpoint?.Predecessor;
             Assert.Equal(left is null, right is null);
         }
     }

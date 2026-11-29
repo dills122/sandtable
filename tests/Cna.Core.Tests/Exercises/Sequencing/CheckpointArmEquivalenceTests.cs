@@ -56,7 +56,52 @@ public sealed class CheckpointArmEquivalenceTests
         }
         else
             Assert.True(oldSelection.Key == queryKey, $"{detail}: legacy={oldSelection.Arm}, derived={queryKey}");
+        var pending = session.PendingCheckpoint;
+        var reconstruction = session.ReconstructionCheckpoint;
+        if (queryKey == CheckpointKey.Legacy)
+        {
+            Assert.Null(pending);
+            Assert.Null(reconstruction);
+        }
+        else
+        {
+            Assert.NotNull(pending);
+            Assert.Equal(queryKey, pending.Key);
+            Assert.Same(LegacyPendingOracle.Resolve(session)?.Predecessor, pending.Predecessor);
+            Assert.NotNull(reconstruction);
+            Assert.Equal(queryKey, reconstruction.Key);
+            var oldPredecessor = session.NativeReaction is { Last: CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 } reaction
+                ? reaction.OpenPredecessor : LegacyPendingOracle.Resolve(session, false)?.Predecessor;
+            Assert.Same(oldPredecessor, reconstruction.Predecessor);
+        }
         return (checkpoint, queryKey, actual);
+    }
+
+    [Theory]
+    [InlineData("trigger")]
+    [InlineData("move")]
+    [InlineData("close")]
+    public void ReconstructionBindingUsesOnlyTheHeadOccurrence(string headKind)
+    {
+        var original = NativeReactionPendingTests.ReactionHeadFixture(headKind);
+        var binding = Assert.IsType<CheckpointBinding>(original.ReconstructionCheckpoint);
+        var payloadKey = CheckpointDispatch.PayloadKey(original, binding.Key);
+        var retained = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(payloadKey));
+        Assert.Same(retained.Predecessor, binding.Predecessor);
+        var unrelatedKey = payloadKey with { Occurrence = CheckpointOccurrence.ThirdStageSecond };
+        Assert.NotEqual(payloadKey, unrelatedKey);
+        var clone = SessionTamper.Clone(original);
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(unrelatedKey, retained with { Predecessor = original }));
+        Assert.Equal(binding, clone.ReconstructionCheckpoint);
+        Assert.Equal(original.PendingCheckpoint, clone.PendingCheckpoint);
+        Assert.True(CampaignExercises.Reconstruct(clone).IsVerified);
+
+        // Even a correctly typed event with a predecessor from the wrong prefix cannot replay.
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(payloadKey, retained with { Predecessor = original }));
+        Assert.Throws<InvalidCampaignHistoryException>(() => CampaignExercises.QueryCheckpoint(clone));
+        Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(clone).FailureReason);
     }
 
     [Theory]
@@ -104,6 +149,34 @@ public sealed class CheckpointArmEquivalenceTests
             Assert.Throws<InvalidCampaignHistoryException>(() => CampaignExercises.QueryCheckpoint(broken));
             Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(broken).FailureReason);
         }
+    }
+
+    [Theory]
+    [InlineData("move")]
+    [InlineData("close")]
+    public void MatchingRetainedHeadWithWrongWindowCannotBindAReconstructionPredecessor(string headKind)
+    {
+        var original = NativeReactionPendingTests.ReactionHeadFixture(headKind);
+        var binding = Assert.IsType<CheckpointBinding>(original.ReconstructionCheckpoint);
+        var payloadKey = CheckpointDispatch.PayloadKey(original, binding.Key);
+        var retained = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(payloadKey));
+        var wrongId = new CampaignReactionWindowId(SequencingScenarios.Hash("wrong-retained-window"));
+        object forged = original.CurrentHistory[^1] switch
+        {
+            CampaignNativeReactionMoveV59 moved => moved with { WindowId = wrongId },
+            CampaignNativeReactionClosedV60 closed => closed with { WindowId = wrongId },
+            _ => throw new InvalidOperationException("Unexpected fixture head."),
+        };
+        var clone = SessionTamper.Clone(original);
+        SessionTamper.Set(clone, nameof(ExerciseSession.CurrentHistory),
+            original.CurrentHistory.SetItem(original.CurrentHistory.Count - 1, forged));
+        SessionTamper.Set(clone, nameof(ExerciseSession.RetainedEvents), original.RetainedEvents
+            .Set(payloadKey, retained with { Event = forged }));
+        var broken = Assert.IsType<CheckpointBinding>(clone.ReconstructionCheckpoint);
+        Assert.Equal(binding.Key, broken.Key);
+        Assert.Null(broken.Predecessor);
+        Assert.Throws<InvalidCampaignHistoryException>(() => CampaignExercises.QueryCheckpoint(clone));
+        Assert.Equal(ExerciseReconstructionFailureReason.InvalidHistory, CampaignExercises.Reconstruct(clone).FailureReason);
     }
 
     [Fact]

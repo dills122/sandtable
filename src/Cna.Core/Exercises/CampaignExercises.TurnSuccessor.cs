@@ -178,7 +178,7 @@ public static partial class CampaignExercises
         var expectedHash = Hash([]);
         try
         {
-            var predecessor = session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Predecessor
+            var predecessor = session.ReconstructionCheckpoint?.Predecessor
                 ?? throw new InvalidCampaignHistoryException("Missing successor-turn predecessor.");
             if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                 throw new InvalidCampaignHistoryException("Successor-turn predecessor did not replay.");

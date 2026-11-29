@@ -8,6 +8,35 @@ public sealed partial class ExerciseSession
 {
     internal OccurrenceEventStore RetainedEvents { get; private set; }
 
+    // The accepted cursor selects the key; retained entries supply only its predecessor.
+    // Legacy has no compatibility pending value. A missing entry is not a legacy fallback.
+    internal CheckpointBinding? PendingCheckpoint => BindPendingCheckpoint(includeReaction: true);
+    internal CheckpointBinding? StageCheckpoint => BindPendingCheckpoint(includeReaction: false);
+
+    private CheckpointBinding? BindPendingCheckpoint(bool includeReaction)
+    {
+        var key = PendingFromCursor.DeriveKey(this, includeReaction);
+        return key == CheckpointKey.Legacy ? null : new(key, PredecessorFor(key));
+    }
+
+    // The visible key remains the current cursor key. The replay predecessor belongs to
+    // the actual accepted head, which differs at the opening and final closure of Reaction.
+    internal CheckpointBinding? ReconstructionCheckpoint
+    {
+        get
+        {
+            var key = PendingFromCursor.DeriveKey(this);
+            return key == CheckpointKey.Legacy ? null : new(key, PredecessorFor(CheckpointDispatch.PayloadKey(this, key)));
+        }
+    }
+
+    private ExerciseSession? PredecessorFor(CheckpointKey key) => key.Mechanic switch
+    {
+        CheckpointMechanic.TurnBoundary or CheckpointMechanic.TurnSuccessor => RetainedTurnEvent(key)?.Predecessor,
+        CheckpointMechanic.NativeReaction => NativeReaction?.OpenPredecessor,
+        _ => RetainedPredecessor(key.Occurrence, key.Mechanic),
+    };
+
     internal T? RetainedEvent<T>(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) where T : class =>
         RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.Event as T;
 

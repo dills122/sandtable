@@ -130,7 +130,7 @@ public static partial class CampaignExercises
         {
             var expected = CampaignCurrentEventSerializer.Serialize(last, completedSession.Context);
             expectedHash = Hash(expected);
-            var predecessor = completedSession.NativeReaction?.OpenPredecessor
+            var predecessor = completedSession.ReconstructionCheckpoint?.Predecessor
                 ?? throw new InvalidCampaignHistoryException("Native Reaction event has no predecessor.");
             if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                 throw new InvalidCampaignHistoryException("Native Reaction predecessor did not replay.");
