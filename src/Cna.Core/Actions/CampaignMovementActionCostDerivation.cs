@@ -1,3 +1,4 @@
+using Cna.Core.Content;
 using Cna.Core.Observations;
 using Cna.Core.Rules;
 
@@ -147,6 +148,25 @@ internal static class CampaignMovementActionCostDerivation
         {
             return null;
         }
+    }
+
+    // V6 content certification requires each non-vehicle element to be one battalion.
+    // The owner projection exposes vehicle cohort membership without opposing state.
+    internal static bool PermitsV6CombatStack(IReadOnlyList<ObservedOwnElement> own,
+        ObservedOwnElement mover, string destination)
+    {
+        if (mover.VehicleBreakdownRisk is not null) return true;
+        var moverSize = Cna1979Movement.LookupStackingValue(mover.OrganizationId);
+        if (!moverSize.IsSupported) return false;
+        var total = moverSize.Value.StackingValue;
+        foreach (var other in own.Where(value => value.ElementId != mover.ElementId
+            && value.CurrentLocationId == destination && value.VehicleBreakdownRisk is null))
+        {
+            var size = Cna1979Movement.LookupStackingValue(other.OrganizationId);
+            if (!size.IsSupported) return false;
+            total = checked(total + size.Value.StackingValue);
+        }
+        return total <= ContentPackV6Validator.MaximumSameSideCombatBattalions;
     }
 
     private static int? TryGetSupportedStackingValue(

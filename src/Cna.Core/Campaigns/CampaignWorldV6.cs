@@ -297,7 +297,7 @@ internal static class CampaignWorldV6Validator
         var combatGroups = world.Elements.Where(state =>
                 combatFacts[state.ElementId].CombatClassificationId != Cna1979Combat.TruckConvoyClassificationId)
             .GroupBy(state => (contentElements[state.ElementId].SideId, state.CurrentLocationId));
-        if (combatGroups.Any(group => group.Count() > 1)) return false;
+        if (combatGroups.Any(group => group.Count() > ContentPackV6Validator.MaximumSameSideCombatBattalions)) return false;
 
         var stateById = world.Elements.ToDictionary(value => value.ElementId, StringComparer.Ordinal);
         var expectedRepresentations = scenario.InitialPlacements.Select((placement, index) => new
