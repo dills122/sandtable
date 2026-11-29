@@ -6867,17 +6867,11 @@ public static partial class CampaignExercises
         ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.ActiveThirdStageAssault is { } thirdStageAssault)
-            return thirdStageAssault.Release
+        if (SelectReleaseControlOccurrence(session, requireRelease: true) is { } owner)
+            return owner.Runtime.Release
                 ?? throw new InvalidOperationException("Stage 3 Reserve Release is not open.");
         if (IsStageThreeCombatUnwired(session))
             throw new InvalidOperationException("Stage 3 Reserve Release is not open.");
-        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault)?.Release is { } stageEntrySecondSide)
-            return stageEntrySecondSide;
-        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)?.Release is { } stageEntrySide)
-            return stageEntrySide;
-        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault)?.Release is { } secondSide)
-            return secondSide;
         if (session.CurrentPostRepeat is { } later)
             return later.Release;
         if (session.CurrentRepeatAssault?.Release is { } repeated)
@@ -6932,19 +6926,7 @@ public static partial class CampaignExercises
                     CampaignActionSubmissionRejectionReason.InvalidAuthority);
             var (nextState, emitted) = state.Choose(session.Context, elementId, choice);
             var contacts = session.CurrentContacts.AdvanceNativeReserveRelease(emitted);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(emitted, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntrySecondAssaultEvent(emitted, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntryAssaultEvent(emitted, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
-                ? session.WithSecondAssaultEvent(emitted, contacts)
-                : session.CurrentPostRepeat is not null
-                ? session.WithPostRepeatEvent(emitted, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(emitted, contacts)
-                    : session.WithReserveReleaseEvent(emitted, contacts);
+            var next = WithReleaseControlEvent(session, emitted, contacts);
             var bytes = emitted.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(state.CampaignId,
                 state.StateVersion, nextState.StateVersion,
@@ -6971,19 +6953,7 @@ public static partial class CampaignExercises
                     CampaignActionSubmissionRejectionReason.InvalidAuthority);
             var (nextState, emitted) = state.Complete(session.Context);
             var contacts = session.CurrentContacts.AdvanceNativeReserveRelease(emitted);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(emitted, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntrySecondAssaultEvent(emitted, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntryAssaultEvent(emitted, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
-                ? session.WithSecondAssaultEvent(emitted, contacts)
-                : session.CurrentPostRepeat is not null
-                ? session.WithPostRepeatEvent(emitted, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(emitted, contacts)
-                    : session.WithReserveReleaseEvent(emitted, contacts);
+            var next = WithReleaseControlEvent(session, emitted, contacts);
             var bytes = emitted.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(state.CampaignId,
                 state.StateVersion, nextState.StateVersion,
@@ -7002,19 +6972,7 @@ public static partial class CampaignExercises
     internal static CampaignNativeReserveReleaseStateV27 QueryPendingNativeCycleControl(ExerciseSession session)
     {
         var release = QueryNativeReserveReleaseState(session);
-        if ((session.ActiveThirdStageAssault is { } thirdStageControl
-                ? thirdStageControl.Control
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { } stageEntrySecondControl
-                ? stageEntrySecondControl.Control
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { } stageEntryControl
-                ? stageEntryControl.Control
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
-                ? secondSideControl.Control
-                : session.CurrentRepeatAssault?.Release is not null
-                ? session.CurrentRepeatAssault.Control
-                : session.CurrentPostRepeat is not null
-                    ? session.CurrentPostRepeat.Control
-                    : session.CurrentCycleControl) is not null
+        if (ReleaseControlFor(session) is not null
             || !release.Completed || release.StateVersion != session.CurrentContacts.AuthorityVersion)
             throw new InvalidOperationException("No pending cycle-control decision is available.");
         return release;
@@ -7051,19 +7009,7 @@ public static partial class CampaignExercises
                 openedAtUnixMilliseconds, deadlineUnixMilliseconds, highWaterUnixMilliseconds,
                 cancelledAtUnixMilliseconds, reason);
             var contacts = session.CurrentContacts.AdvanceNativeReserveRelease(control);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(control, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntrySecondAssaultEvent(control, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntryAssaultEvent(control, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
-                ? session.WithSecondAssaultEvent(control, contacts)
-                : session.CurrentPostRepeat is not null
-                ? session.WithPostRepeatEvent(control, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(control, contacts)
-                    : session.WithReserveReleaseEvent(control, contacts);
+            var next = WithReleaseControlEvent(session, control, contacts);
             var bytes = control.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(release.CampaignId,
                 release.StateVersion, control.StateVersion, control.NextPositionId,
@@ -7099,19 +7045,7 @@ public static partial class CampaignExercises
                 openedAtUnixMilliseconds, deadlineUnixMilliseconds, highWaterUnixMilliseconds,
                 cancelledAtUnixMilliseconds, reason);
             var contacts = session.CurrentContacts.AdvanceNativeCycleControl(control);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(control, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntrySecondAssaultEvent(control, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntryAssaultEvent(control, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
-                ? session.WithSecondAssaultEvent(control, contacts)
-                : session.CurrentPostRepeat is not null
-                ? session.WithPostRepeatEvent(control, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(control, contacts)
-                    : session.WithCycleControlEvent(control, contacts);
+            var next = WithReleaseControlEvent(session, control, contacts);
             var bytes = control.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(release.CampaignId,
                 release.StateVersion, control.StateVersion, control.NextPositionId,
@@ -8276,19 +8210,7 @@ public static partial class CampaignExercises
             var release = QueryNativeReserveReleaseState(session);
             var expectedAudience = release.ActingSide == LandSide.Axis
                 ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
-            if ((session.ActiveThirdStageAssault is { } thirdStageSideControl
-                    ? thirdStageSideControl.Control
-                    : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { } stageEntrySecondSideControl
-                    ? stageEntrySecondSideControl.Control
-                    : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { } stageEntrySideControl
-                    ? stageEntrySideControl.Control
-                    : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
-                    ? secondSideControl.Control
-                    : session.CurrentRepeatAssault?.Release is not null
-                    ? session.CurrentRepeatAssault.Control
-                    : session.CurrentPostRepeat is not null
-                        ? session.CurrentPostRepeat.Control
-                        : session.CurrentCycleControl) is not null
+            if (ReleaseControlFor(session) is not null
                 || !release.Completed
                 || audience != expectedAudience
                 || release.StateVersion != session.CurrentContacts.AuthorityVersion)
@@ -8306,19 +8228,7 @@ public static partial class CampaignExercises
                     CampaignActionSubmissionRejectionReason.RuleNotImplemented);
             }
             var contacts = session.CurrentContacts.AdvanceNativeCycleControl(control);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(control, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntrySecondAssaultEvent(control, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntryAssaultEvent(control, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
-                ? session.WithSecondAssaultEvent(control, contacts)
-                : session.CurrentPostRepeat is not null
-                ? session.WithPostRepeatEvent(control, contacts)
-                : session.CurrentRepeatAssault?.Release is not null
-                    ? session.WithRepeatAssaultEvent(control, contacts)
-                    : session.WithCycleControlEvent(control, contacts);
+            var next = WithReleaseControlEvent(session, control, contacts);
             var bytes = control.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(release.CampaignId,
                 release.StateVersion, control.StateVersion,
