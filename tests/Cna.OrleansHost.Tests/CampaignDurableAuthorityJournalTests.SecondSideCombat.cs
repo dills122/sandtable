@@ -59,7 +59,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     // pair, so the source-backed V19 force-unavailable cancellation runs and
     // the second side reaches its own Reserve Release.
     [Fact]
-    public void SecondSideUnpayableAssaultCancelsIntoItsOwnReserveRelease()
+    public async Task SecondSideUnpayableAssaultCancelsIntoItsOwnReserveRelease()
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
@@ -71,10 +71,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var checkpoint = CampaignExercises.QueryCheckpoint(cold);
         Assert.Equal(27, checkpoint.ContractVersion);
         Assert.Equal(SecondCombatPrefix + "reserve-release", checkpoint.PositionId);
+        await fixture.AssertEveryPersistedPendingPrefix(request, cold, "s7c-second-unpayable", buildersOnly: true);
     }
 
     [Fact]
-    public void SecondSidePayableAssaultSealsForceAndColdReplays()
+    public async Task SecondSidePayableAssaultSealsForceAndColdReplays()
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
@@ -111,6 +112,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(27, checkpoint.ContractVersion);
         Assert.Equal(SecondCombatPrefix + "reserve-release", checkpoint.PositionId);
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
+        await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "s7c-second-payable", buildersOnly: true);
     }
 
     // Item 5's own gap (per the handoff report): SecondSidePayableAssaultSealsForceAndColdReplays
@@ -126,7 +128,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     // Release/Truck-Convoy forks that do) are genuinely side-agnostic, not
     // just reachable because nothing exercised them yet.
     [Fact]
-    public void SecondSideDefenderRetreatAfterAssaultUsesSeatOpeningAndColdReplay()
+    public async Task SecondSideDefenderRetreatAfterAssaultUsesSeatOpeningAndColdReplay()
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
@@ -171,6 +173,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(27, checkpoint.ContractVersion);
         Assert.Equal(SecondCombatPrefix + "reserve-release", checkpoint.PositionId);
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
+        await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "s7c-second-retreat", buildersOnly: true);
     }
 
     // Second-side analog of the first side's own CaptorCustodyUsesSideSafeOpeningAndColdReceipt
@@ -178,7 +181,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     // genuinely requires a real captor custody disposition, with no preceding
     // retreat decision (unlike the test above).
     [Fact]
-    public void SecondSideCaptorCustodyUsesSideSafeOpeningAndColdReceipt()
+    public async Task SecondSideCaptorCustodyUsesSideSafeOpeningAndColdReceipt()
     {
         using var fixture = new JournalFixture();
         var clock = new ManualClock();
@@ -203,6 +206,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(27, checkpoint.ContractVersion);
         Assert.Equal(SecondCombatPrefix + "reserve-release", checkpoint.PositionId);
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
+        await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "s7c-second-custody", buildersOnly: true);
     }
 
     // Shared custody-resolution step: whichever side the captor opening

@@ -62,6 +62,24 @@ public static class PendingOracleAssertions
         }
     }
 
+    // Additional targeted histories need only the builder proof, not another
+    // full archived checkpoint/discovery/observation differential pass.
+    public static void AssertHostBuilderPrefix(ExerciseSession live, ExerciseSession cold, string address)
+    {
+        var liveCheckpoint = CampaignExercises.QueryCheckpoint(live, out var liveKey);
+        var coldCheckpoint = CampaignExercises.QueryCheckpoint(cold, out var coldKey);
+        Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion, liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),
+            (coldCheckpoint.ContractVersion, coldCheckpoint.CampaignId, coldCheckpoint.StateVersion, coldCheckpoint.RulesetHash, coldCheckpoint.PositionId));
+        Assert.Equal(liveKey, coldKey);
+        foreach (var (mode, session) in new[] { ("live", live), ("cold", cold) })
+        {
+            var checkpoint = CampaignExercises.QueryCheckpoint(session, out var key);
+            var prefixAddress = $"{address}/{mode}";
+            HostBuilderEquivalenceAssertions.AssertEquivalent(session, prefixAddress, prefixAddress);
+            S7cPrefixCapture.Write("targeted-checkpoint", prefixAddress, new { QueryKey = key, checkpoint.StateVersion, checkpoint.PositionId });
+        }
+    }
+
     public static void AssertPersistedBuilder(ExerciseSession predecessor, ExerciseSession successor,
         CampaignHostAcceptedStep step, string address) =>
         HostBuilderEquivalenceAssertions.AssertPersistedStep(predecessor, successor, step, address);

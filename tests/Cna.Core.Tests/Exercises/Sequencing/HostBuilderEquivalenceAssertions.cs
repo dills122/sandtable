@@ -95,6 +95,8 @@ internal static class HostBuilderEquivalenceAssertions
                 result = ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
             }
             var command = Compare(builder, session, result!, detail);
+            if (builder.Kind == CampaignHostAcceptedStep.NativeCombatForceCancellationKind && command is not null)
+                AssertCancelledBranch(result!.SuccessorSession!, detail, captureAddress);
             captured?.Add(new
             {
                 builder.Kind,
@@ -120,6 +122,28 @@ internal static class HostBuilderEquivalenceAssertions
             CompareErrors(oldError, newError, $"{detail}/{kind} binding");
             Assert.Equal(expected, actual);
             captured?.Add(new { Binding = kind, Value = actual, Error = newError?.GetType().FullName, newError?.Message });
+        }
+    }
+
+    // A cancellation is an accepted immutable branch even if the archived
+    // persisted history took the normal completion instead. Exercise its existing
+    // System continuation independently, without changing the persisted stream.
+    private static void AssertCancelledBranch(ExerciseSession session, string detail, string? address)
+    {
+        foreach (var kind in new[] { CampaignHostAcceptedStep.NativeCombatAntiArmorKind, CampaignHostAcceptedStep.NativeCombatCancelledAssaultKind })
+        {
+            var builder = Builders.Single(value => value.Kind == kind);
+            var result = builder.Apply(session);
+            Assert.True(result.IsAccepted, $"{detail}/cancelled branch/{kind}: {result.RejectionReason}");
+            var bytes = Compare(builder, session, result, $"{detail}/cancelled branch");
+            Assert.NotNull(bytes);
+            if (address is not null)
+                S7cPrefixCapture.Write("cancelled-branch", $"{address}/{kind}", new
+                {
+                    Command = bytes,
+                    Receipt = CampaignActionAcceptanceReceiptSerializer.Serialize(result.Evidence!.Receipt),
+                });
+            session = result.SuccessorSession!;
         }
     }
 
