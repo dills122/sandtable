@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
+using Cna.Core.Content;
 using Cna.Core.Exercises;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
@@ -135,6 +136,95 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
         foreach (var sample in cuts) AssertCycleControlOffers(sample.Session);
     }
 
+    [Theory]
+    [InlineData(Cna1979BreakdownSetupCatalog.TruckSetupId, 12345)]
+    [InlineData(Cna1979BreakdownSetupCatalog.ReactionSetupId, 12345)]
+    [InlineData(Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId, 101)]
+    [InlineData(Cna1979BreakdownSetupCatalog.RaceToTheWellsContactLabSetupId, 110)]
+    public void SampledReactionSuccessorsUseTheSameMovePredicate(string setupId, int seed)
+    {
+        var samples = SequencingScenarios.DriveMovementInvariantSamples(setupId, (ulong)seed).Samples;
+        var reactionCuts = 0;
+        foreach (var sample in samples.Where(sample => sample.Label.EndsWith(".reserve", StringComparison.Ordinal)
+            && sample.Session.CurrentHistory[^1] is CampaignNativeSecondReserveV43))
+        {
+            var session = sample.Session;
+            var side = Assert.IsType<CampaignNativeSecondReserveV43>(session.CurrentHistory[^1]).Side;
+            var audience = Audience(side);
+            var checkpoint = CampaignExercises.QueryCheckpoint(session);
+            var second = sample.Label == "op1.second.reserve";
+            var elements = session.Context.ArtifactV6!.Definition.LegacyDefinition.Elements.Where(element =>
+                element.SideId == CampaignSnapshotSerializer.FormatSide(side) && element.BreakdownVehicleCohort is null);
+            foreach (var element in elements)
+            {
+                var draft = second
+                    ? CampaignHostAdapter.QuerySecondMovementOwnerDraft(session, audience, element.ElementId)
+                    : CampaignHostAdapter.QueryStageEntryMovementOwnerDraft(session, audience, element.ElementId);
+                foreach (var action in draft.PrivateActionIds)
+                {
+                    var command = new CampaignActionSubmission(1, checkpoint.CampaignId, checkpoint.StateVersion,
+                        checkpoint.PositionId, audience, action);
+                    var result = second
+                        ? CampaignHostAdapter.SubmitSecondMovement(session, command, element.ElementId)
+                        : CampaignHostAdapter.SubmitStageEntryMovement(session, command, element.ElementId);
+                    if (result.SuccessorSession is { NativeReaction.IsOpen: true } opened)
+                    {
+                        AssertReactionOffers(opened);
+                        reactionCuts++;
+                    }
+                }
+            }
+        }
+        output.WriteLine($"{setupId}: {reactionCuts} native Reaction successor cuts checked.");
+        if (setupId is Cna1979BreakdownSetupCatalog.ReactionSetupId or Cna1979BreakdownSetupCatalog.RaceToTheWellsContactLabSetupId)
+            Assert.True(reactionCuts > 0, $"{setupId}: expected non-vacuous Reaction coverage.");
+    }
+
+    [Fact]
+    public void OriginalWellsContentUsesTheSameMovePredicateAtAValidatedContactCut()
+    {
+        // The original setup's completion-only samples have no contact. Use the sampled
+        // contact locations with original Wells' own components, representations and ledgers.
+        // This is a cut-level property test, rather than a claim about an original-setup replay.
+        var session = ContactLabCut(132, 2);
+        var native = Assert.IsType<NativeReactionCut>(session.NativeReaction);
+        var trigger = Assert.IsType<CampaignNativeSecondMoveV44>(native.Last);
+        var setup = CampaignSetupSnapshotV6.FromDefinition(Cna1979BreakdownSetupCatalog.Definitions.Single(
+            value => value.SetupId == Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId));
+        var artifact = Cna1979SyntheticContentCatalog.RaceToTheWellsArtifactV6;
+        var context = CampaignContentContext.Create(artifact, setup.Content.ScenarioId);
+        var initial = CampaignWorldV6Factory.CreateInitial(artifact, context.Scenario);
+        var locations = native.World.Elements.ToDictionary(value => value.ElementId, value => value.CurrentLocationId, StringComparer.Ordinal);
+        var world = new CampaignWorldSnapshotV6(initial.ContractVersion, initial.Elements.Select(value =>
+            new CampaignElementStateV5(value.ElementId, locations[value.ElementId], value.ReserveStatus, value.OperationalState, value.Components)),
+            initial.Representations.Select(value => new CampaignMapRepresentationState(value.RepresentationId,
+                locations[value.BoundElementIds.Single()], value.BindingKind, value.BoundElementIds)), initial.BrokenVehicleLots);
+        Assert.True(CampaignWorldV6Validator.IsValid(world, artifact, context.Scenario));
+        var position = native.Window!.ReactingPosition.SuspendedMovementPosition;
+        var ruleset = session.CurrentSnapshot.RulesetHash;
+        var weather = CampaignExercises.NativeReactionWeather(session, position.GameTurn, position.OperationStage);
+        var input = new ElementMovedV3ReplayInput(trigger.CampaignId, trigger.PriorStateVersion, position.PositionId,
+            trigger.Side, trigger.ElementId, trigger.OriginLocationId, trigger.DestinationLocationId);
+        var representation = world.Representations.Single(value => value.BoundElementIds.Contains(trigger.ElementId));
+        var window = CampaignElementMovedV3Factory.CreateWindowForMovement(trigger.CampaignId, ruleset,
+            trigger.PriorStateVersion, position, artifact, context.Scenario, input, representation, world,
+            native.Window.ReactingSide, CampaignNativeSecondMoveV44.CurrentContractVersion);
+        Assert.NotNull(window);
+        trigger = trigger with
+        {
+            ReactionWindow = window,
+            RepresentationId = representation.RepresentationId,
+            ResultWorldHash = CampaignNativeCombatPaidWorldV22.Hash(world),
+        };
+        var cut = CampaignNativeReactionCut.Bind(trigger, world, context, position.GameTurn, ruleset, weather, window.WindowId);
+        Assert.NotEmpty(window.FrozenOpportunities.SelectMany(opportunity => cut.MoveOptions(opportunity)));
+        var refused = new List<string>();
+        var expected = AssertProjectionMatchesFactory(cut, trigger, context, ruleset, refused.Add);
+        Assert.NotEmpty(refused);
+        Assert.NotEmpty(expected.OfType<MoveReactingElementAction>());
+        output.WriteLine($"Original Wells validated contact cut: {refused.Count} D6-refused and {expected.OfType<MoveReactingElementAction>().Count()} accepted moves checked.");
+    }
+
     private static void AssertReactionOffers(ExerciseSession session, Action<string>? reportRefusal = null)
     {
         var native = session.NativeReaction!;
@@ -147,6 +237,27 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
         var weather = CampaignExercises.NativeReactionWeather(session, position.GameTurn, position.OperationStage);
         var cut = CampaignNativeReactionCut.Bind(native.Last, native.World, session.Context,
             position.GameTurn, ruleset, weather, native.WindowId);
+        var expected = AssertProjectionMatchesFactory(cut, native.Last, session.Context, ruleset, reportRefusal);
+        if (query.ActionSet!.Candidates.Count == 0)
+        {
+            Assert.Empty(expected); // System-only closure, no owner choices.
+            var unavailable = Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryReactionOwnerDraft(session, audience));
+            Assert.Equal("Reaction is unavailable for this audience.", unavailable.Message);
+            return;
+        }
+        var draft = CampaignHostAdapter.QueryReactionOwnerDraft(session, audience);
+        AssertAccepted(session, audience, draft, CampaignHostAdapter.SubmitReaction);
+        var sortedIds = expected.OrderBy(action => action.Kind, StringComparer.Ordinal)
+            .ThenBy(action => action.ActionId, StringComparer.Ordinal).Select(action => action.ActionId).ToArray();
+        Assert.Equal(sortedIds, query.ActionSet.Candidates.Select(action => action.ActionId));
+        Assert.Equal(sortedIds, draft.PrivateActionIds);
+    }
+
+    private static List<CampaignActionCandidate> AssertProjectionMatchesFactory(CampaignNativeReactionCut cut, object predecessor,
+        CampaignContentContext context, string ruleset, Action<string>? reportRefusal = null)
+    {
+        var window = cut.Window;
+        var position = window.ReactingPosition.SuspendedMovementPosition;
         // Compare to the pre-filter order and identity, retaining only moves the existing factory accepts.
         var expected = new List<CampaignActionCandidate>();
         var anySourceMoves = false;
@@ -155,35 +266,38 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
             foreach (var option in cut.MoveOptions(opportunity))
             {
                 anySourceMoves = true;
+                var projection = cut.ProjectMove(opportunity, option);
+                var description = $"{position.PositionId}, {opportunity.OpportunityId.Value}, {option.OriginLocationId} -> {option.DestinationLocationId}";
                 try
                 {
-                    CampaignNativeReactionMoveV59.Create(native.Last, native.World, session.Context,
-                        position.GameTurn, ruleset, weather, native.WindowId, opportunity.OpportunityId, option.DestinationLocationId);
+                    var transition = CampaignNativeReactionMoveV59.Create(predecessor, cut.World, context,
+                        position.GameTurn, ruleset, cut.Weather, window.WindowId, opportunity.OpportunityId, option.DestinationLocationId);
+                    Assert.False(projection.WouldOpenWindow, $"{description}: projected D6 refusal but factory accepted.");
+                    Assert.Equal(projection.World, transition.World);
+                    Assert.Equal(projection.Cost, transition.Event.Cost);
                 }
-                catch (CampaignRuleNotImplementedException)
+                catch (CampaignRuleNotImplementedException error)
                 {
+                    Assert.True(projection.WouldOpenWindow, $"{description}: factory refused without projected D6 match.");
+                    Assert.Equal("A Reaction move cannot open another Reaction window yet.", error.Message);
                     reportRefusal?.Invoke($"{option.OriginLocationId} -> {option.DestinationLocationId}");
                     continue;
                 }
-                expected.Add(new MoveReactingElementAction(native.WindowId.Value, opportunity.OpportunityId.Value,
+                catch (Exception error) when (error is InvalidOperationException or ArgumentException or ArithmeticException)
+                {
+                    Assert.Fail($"{description}: unexpected factory rejection ({error.GetType().Name}): {error.Message}");
+                }
+                expected.Add(new MoveReactingElementAction(window.WindowId.Value, opportunity.OpportunityId.Value,
                     option.OriginLocationId, option.DestinationLocationId, option.CostBreakdown));
             }
         }
         if (window.ActiveOpportunityId is { } active)
-            expected.Add(new CompleteReactionParticipantAction(native.WindowId.Value, active.Value));
+            expected.Add(new CompleteReactionParticipantAction(window.WindowId.Value, active.Value));
         else if (anySourceMoves)
-            expected.Add(new DeclineReactionWindowAction(native.WindowId.Value));
-        if (query.ActionSet!.Candidates.Count == 0)
-        {
-            Assert.Empty(expected); // System-only closure, no owner choices.
-            return;
-        }
-        var draft = CampaignHostAdapter.QueryReactionOwnerDraft(session, audience);
-        AssertAccepted(session, audience, draft, CampaignHostAdapter.SubmitReaction);
+            expected.Add(new DeclineReactionWindowAction(window.WindowId.Value));
         Assert.Equal(expected.Select(action => action.ActionId),
-            CampaignNativeReactionActions.Derive(cut, audience).Select(action => action.ActionId));
-        Assert.Equal(expected.OrderBy(action => action.Kind, StringComparer.Ordinal)
-            .ThenBy(action => action.ActionId, StringComparer.Ordinal).Select(action => action.ActionId), draft.PrivateActionIds);
+            CampaignNativeReactionActions.Derive(cut, Audience(window.ReactingSide)).Select(action => action.ActionId));
+        return expected;
     }
 
     private static void AssertHistoryOffers(ExerciseSession session)
@@ -196,15 +310,10 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
                 && CampaignOpenSeatCatalog.CandidatesFor(cursor).IsLegacyChain)
             {
                 var audience = Audience(legacy.ReactingSide);
-                try
-                {
-                    var draft = CampaignHostAdapter.QueryReactionOwnerDraft(cursor, audience);
-                    AssertAccepted(cursor, audience, draft, CampaignHostAdapter.SubmitReaction);
-                }
-                catch (CampaignHostAdapter.CampaignReactionWindowRuleNotImplementedException)
-                {
-                    // Retained explicit unsupported-opening marker, not an advertised action.
-                }
+                // These captured legacy cuts were supported at baseline. An unsupported marker
+                // here is a regression; do not silently allow one to replace an existing opening.
+                var draft = CampaignHostAdapter.QueryReactionOwnerDraft(cursor, audience);
+                AssertAccepted(cursor, audience, draft, CampaignHostAdapter.SubmitReaction);
             }
             if (cursor.CurrentHistory[^1] is CampaignNativeReserveReleaseEventV27 { Kind: "completed" })
                 AssertCycleControlOffers(cursor);
@@ -253,6 +362,7 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
             Cna1979Ruleset.Manifest.Hash, (ulong)seed, setup.SetupId, setup.SetupHash,
             setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId));
         Assert.True(started.IsStarted);
+        Assert.NotNull(started.CreationEventBytes);
         // InProcessDriver's pinned timing configuration is required by the force-unavailable
         // cancellation in seed 110's prefix, even though no wall-clock timeout is involved.
         const int budgetMs = 3_600_000;
@@ -281,8 +391,21 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
             }
         }
         Assert.True(imported.IsVerified, $"Seed {seed}: {imported.RejectionReason}");
+        AssertCanonicalHistory(imported.Session!, started.CreationEventBytes, steps[..^1]);
         var retry = CampaignHostAdapter.ImportResumed(imported.Session!, [steps[^1]], timing: timing);
         Assert.True(retry.IsVerified, $"Seed {seed} accepted retry: {retry.RejectionReason}");
+        AssertCanonicalHistory(retry.Session!, started.CreationEventBytes, steps);
         return imported.Session!;
+    }
+
+    private static void AssertCanonicalHistory(ExerciseSession session, byte[] creationEvent, IReadOnlyList<CampaignHostAcceptedStep> steps)
+    {
+        var expected = new[] { creationEvent }.Concat(steps.SelectMany(step => step.EventRecords)).ToArray();
+        Assert.Equal(expected.Length, session.CurrentHistory.Count);
+        for (var index = 0; index < expected.Length; index++)
+            Assert.Equal(expected[index], CampaignCurrentEventSerializer.Serialize(session.CurrentHistory[index], session.Context));
+        var receipt = CampaignActionAcceptanceReceiptSerializer.DeserializeCanonical(steps[^1].CanonicalReceipt);
+        Assert.Equal(receipt.CommittedStateVersion, CampaignExercises.QueryCheckpoint(session).StateVersion);
+        Assert.True(CampaignExercises.Reconstruct(session).IsVerified);
     }
 }
