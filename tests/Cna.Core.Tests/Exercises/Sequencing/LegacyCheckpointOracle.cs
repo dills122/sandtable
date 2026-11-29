@@ -152,9 +152,9 @@ internal static class LegacyCheckpointOracle
             case StageEntryReservePending:
                 return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)!, session.CurrentSnapshot);
             case PostCombatPassPending:
-                return new ExerciseCheckpoint(session.CurrentPostCombatPass!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass)!, session.CurrentSnapshot);
             case TruckConvoyPassPending:
-                return new ExerciseCheckpoint(session.CurrentTruckConvoyPass!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)!, session.CurrentSnapshot);
         }
         if (session.CurrentPostRepeatEvents.Count > 0
             && session.CurrentPostRepeat?.ActiveAssault is null)

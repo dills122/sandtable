@@ -4314,9 +4314,9 @@ public static partial class CampaignExercises
             case { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Reserve }:
                 return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)!, session.CurrentSnapshot);
             case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.PostCombatPass }:
-                return new ExerciseCheckpoint(session.CurrentPostCombatPass!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass)!, session.CurrentSnapshot);
             case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.TruckConvoyPass }:
-                return new ExerciseCheckpoint(session.CurrentTruckConvoyPass!, session.CurrentSnapshot);
+                return new ExerciseCheckpoint(session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)!, session.CurrentSnapshot);
         }
         if (key != CheckpointKey.Legacy)
             throw new InvalidCampaignHistoryException("Unsupported checkpoint key.");
@@ -7338,7 +7338,7 @@ public static partial class CampaignExercises
         if (session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.Second, CheckpointMechanic.Reserve) is { } reserve)
             return (reserve, session.RetainedWorld(CheckpointOccurrence.Second, CheckpointMechanic.Reserve)
                 ?? throw new InvalidOperationException("Second Reserve World is missing."));
-        if (session.CurrentPostCombatPass is { } phase)
+        if (session.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass) is { } phase)
             return (phase, QueryNativeReserveReleaseState(session).World);
         throw new InvalidOperationException("Second Reserve requires completed first-side phases.");
     }
@@ -8119,7 +8119,7 @@ public static partial class CampaignExercises
             ? stageEntrySide.PostCombatPasses.Count > 0 ? stageEntrySide.PostCombatPasses[^1] : stageEntryConvoy
             : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { TruckConvoyPass: { } secondConvoy } secondSide
             ? secondSide.PostCombatPasses.Count > 0 ? secondSide.PostCombatPasses[^1] : secondConvoy
-            : (object?)session.CurrentPostCombatPass ?? session.CurrentTruckConvoyPass
+            : (object?)session.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass) ?? session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)
         ?? throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.");
 
     internal static ExerciseStepResult SubmitPostCombatPass(ExerciseSession session,
@@ -8149,7 +8149,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntryAssaultEvent(passed, contacts)
                 : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(passed, contacts)
-                : session.WithPostCombatPass(passed, contacts);
+                : session.WithLegacyTailEvent(passed, contacts);
             var bytes = passed.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(passed.CampaignId,
                 passed.PriorStateVersion, passed.StateVersion, passed.NextPositionId, audience, actionId);
@@ -8215,7 +8215,7 @@ public static partial class CampaignExercises
                 throw new InvalidOperationException("Truck Convoy requires a finished cycle.");
             return (secondRelease, secondSide.Control);
         }
-        if (session.CurrentTruckConvoyPass is not null)
+        if (session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass) is not null)
             throw new InvalidOperationException("Truck Convoy has already been passed.");
         var release = QueryNativeReserveReleaseState(session);
         var control = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { } stageEntrySideControl
@@ -8254,7 +8254,7 @@ public static partial class CampaignExercises
                 ? session.WithStageEntryAssaultEvent(passed, contacts)
                 : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
                 ? session.WithSecondAssaultEvent(passed, contacts)
-                : session.WithTruckConvoyPass(passed, contacts);
+                : session.WithLegacyTailEvent(passed, contacts);
             var bytes = passed.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(passed.CampaignId,
                 passed.PriorStateVersion, passed.StateVersion, passed.NextPositionId, audience, actionId);
@@ -10660,13 +10660,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.PostCombatPass }:
                 {
-                    if (completedSession.CurrentPostCombatPass is not { } phasePassed)
+                    if (completedSession.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass) is not { } phasePassed)
                         return InvalidNativeHistory(completedSession);
                     var expected = phasePassed.SerializeCanonical();
                     var passExpectedHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.PostCombatPassPredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass)
                             ?? throw new InvalidCampaignHistoryException("Post-combat pass has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Post-combat predecessor did not replay.");
@@ -10694,13 +10694,13 @@ public static partial class CampaignExercises
                 }
             case { Occurrence: CheckpointOccurrence.Legacy, Mechanic: CheckpointMechanic.TruckConvoyPass }:
                 {
-                    if (completedSession.CurrentTruckConvoyPass is not { } passed)
+                    if (completedSession.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass) is not { } passed)
                         return InvalidNativeHistory(completedSession);
                     var expected = passed.SerializeCanonical();
                     var passExpectedHash = Hash(expected);
                     try
                     {
-                        var predecessor = completedSession.TruckConvoyPassPredecessor
+                        var predecessor = completedSession.RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)
                             ?? throw new InvalidCampaignHistoryException("Truck Convoy pass has no predecessor.");
                         if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                             throw new InvalidCampaignHistoryException("Truck Convoy predecessor did not replay.");

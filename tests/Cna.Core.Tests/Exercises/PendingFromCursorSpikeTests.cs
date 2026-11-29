@@ -163,6 +163,13 @@ public sealed class PendingFromCursorSpikeTests
             .Count(p => p.Name.StartsWith("Current", StringComparison.Ordinal)
                 && p.PropertyType.Name.StartsWith("CampaignNative", StringComparison.Ordinal)
                 && p.GetValue(session) is not null);
+        // S5 moved the old parallel fields into exact occurrence slots. Count the
+        // surviving legacy fields and retained payloads, not just reflected properties.
+        nonNull += (from occurrence in Enum.GetValues<CheckpointOccurrence>()
+                    from mechanic in Enum.GetValues<CheckpointMechanic>()
+                    let retained = session.RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))
+                    where retained?.Event is not null || retained?.State is not null
+                    select retained).Count();
         samples.Add(new Sample(label, pending, position, nonNull, CampaignGameTurn.CurrentGameTurn(session)));
     }
 
@@ -183,7 +190,7 @@ public sealed class PendingFromCursorSpikeTests
 
         Assert.Empty(mismatches.Select(m => $"{m.sample.Label}: actual={m.sample.Pending} derived={m.derived}"));
         Assert.True(rows.Count > 50);
-        // Staleness really was exercised: many states carry >1 never-reset Current* fields.
+        // Staleness really was exercised: many states carry multiple retained occurrence payloads.
         Assert.Contains(rows, r => r.sample.NonNullCurrentFields >= 5 && r.derived == r.sample.Pending);
     }
 

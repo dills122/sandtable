@@ -13,6 +13,10 @@ internal static class RetainedSlotTestAccess
     {
         (CheckpointOccurrence Occurrence, CheckpointMechanic Mechanic, Member Member)? slot = name switch
         {
+            "CurrentTruckConvoyPass" => (CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass, Member.Event),
+            "TruckConvoyPassPredecessor" => (CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass, Member.Predecessor),
+            "CurrentPostCombatPass" => (CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass, Member.Event),
+            "PostCombatPassPredecessor" => (CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass, Member.Predecessor),
             "CurrentSecondReserve" => (CheckpointOccurrence.Second, CheckpointMechanic.Reserve, Member.Event),
             "SecondReservePredecessor" => (CheckpointOccurrence.Second, CheckpointMechanic.Reserve, Member.Predecessor),
             "CurrentSecondReserveWorld" => (CheckpointOccurrence.Second, CheckpointMechanic.Reserve, Member.World),

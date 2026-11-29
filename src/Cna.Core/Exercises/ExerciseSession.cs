@@ -814,10 +814,6 @@ public sealed partial class ExerciseSession
         ?? throw new InvalidOperationException("Pre-game setup does not have Content 6 authority.");
     internal ImmutableList<object> CurrentHistory { get; private set; }
     internal CampaignContactJournal CurrentContacts { get; private set; }
-    internal CampaignNativeTruckConvoyPassV41? CurrentTruckConvoyPass { get; private set; }
-    internal ExerciseSession? TruckConvoyPassPredecessor { get; private set; }
-    internal CampaignNativePostCombatPassV42? CurrentPostCombatPass { get; private set; }
-    internal ExerciseSession? PostCombatPassPredecessor { get; private set; }
     // #394: the second-side retained events use the Second occurrence key.
     // Its selection state remains World/Position-based (V47), rather than
     // CampaignSnapshotV11-based (V12). The completion uses the shared V13 type.
@@ -952,37 +948,25 @@ public sealed partial class ExerciseSession
         return successor;
     }
 
-    internal ExerciseSession WithPostCombatPass(CampaignNativePostCombatPassV42 passed,
-        CampaignContactJournal contacts)
+    internal ExerciseSession WithLegacyTailEvent(object campaignEvent, CampaignContactJournal contacts)
     {
-        ArgumentNullException.ThrowIfNull(passed);
+        ArgumentNullException.ThrowIfNull(campaignEvent);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentTruckConvoyPass is null || passed.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != passed.StateVersion)
-            throw new InvalidOperationException("Post-combat pass must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.PostCombatPassPredecessor = this;
-        successor.CurrentPostCombatPass = passed;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(passed);
-        return successor;
+        var hasConvoy = RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy,
+            CheckpointMechanic.TruckConvoyPass) is not null;
+        var mechanic = campaignEvent switch
+        {
+            CampaignNativeTruckConvoyPassV41 passed when !hasConvoy
+                && passed.PriorStateVersion == CurrentContacts.AuthorityVersion
+                && contacts.AuthorityVersion == passed.StateVersion => CheckpointMechanic.TruckConvoyPass,
+            CampaignNativePostCombatPassV42 passed when hasConvoy
+                && passed.PriorStateVersion == CurrentContacts.AuthorityVersion
+                && contacts.AuthorityVersion == passed.StateVersion => CheckpointMechanic.PostCombatPass,
+            _ => throw new InvalidOperationException("Legacy tail pass must advance its retained cut once."),
+        };
+        return WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.Legacy, mechanic), campaignEvent, contacts);
     }
 
-    internal ExerciseSession WithTruckConvoyPass(CampaignNativeTruckConvoyPassV41 passed,
-        CampaignContactJournal contacts)
-    {
-        ArgumentNullException.ThrowIfNull(passed);
-        ArgumentNullException.ThrowIfNull(contacts);
-        if (CurrentTruckConvoyPass is not null || passed.PriorStateVersion != CurrentContacts.AuthorityVersion
-            || contacts.AuthorityVersion != passed.StateVersion)
-            throw new InvalidOperationException("Truck Convoy pass must advance its retained cut once.");
-        var successor = (ExerciseSession)MemberwiseClone();
-        successor.TruckConvoyPassPredecessor = this;
-        successor.CurrentTruckConvoyPass = passed;
-        successor.CurrentContacts = contacts;
-        successor.CurrentHistory = CurrentHistory.Add(passed);
-        return successor;
-    }
     internal CampaignNativeCombatDecisionStateV12? CurrentCombatDecision { get; }
     internal CampaignNativeCombatNoAttackCompletionV13? CurrentNoAttackCompletion { get; }
     internal CampaignNativeCombatBarrageV14? CurrentCombatBarrage { get; }
@@ -1542,8 +1526,8 @@ public sealed partial class ExerciseSession
             nameof(StageEntryMovementCompletionPending) => new StageEntryMovementCompletionPending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.MovementCompletion)),
             nameof(StageEntryMovePending) => new StageEntryMovePending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Move)),
             nameof(StageEntryReservePending) => new StageEntryReservePending(RetainedPredecessor(CheckpointOccurrence.StageEntry, CheckpointMechanic.Reserve)),
-            nameof(PostCombatPassPending) => new PostCombatPassPending(PostCombatPassPredecessor),
-            nameof(TruckConvoyPassPending) => new TruckConvoyPassPending(TruckConvoyPassPredecessor),
+            nameof(PostCombatPassPending) => new PostCombatPassPending(RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass)),
+            nameof(TruckConvoyPassPending) => new TruckConvoyPassPending(RetainedPredecessor(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)),
             null => null,
             var unknown => throw new InvalidOperationException($"Unknown derived pending decision: {unknown}."),
         };
