@@ -390,7 +390,6 @@ public sealed partial class ExerciseSession
                 throw new ArgumentException(
                     "Repeated assault contacts differ from retained replay.",
                     nameof(contacts));
-            firstSideRepeatAssault = runtime;
             CurrentFirstRepeatAssault = runtime;
         }
         CurrentRepeatAssaultBaseContacts = repeatAssaultBaseContacts;
@@ -423,7 +422,6 @@ public sealed partial class ExerciseSession
                     "Later-cycle contacts differ from retained replay.",
                     nameof(contacts));
             CurrentPostRepeat = runtime;
-            firstSideRepeatAssault = runtime.ActiveAssault;
         }
         else if (CurrentRepeatAssault is
         {
@@ -447,7 +445,6 @@ public sealed partial class ExerciseSession
                     "Later-cycle contacts differ from retained replay.",
                     nameof(contacts));
             CurrentPostRepeat = runtime;
-            firstSideRepeatAssault = runtime.ActiveAssault;
         }
         CurrentPostRepeatBaseContacts = postRepeatBaseContacts;
         CurrentPostRepeatEvents = Array.AsReadOnly(laterEvents);
@@ -721,28 +718,26 @@ public sealed partial class ExerciseSession
             postRepeatBaseContacts: CurrentPostRepeatBaseContacts ?? CurrentContacts,
             postRepeatEvents: CurrentPostRepeatEvents.Append(campaignEvent));
 
+    internal ExerciseSession WithOccurrenceAssaultEvent(CheckpointKey key, object campaignEvent, CampaignContactJournal contacts) =>
+        key switch
+        {
+            { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Assault } => WithThirdStageSecondAssaultEvent(campaignEvent, contacts),
+            { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Assault } => WithThirdStageAssaultEvent(campaignEvent, contacts),
+            { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault } => WithStageEntrySecondAssaultEvent(campaignEvent, contacts),
+            { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Assault } => WithStageEntryAssaultEvent(campaignEvent, contacts),
+            { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Assault } => WithSecondAssaultEvent(campaignEvent, contacts),
+            _ => throw new InvalidOperationException("Unsupported assault occurrence."),
+        };
+
     internal ExerciseSession WithRepeatAssaultEvent(object campaignEvent,
         CampaignContactJournal contacts)
     {
-        // MTS-TASK-006 (2026-11-23): this stage's own SECOND acting side's
-        // assault runtime is chronologically latest, so it is checked
-        // first -- same ordering discipline as every branch in this
-        // dispatch.
-        // Stage 3 resolves its current acting side before any retained earlier runtime.
-        if (RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve) is not null)
-            return RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault) is not null
-                ? WithThirdStageSecondAssaultEvent(campaignEvent, contacts)
-                : throw new InvalidOperationException("Stage 3 second-side assault runtime is not open.");
-        if (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault) is not null)
-            return WithThirdStageAssaultEvent(campaignEvent, contacts);
-        if (RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null)
+        if (OccurrenceAssaultOwnership.Select(this, OccurrenceAssaultSelection.RepeatWrite) is { } owner)
+            return WithOccurrenceAssaultEvent(owner.Key, campaignEvent, contacts);
+        if (OccurrenceAssaultOwnership.ThirdStageSecondOpened(this))
+            throw new InvalidOperationException("Stage 3 second-side assault runtime is not open.");
+        if (OccurrenceAssaultOwnership.ThirdStageDeclared(this))
             throw new InvalidOperationException("Stage 3 assault runtime is not open.");
-        if (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null)
-            return WithStageEntrySecondAssaultEvent(campaignEvent, contacts);
-        if (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null)
-            return WithStageEntryAssaultEvent(campaignEvent, contacts);
-        if (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null)
-            return WithSecondAssaultEvent(campaignEvent, contacts);
         if (CurrentPostRepeat?.ActiveAssault is not null)
             return WithPostRepeatEvent(campaignEvent, contacts);
         // Perf seeding path (Phase 1 of #436): CurrentAmmunitionLedger is
@@ -1022,25 +1017,9 @@ public sealed partial class ExerciseSession
     internal CampaignNativeRepeatCombatNoAttackV32? CurrentRepeatNoAttack { get; }
     internal CampaignContactJournal? CurrentRepeatAssaultBaseContacts { get; }
     internal IReadOnlyList<object> CurrentRepeatAssaultEvents { get; }
-    private readonly CampaignNativeRepeatAssaultRuntime? firstSideRepeatAssault;
-    // The active V14-V26 assault runtime: this stage's own second-side
-    // combat decision if that's what's active (checked first, chronologically
-    // latest, same ordering discipline as every other cascade in this file),
-    // otherwise Stage 1's #394 second acting side's, otherwise the first
-    // side's later-cycle one.
-    internal CampaignNativeRepeatAssaultRuntime? CurrentRepeatAssault =>
-        // At Stage 3 entry, retained Stage 2 runtimes are stale. Resolve only the current
-        // Stage 3 occurrence's runtime, and only while it has not finished.
-        RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve) is not null
-            ? (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault) : null) :
-        RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null
-            ? (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault) : null) :
-        (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) : null)
-            ?? (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) : null)
-            ?? (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { IsSecondSideFinish: false } ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) : null)
-            ?? firstSideRepeatAssault;
+    internal CampaignNativeRepeatAssaultRuntime? CurrentRepeatAssault => OccurrenceAssaultOwnership.CurrentRepeat(this);
     internal CampaignNativeRepeatAssaultRuntime? ActiveThirdStageAssault =>
-        RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve) is not null ? RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault) : RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStage, CheckpointMechanic.Assault);
+        OccurrenceAssaultOwnership.Select(this, OccurrenceAssaultSelection.ThirdStageRole)?.Runtime;
     internal CampaignNativeRepeatAssaultRuntime? CurrentFirstRepeatAssault { get; }
     internal CampaignContactJournal? CurrentPostRepeatBaseContacts { get; }
     internal IReadOnlyList<object> CurrentPostRepeatEvents { get; }

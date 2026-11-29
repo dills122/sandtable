@@ -6867,7 +6867,7 @@ public static partial class CampaignExercises
         ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (SelectReleaseControlOccurrence(session, requireRelease: true) is { } owner)
+        if (OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.ReleaseRead) is { } owner)
             return owner.Runtime.Release
                 ?? throw new InvalidOperationException("Stage 3 Reserve Release is not open.");
         if (IsStageThreeCombatUnwired(session))
@@ -8039,22 +8039,23 @@ public static partial class CampaignExercises
         { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
     }
 
-    internal static object QueryPostCombatPassSource(ExerciseSession session) =>
-        // S3-5: once Stage 3's own assault runtime exists, never fall through to the stale Stage 2 sources.
-        session.ActiveThirdStageAssault is { } thirdStageSide
-            ? thirdStageSide.TruckConvoyPass is { } thirdStageConvoy
-                ? thirdStageSide.PostCombatPasses.Count > 0 ? thirdStageSide.PostCombatPasses[^1] : thirdStageConvoy
-                : throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.")
-            : IsStageThreeCombatUnwired(session)
-            ? throw new InvalidOperationException("Stage 3 Post-combat pass is not open.")
-            : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { TruckConvoyPass: { } stageEntrySecondConvoy } stageEntrySecondSide
-            ? stageEntrySecondSide.PostCombatPasses.Count > 0 ? stageEntrySecondSide.PostCombatPasses[^1] : stageEntrySecondConvoy
-            : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { TruckConvoyPass: { } stageEntryConvoy } stageEntrySide
-            ? stageEntrySide.PostCombatPasses.Count > 0 ? stageEntrySide.PostCombatPasses[^1] : stageEntryConvoy
-            : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { TruckConvoyPass: { } secondConvoy } secondSide
-            ? secondSide.PostCombatPasses.Count > 0 ? secondSide.PostCombatPasses[^1] : secondConvoy
-            : (object?)session.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass) ?? session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)
-        ?? throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.");
+    internal static object QueryPostCombatPassSource(ExerciseSession session)
+    {
+        if (OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.PostCombatRead) is { Runtime: var runtime })
+            return runtime.TruckConvoyPass is { } convoy
+                ? runtime.PostCombatPasses.Count > 0 ? runtime.PostCombatPasses[^1] : convoy
+                : throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.");
+        if (IsStageThreeCombatUnwired(session))
+            throw new InvalidOperationException("Stage 3 Post-combat pass is not open.");
+        return (object?)session.RetainedEvent<CampaignNativePostCombatPassV42>(CheckpointOccurrence.Legacy, CheckpointMechanic.PostCombatPass)
+            ?? session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass)
+            ?? throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.");
+    }
+
+    private static ExerciseSession WithTailEvent(ExerciseSession session, object campaignEvent, CampaignContactJournal contacts) =>
+        OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.GuardedWrite) is { } owner
+            ? session.WithOccurrenceAssaultEvent(owner.Key, campaignEvent, contacts)
+            : session.WithLegacyTailEvent(campaignEvent, contacts);
 
     internal static ExerciseStepResult SubmitPostCombatPass(ExerciseSession session,
         CampaignActionAudience audience, string actionId)
@@ -8075,15 +8076,7 @@ public static partial class CampaignExercises
             var passed = CampaignNativePostCombatPassV42.Create(QueryPostCombatPassSource(session), side,
                 CampaignGameTurn.CurrentGameTurn(session), session.CurrentContacts.AuthorityVersion);
             var contacts = session.CurrentContacts.AdvancePostCombatPass(passed);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(passed, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntrySecondAssaultEvent(passed, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntryAssaultEvent(passed, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
-                ? session.WithSecondAssaultEvent(passed, contacts)
-                : session.WithLegacyTailEvent(passed, contacts);
+            var next = WithTailEvent(session, passed, contacts);
             var bytes = passed.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(passed.CampaignId,
                 passed.PriorStateVersion, passed.StateVersion, passed.NextPositionId, audience, actionId);
@@ -8099,64 +8092,20 @@ public static partial class CampaignExercises
         QueryTruckConvoyPassSource(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.ActiveThirdStageAssault is { } thirdStageSide)
+        if (OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.TruckConvoyRead) is { Runtime: var runtime })
         {
-            if (thirdStageSide.TruckConvoyPass is not null)
+            if (runtime.TruckConvoyPass is not null)
                 throw new InvalidOperationException("Truck Convoy has already been passed.");
-            if (thirdStageSide is not
-                {
-                    Release: { } thirdStageRelease,
-                    Control.Choice: CampaignNativeCycleControlChoiceV28.Finish
-                })
+            if (runtime is not { Release: { } releaseState, Control.Choice: CampaignNativeCycleControlChoiceV28.Finish })
                 throw new InvalidOperationException("Truck Convoy requires a finished cycle.");
-            return (thirdStageRelease, thirdStageSide.Control);
+            return (releaseState, runtime.Control);
         }
         if (IsStageThreeCombatUnwired(session))
             throw new InvalidOperationException("Stage 3 Truck Convoy is not open.");
-        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is { } stageEntrySecondSide)
-        {
-            if (stageEntrySecondSide.TruckConvoyPass is not null)
-                throw new InvalidOperationException("Truck Convoy has already been passed.");
-            if (stageEntrySecondSide is not
-                {
-                    Release: { } stageEntrySecondRelease,
-                    Control.Choice: CampaignNativeCycleControlChoiceV28.Finish
-                })
-                throw new InvalidOperationException("Truck Convoy requires a finished cycle.");
-            return (stageEntrySecondRelease, stageEntrySecondSide.Control);
-        }
-        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { } stageEntrySide)
-        {
-            if (stageEntrySide.TruckConvoyPass is not null)
-                throw new InvalidOperationException("Truck Convoy has already been passed.");
-            if (stageEntrySide is not
-                {
-                    Release: { } stageEntryRelease,
-                    Control.Choice: CampaignNativeCycleControlChoiceV28.Finish
-                })
-                throw new InvalidOperationException("Truck Convoy requires a finished cycle.");
-            return (stageEntryRelease, stageEntrySide.Control);
-        }
-        if (session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSide)
-        {
-            if (secondSide.TruckConvoyPass is not null)
-                throw new InvalidOperationException("Truck Convoy has already been passed.");
-            if (secondSide is not
-                {
-                    Release: { } secondRelease,
-                    Control.Choice: CampaignNativeCycleControlChoiceV28.Finish
-                })
-                throw new InvalidOperationException("Truck Convoy requires a finished cycle.");
-            return (secondRelease, secondSide.Control);
-        }
         if (session.RetainedEvent<CampaignNativeTruckConvoyPassV41>(CheckpointOccurrence.Legacy, CheckpointMechanic.TruckConvoyPass) is not null)
             throw new InvalidOperationException("Truck Convoy has already been passed.");
         var release = QueryNativeReserveReleaseState(session);
-        var control = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is { } stageEntrySideControl
-            ? stageEntrySideControl.Control
-            : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is { } secondSideControl
-            ? secondSideControl.Control
-            : session.CurrentRepeatAssault?.Release is not null
+        var control = session.CurrentRepeatAssault?.Release is not null
             ? session.CurrentRepeatAssault.Control
             : session.CurrentPostRepeat is not null ? session.CurrentPostRepeat.Control : session.CurrentCycleControl;
         if (control is null || control.Choice != CampaignNativeCycleControlChoiceV28.Finish)
@@ -8180,15 +8129,7 @@ public static partial class CampaignExercises
             var passed = CampaignNativeTruckConvoyPassV41.Create(release, control, side,
                 session.CurrentContacts.AuthorityVersion);
             var contacts = session.CurrentContacts.AdvanceTruckConvoyPass(passed);
-            var next = session.ActiveThirdStageAssault is not null
-                ? session.WithRepeatAssaultEvent(passed, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntrySecond, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntrySecondAssaultEvent(passed, contacts)
-                : session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault) is not null
-                ? session.WithStageEntryAssaultEvent(passed, contacts)
-                : session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage2Preamble, CheckpointMechanic.InitiativeDeclaration) is null && session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.Second, CheckpointMechanic.Assault) is not null
-                ? session.WithSecondAssaultEvent(passed, contacts)
-                : session.WithLegacyTailEvent(passed, contacts);
+            var next = WithTailEvent(session, passed, contacts);
             var bytes = passed.SerializeCanonical();
             var receipt = new CampaignActionAcceptanceReceipt(passed.CampaignId,
                 passed.PriorStateVersion, passed.StateVersion, passed.NextPositionId, audience, actionId);

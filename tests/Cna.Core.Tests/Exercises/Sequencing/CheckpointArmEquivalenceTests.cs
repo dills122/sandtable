@@ -16,6 +16,7 @@ public sealed class CheckpointArmEquivalenceTests
         var checkpoint = CampaignExercises.QueryCheckpoint(session, out var queryKey);
         var detail = $"{label}: position={checkpoint.PositionId} stateVersion={checkpoint.StateVersion} history={session.CurrentHistory.Count}";
         ReleaseControlEquivalenceAssertions.AssertEquivalent(session, detail);
+        TailRoutingEquivalenceAssertions.AssertEquivalent(session, detail);
         Assert.Equal((oldCheckpoint.ContractVersion, oldCheckpoint.CampaignId, oldCheckpoint.StateVersion,
                 oldCheckpoint.RulesetHash, oldCheckpoint.PositionId),
             (checkpoint.ContractVersion, checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.RulesetHash, checkpoint.PositionId));
