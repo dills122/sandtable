@@ -59,12 +59,12 @@ internal static class OccurrenceAssaultOwnership
             if (At(occurrence) is not { } candidate)
                 continue;
             if (selection switch
-                {
-                    OccurrenceAssaultSelection.ReleaseRead => candidate.Runtime.Release is not null,
-                    OccurrenceAssaultSelection.PostCombatRead => candidate.Runtime.TruckConvoyPass is not null,
-                    OccurrenceAssaultSelection.UnfinishedRepeat => !candidate.Runtime.IsSecondSideFinish,
-                    _ => true,
-                })
+            {
+                OccurrenceAssaultSelection.ReleaseRead => candidate.Runtime.Release is not null,
+                OccurrenceAssaultSelection.PostCombatRead => candidate.Runtime.TruckConvoyPass is not null,
+                OccurrenceAssaultSelection.UnfinishedRepeat => !candidate.Runtime.IsSecondSideFinish,
+                _ => true,
+            })
                 return candidate;
         }
         return null;
