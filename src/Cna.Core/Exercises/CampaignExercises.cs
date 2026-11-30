@@ -8386,7 +8386,7 @@ public static partial class CampaignExercises
             || session.CurrentPostRepeat is null
                 && session.CurrentRepeatNoAttack is not null
             || (session.CurrentPostRepeat is null ? session.CurrentRepeatMoveWorld : session.CurrentPostRepeat.MovedWorld) is not { } world
-            || session.CurrentCombatAssaultResult is not { } priorResult
+            || (session.SuccessorRepeat?.Runtime.RandomState ?? session.CurrentCombatAssaultResult?.AfterRandomState) is not { } random
             || session.CurrentContacts.AuthorityVersion != selected.StateVersion)
             return ExerciseStepResult.Rejected(
                 CampaignActionSubmissionRejectionReason.InvalidAuthority);
@@ -8394,7 +8394,7 @@ public static partial class CampaignExercises
         {
             var frame = CampaignCombatSelectionFrame.FromRepeat(
                 session.CurrentSnapshot, selected, world,
-                priorResult.AfterRandomState);
+                random);
             var completion = CampaignNativeRepeatCombatNoAttackV32.Create(
                 selected, frame, session.Context);
             var contacts = session.CurrentContacts

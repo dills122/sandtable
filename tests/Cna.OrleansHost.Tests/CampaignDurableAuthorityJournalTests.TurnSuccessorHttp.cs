@@ -85,6 +85,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var moved = false;
         var selectedRuntimeBranch = false;
         var selectedRepeatBranch = false;
+        var requireRepeat = exerciseRuntimeBranch && !combatFixture;
+        var designated = false;
         var priorTurnMoves = new HashSet<(int Declaration, CampaignActionAudience Audience)>();
         for (var step = 0; step < (exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
         {
@@ -190,6 +192,20 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var complete = Array.FindIndex(choices, choice => choice.GetProperty("kind").GetString() == "complete");
                 Assert.True(complete >= 0);
                 action = cut.Refs[complete];
+                if (requireRepeat && declarations == 4 && !designated)
+                {
+                    var designation = Array.FindLastIndex(choices, choice => choice.GetProperty("kind").GetString() == "designate");
+                    Assert.True(designation >= 0, "Expected a successor reserve designation offer.");
+                    action = cut.Refs[designation];
+                    designated = true;
+                }
+            }
+            if (requireRepeat && declarations == 4 && selected.Stage == "reserve-release")
+            {
+                var choices = cut.Visible.GetProperty("choices").EnumerateArray().Select(choice => choice.GetString()).ToArray();
+                var release = Array.FindIndex(choices, choice => choice is "ReleaseI" or "ReleaseII");
+                Assert.True(release >= 0, "Expected a release offer for the designated reserve.");
+                action = cut.Refs[release];
             }
             var successorOwnerStep = declarations == 4 && (completeFirstSide
                 || selected.Stage is "stage-entry-reserve" or "stage-entry-movement-completion" or "reaction");
@@ -213,6 +229,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     if (declarations == 4 && CampaignExercises.QueryCheckpoint(session).PositionId == "land.position.operation-1.second-player.reserve-designation")
                     {
                         Assert.True(!exerciseRuntimeBranch || selectedRuntimeBranch, "No successor runtime-branch offer was accepted.");
+                        Assert.True(!requireRepeat || selectedRepeatBranch, "Expected an accepted successor Repeat.");
                         var terminalRecords = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                         if (exerciseRuntimeBranch)
                         {

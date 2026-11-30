@@ -3079,8 +3079,11 @@ public static class CampaignHostAdapter
         ExerciseSession predecessor, ExerciseStepResult accepted)
     {
         ArgumentNullException.ThrowIfNull(predecessor);
-        if (!accepted.IsAccepted
-            || accepted.SuccessorSession?.CurrentRepeatBreakdown is null)
+        var successor = accepted.SuccessorSession;
+        if (!accepted.IsAccepted || (predecessor.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorRepeat
+            ? successor?.RetainedRoleEntry(CheckpointKey.TurnSuccessorRepeat) is not { Event: CampaignNativeRepeatBreakdownV30 } entry
+                || !ReferenceEquals(entry.Predecessor, predecessor)
+            : successor?.CurrentRepeatBreakdown is null))
             throw new ArgumentException("Accepted repeated Breakdown required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
