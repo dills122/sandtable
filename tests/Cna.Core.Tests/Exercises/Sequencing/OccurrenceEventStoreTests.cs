@@ -326,7 +326,7 @@ public sealed class OccurrenceEventStoreTests
     {
         var original = PendingFixtures.All[typeof(TurnSuccessorPending)]();
         var key = CheckpointKey.TurnSuccessor;
-        var address = OccurrenceEventAddress.ForTurn(key, original.CurrentHistory[^1], CampaignGameTurn.CurrentGameTurn(original));
+        var address = OccurrenceEventAddress.ForKey(original, key);
         var retained = Assert.IsType<RetainedOccurrenceEvent>(original.RetainedEvents.Find(address));
         var otherTurn = address with { GameTurn = address.GameTurn + 1 };
         Assert.Null(original.RetainedEvents.Find(otherTurn));

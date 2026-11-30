@@ -1321,7 +1321,7 @@ public sealed partial class ExerciseSession
         var runtime = CampaignNativeRepeatAssaultRuntime.ReplaySecond(
             SecondAssaultFrame(selected, CurrentSnapshot, CurrentHistory), Context, contacts,
             successor.CurrentHistory, []);
-        successor.RetainedEvents = successor.RetainedEvents.Set(RetainedRoleAddress(new CheckpointKey(occurrence, CheckpointMechanic.Assault)),
+        successor.RetainedEvents = successor.RetainedEvents.Set(OccurrenceEventAddress.ForKey(this, new(occurrence, CheckpointMechanic.Assault)),
             new(null, null, State: runtime));
         return successor;
     }
@@ -1373,7 +1373,7 @@ public sealed partial class ExerciseSession
             throw new InvalidOperationException("Stage Entry no-attack completion differs from its retained replay.");
         var successor = WithRetainedEvent(new CheckpointKey(occurrence, CheckpointMechanic.NoAttack),
             completion, contacts);
-        successor.RetainedEvents = successor.RetainedEvents.Set(RetainedRoleAddress(new CheckpointKey(occurrence, CheckpointMechanic.Assault)),
+        successor.RetainedEvents = successor.RetainedEvents.Set(OccurrenceEventAddress.ForKey(this, new(occurrence, CheckpointMechanic.Assault)),
             new(completion, this, State: runtime));
         return successor;
     }
@@ -1480,8 +1480,7 @@ public sealed partial class ExerciseSession
                 throw new InvalidOperationException("Turn boundary event must bind the current cut.");
         }
         else throw new ArgumentException("Unsupported turn event key.", nameof(key));
-        return WithRetainedEvent(OccurrenceEventAddress.ForTurn(key, campaignEvent, CampaignGameTurn.CurrentGameTurn(this)),
-            campaignEvent, contacts, world);
+        return WithRetainedEvent(key, campaignEvent, contacts, world);
     }
 
     private static PendingDecision? ComputePending(CheckpointBinding? pending)

@@ -45,7 +45,7 @@ public sealed partial class ExerciseSession
         var runtime = CampaignNativePostRepeatRuntime.ReplayAfterSecondAssault(CurrentSnapshot, Context, random,
             release, control, CurrentContacts, CurrentHistory, [], retainTail: true);
         var state = new SuccessorRepeatState(release, control, CurrentContacts, random, CurrentHistory, runtime);
-        RetainedEvents = RetainedEvents.Set(RetainedRoleAddress(CheckpointKey.TurnSuccessorRepeat),
+        RetainedEvents = RetainedEvents.Set(OccurrenceEventAddress.ForKey(this, CheckpointKey.TurnSuccessorRepeat),
             new(null, null, State: state));
     }
 

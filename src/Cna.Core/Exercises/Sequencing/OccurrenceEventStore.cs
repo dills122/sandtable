@@ -13,36 +13,31 @@ internal sealed record RetainedOccurrenceEvent(object? Event, ExerciseSession? P
 // need the chronological turn and catalog position in their retained address as well.
 internal readonly record struct OccurrenceEventAddress(CheckpointKey Family, int GameTurn = 0, string? PositionId = null)
 {
-    internal static OccurrenceEventAddress ForTurn(CheckpointKey family, object campaignEvent, int gameTurn)
+    internal static OccurrenceEventAddress ForKey(ExerciseSession session, CheckpointKey family, object? head = null)
     {
+        if (family.Occurrence is not (CheckpointOccurrence.TurnBoundary or CheckpointOccurrence.TurnSuccessor))
+            return new(family);
         if (family == CheckpointKey.TurnBoundary)
         {
-            var info = CampaignGameTurn.BoundaryInfo(campaignEvent);
+            var info = CampaignGameTurn.BoundaryInfo(head ?? session.CurrentHistory[^1]);
             return new(family, info.GameTurn, info.NextPositionId);
         }
-        if (family == CheckpointKey.TurnSuccessorBreakdown && campaignEvent is CampaignNativeSecondBreakdownV46)
-            return new(family, gameTurn);
-        if (family == CheckpointKey.TurnSuccessorReaction)
+        var turn = CampaignGameTurn.CurrentGameTurn(session);
+        if (family != CheckpointKey.TurnSuccessor && family != CheckpointKey.TurnSuccessorReaction)
+            return new(family, turn);
+
+        // Trigger and overlay share the suspended movement position, but keep distinct families.
+        // Thus the stage lookup still finds V44 after V59 or V60 becomes the accepted head.
+        var position = (head ?? session.CurrentHistory[^1]) switch
         {
-            var reactionPosition = campaignEvent switch
-            {
-                CampaignNativeReactionMoveV59 moved => moved.WindowAfter.ReactingPosition.SuspendedMovementPosition.PositionId,
-                CampaignNativeReactionClosedV60 closed => closed.ResumePositionId,
-                _ => throw new ArgumentException("Unsupported successor-turn Reaction event.", nameof(campaignEvent)),
-            };
-            return new(family, gameTurn, reactionPosition);
-        }
-        if (family != CheckpointKey.TurnSuccessor)
-            throw new ArgumentException("Unsupported turn occurrence.", nameof(family));
-        var position = campaignEvent switch
-        {
-            CampaignNativeSecondReserveV43 reserve => reserve.PositionId,
-            CampaignNativeSecondMoveV44 move => move.PositionId,
-            CampaignNativeSecondMovementCompletedV45 completion => completion.NextPositionId,
-            _ => throw new ArgumentException("Unsupported successor-turn event.", nameof(campaignEvent)),
+            CampaignNativeSecondReserveV43 reserve when family == CheckpointKey.TurnSuccessor => reserve.PositionId,
+            CampaignNativeSecondMoveV44 move when family == CheckpointKey.TurnSuccessor => move.PositionId,
+            CampaignNativeSecondMovementCompletedV45 completion when family == CheckpointKey.TurnSuccessor => completion.NextPositionId,
+            CampaignNativeReactionMoveV59 moved => moved.WindowAfter.ReactingPosition.SuspendedMovementPosition.PositionId,
+            CampaignNativeReactionClosedV60 closed => closed.ResumePositionId,
+            _ => throw new ArgumentException("Unsupported successor-turn retained head.", nameof(head)),
         };
-        // V44 and V45 can share a catalog position, but represent different retained mechanics.
-        return new(family, gameTurn, position);
+        return new(family, turn, position);
     }
 }
 
