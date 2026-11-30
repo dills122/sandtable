@@ -55,8 +55,15 @@ public sealed partial class ExerciseSession
                     return null;
             }
             var occurrence = PendingFromCursor.DeriveKey(this).Occurrence;
-            var trigger = RetainedEvents.Find(new CheckpointKey(occurrence, CheckpointMechanic.Move));
-            var retained = direct ? trigger : RetainedEvents.Find(new CheckpointKey(occurrence, CheckpointMechanic.NativeReaction));
+            var triggerAddress = occurrence == CheckpointOccurrence.TurnSuccessor
+                ? OccurrenceEventAddress.ForTurn(direct ? CheckpointKey.TurnSuccessor : CheckpointKey.TurnSuccessorReaction,
+                    last, CampaignGameTurn.CurrentGameTurn(this)) with { Family = CheckpointKey.TurnSuccessor }
+                : new OccurrenceEventAddress(new CheckpointKey(occurrence, CheckpointMechanic.Move));
+            var trigger = RetainedEvents.Find(triggerAddress);
+            var retained = direct ? trigger : RetainedEvents.Find(triggerAddress with
+            {
+                Family = new CheckpointKey(occurrence, CheckpointMechanic.NativeReaction),
+            });
             if (trigger?.Event is not CampaignNativeSecondMoveV44 { ReactionWindow: { } openedWindow } move
                 || openedWindow.WindowId != id || retained?.World is not { } world || !Equals(retained.Event, last))
                 return null;
@@ -88,6 +95,9 @@ public sealed partial class ExerciseSession
     private ExerciseSession NativeReactionSuccessor(object campaignEvent, CheckpointOccurrence slot,
         CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
     {
+        if (slot == CheckpointOccurrence.TurnSuccessor)
+            return WithRetainedEvent(OccurrenceEventAddress.ForTurn(CheckpointKey.TurnSuccessorReaction,
+                campaignEvent, CampaignGameTurn.CurrentGameTurn(this)), campaignEvent, contacts, world);
         var successor = WithRetainedEvent(new CheckpointKey(slot, CheckpointMechanic.NativeReaction), campaignEvent, contacts, world);
         switch (slot)
         {

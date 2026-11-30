@@ -37,6 +37,7 @@ internal static class PendingOccurrenceTable
         [(true, 3, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.ThirdStage, PendingTailOwner.InsideAssault, true),
         // S3-6..S3-9: second-side Reserve through Combat and its tail.
         [(true, 3, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.ThirdStageSecond, PendingTailOwner.InsideAssault, true),
+        [(false, 1, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, false),
     };
 
     internal static PendingOccurrence? Find(int operationStage, LandActorRole role, bool isFirstTurn) =>

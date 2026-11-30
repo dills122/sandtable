@@ -21,7 +21,7 @@ internal static class CheckpointDispatch
                 return CheckpointKey.Invalid;
             if (!Equals(head, retainedHead) || !NativeStampBinds(session, predecessor, head))
                 return CheckpointKey.Invalid;
-            if (key.Mechanic is CheckpointMechanic.TurnBoundary or CheckpointMechanic.TurnSuccessor
+            if (PayloadKey(session, key).Mechanic is CheckpointMechanic.TurnBoundary or CheckpointMechanic.TurnSuccessor
                 && !HistoryOnlyCursorBinds(predecessor, head)) return CheckpointKey.Invalid;
             if (head is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
                 or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
@@ -40,6 +40,7 @@ internal static class CheckpointDispatch
         session.CurrentHistory[^1] switch
         {
             CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 => key with { Mechanic = CheckpointMechanic.NativeReaction },
+            _ when key == CheckpointKey.TurnSuccessorReaction => CheckpointKey.TurnSuccessor,
             _ when key.Mechanic == CheckpointMechanic.NativeReaction => key with { Mechanic = CheckpointMechanic.Move },
             _ => key,
         };
@@ -47,7 +48,7 @@ internal static class CheckpointDispatch
     private static (ExerciseSession? Predecessor, object? Head) RetainedBinding(ExerciseSession session, CheckpointKey key)
     {
         key = PayloadKey(session, key);
-        if (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor)
+        if (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor || key == CheckpointKey.TurnSuccessorReaction)
         {
             var retained = session.RetainedTurnEvent(key);
             return (retained?.Predecessor, retained?.Event);
@@ -152,6 +153,7 @@ internal static class CheckpointDispatch
             CampaignNativePostCombatPassV42 value => value.NextPositionId,
             CampaignNativeSecondReserveV43 value => value.NextPositionId,
             CampaignNativeSecondMoveV44 value => value.PositionId,
+            CampaignNativeReactionClosedV60 { WindowAfter: null } value => value.ResumePositionId,
             CampaignNativeSecondMovementCompletedV45 value => value.NextPositionId,
             var boundary => CampaignGameTurn.BoundaryInfo(boundary).NextPositionId,
         };

@@ -57,7 +57,8 @@ public sealed class TurnSuccessorPlayTests
 
         var side = declaration.FirstSide;
         var moved = false;
-        foreach (var element in session.CurrentSnapshot.World.Elements.Select(v => v.ElementId).Order(StringComparer.Ordinal))
+        // Preserve the original completion-only seed-2 history independently of the new branch.
+        foreach (var element in expectMove ? session.CurrentSnapshot.World.Elements.Select(v => v.ElementId).Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
         {
             CampaignContactOwnerMovementCut cut;
             try { cut = CampaignExercises.QueryTurnSuccessorMovementCut(session, side, element); }
@@ -67,7 +68,7 @@ public sealed class TurnSuccessorPlayTests
             {
                 var attempt = CampaignExercises.SubmitTurnSuccessorMovement(session, audience,
                     CampaignNativeSecondMoveV44.ActionIdFor(offer), element);
-                if (!attempt.IsAccepted) continue;
+                Assert.True(attempt.IsAccepted, attempt.RejectionReason.ToString());
                 session = attempt.SuccessorSession!;
                 Assert.IsType<CampaignNativeSecondMoveV44>(session.CurrentHistory[^1]);
                 AssertCold(session);
@@ -76,7 +77,7 @@ public sealed class TurnSuccessorPlayTests
             }
             if (moved) break;
         }
-        // Seed 2 has no non-Reaction legal move for its first side; the completion-only path is then what replays.
+        // Seed 2 intentionally replays the completion-only path used by the original proof.
         Assert.Equal(expectMove, moved);
 
         var completed = CampaignExercises.CompleteTurnSuccessorMovement(session, audience, Hash("t2-movement-completion"));

@@ -1432,7 +1432,7 @@ public sealed partial class ExerciseSession
     // True when the latest accepted event is a successor-turn play event: a play event after a rollover.
     internal bool IsTurnSuccessorHead => CurrentHistory is { Count: > 0 }
         && CurrentHistory[^1] is CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44
-            or CampaignNativeSecondMovementCompletedV45
+            or CampaignNativeSecondMovementCompletedV45 or CampaignNativeReactionClosedV60 { WindowAfter: null }
         && CurrentHistory.Any(value => value is CampaignNativeEndOfTurnV55);
 
     internal ExerciseSession WithTurnEvent(CheckpointKey key, object campaignEvent,

@@ -101,12 +101,14 @@ public sealed class CheckpointArmEquivalenceTests
         if (session.CurrentHistory.LastOrDefault() is CampaignNativeSecondMoveV44 { ReactionWindow: not null })
         {
             Assert.Equal(CheckpointMechanic.NativeReaction, queryKey.Mechanic);
-            Assert.Equal(queryKey with { Mechanic = CheckpointMechanic.Move }, oldSelection.Key);
+            Assert.Equal(queryKey.Occurrence == CheckpointOccurrence.TurnSuccessor
+                ? CheckpointKey.TurnSuccessor : queryKey with { Mechanic = CheckpointMechanic.Move }, oldSelection.Key);
             Assert.Equal(nameof(NativeReactionPending), oldPending);
         }
         else if (session.CurrentHistory.LastOrDefault() is CampaignNativeReactionClosedV60 { WindowAfter: null })
         {
-            Assert.Equal(CheckpointMechanic.Move, queryKey.Mechanic);
+            Assert.Equal(queryKey.Occurrence == CheckpointOccurrence.TurnSuccessor
+                ? CheckpointMechanic.TurnSuccessor : CheckpointMechanic.Move, queryKey.Mechanic);
             Assert.Equal(queryKey with { Mechanic = CheckpointMechanic.NativeReaction }, oldSelection.Key);
             Assert.Equal(queryKey.PendingName, oldPending);
         }

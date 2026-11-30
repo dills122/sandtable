@@ -166,6 +166,8 @@ public enum CampaignLegalActionQueryRejectionReason
     None,
     InvalidAudience,
     InvalidState,
+    /// <summary>The current opening exists, but this query surface cannot enumerate its actions.</summary>
+    UnsupportedOpening,
 }
 
 public sealed record CampaignLegalActionQueryResult

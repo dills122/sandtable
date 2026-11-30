@@ -142,7 +142,7 @@ public static class CampaignOpenSeatCatalog
         {
             Mechanic: CheckpointMechanic.NativeReaction, Occurrence: CheckpointOccurrence.Second
                 or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
-                or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond
+                or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond or CheckpointOccurrence.TurnSuccessor
         }
             ? new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction) : key;
         return Rows.TryGetValue(rowKey, out var row) ? row
