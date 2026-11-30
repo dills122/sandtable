@@ -149,6 +149,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 }
                 if (moved) continue;
             }
+            if (exerciseSuccessorReaction && declarations == 4 && selected.Stage == "reaction")
+                await AssertSuccessorReactionFog(outward, seats);
             var cut = await QueryOpeningForOpenSeatTest(outward, selected.Seat, selected.Key, selected.Stage);
             var action = cut.Refs[^1];
             if (exerciseRuntimeBranch && declarations == 4 && selected.Stage is "force-assignment" or "post-assault-retreat" or "custody")
@@ -304,4 +306,35 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             return cold;
         }
     }
+    private static async Task AssertSuccessorReactionFog(OwnerHttpHarness outward, CampaignSeatCredential[] seats)
+    {
+        foreach (var seat in seats)
+        {
+            var reacting = seat.Audience == CampaignActionAudience.Axis;
+            var (openStatus, discovery) = await outward.OpenForSeatResponse(seat);
+            Assert.Equal(HttpStatusCode.OK, openStatus);
+            var entries = ParseOpen(discovery);
+            if (reacting)
+            {
+                var entry = Assert.Single(entries);
+                Assert.Equal("reaction", entry.OpeningStage);
+                Assert.Equal("land.reaction", Assert.Single(entry.Elements));
+                Assert.False(entry.RuleNotImplemented);
+            }
+            else Assert.Empty(entries);
+            var (status, observation) = await ReadObservation(outward, seat);
+            Assert.Equal(HttpStatusCode.OK, status);
+            using var view = JsonDocument.Parse(observation);
+            string[] own = reacting ? ["axis-infantry", "axis-truck"] : ["commonwealth-infantry", "commonwealth-truck"];
+            string[] hidden = reacting ? ["commonwealth-infantry", "commonwealth-truck"] : ["axis-infantry", "axis-truck"];
+            Assert.Equal(own, view.RootElement.GetProperty("ownElements").EnumerateArray()
+                .Select(element => element.GetProperty("elementId").GetString()).Order(StringComparer.Ordinal));
+            foreach (var opponent in hidden)
+            {
+                Assert.DoesNotContain(opponent, discovery, StringComparison.Ordinal);
+                Assert.DoesNotContain(opponent, observation, StringComparison.Ordinal);
+            }
+        }
+    }
+
 }
