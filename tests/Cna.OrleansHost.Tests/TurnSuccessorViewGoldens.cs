@@ -51,6 +51,19 @@ internal static class TurnSuccessorViewGoldens
             "fe1888b82ffab100f2180badb937685dc8d3797403d7538cd0cd8e265477d7f3", "e675ca8fadfbc6b3e2afe2be3e10030ab2ce977ec8fa812972ff6c9bd67b3f3f"),
         };
 
+    // Historical V45 discovery preview stopped at Breakdown. With V46 admitted the preview
+    // can expose Selection. Keep each historical digest as an independently checked baseline.
+    private static readonly Dictionary<(ulong Seed, int Prefix, CampaignActionAudience Seat), (string Baseline, string Frontier)>
+        CompletionDiscoveryDeltas = new Dictionary<(ulong, int, CampaignActionAudience), (string, string)>
+        {
+            [(2UL, 106, CampaignActionAudience.Commonwealth)] =
+                ("35ab24b54b3b7ba83d85e248515d537b761fc6ad607d9ed261279f1e086eb576", "02df09e8805d4b049ad51be5b2137c2ee413a346775999b37a14dd6802c08a69"),
+            [(3UL, 106, CampaignActionAudience.Axis)] =
+                ("40d058ea7f0053077ed663cfd5bcd27c2f37d59c1c39f24c90e909bf0a5a8331", "8d0a0aa1707d2db6a44cd7ef904d076f468b1f8dc08b959cbc53f8ca75e63ac4"),
+            [(12345UL, 106, CampaignActionAudience.Commonwealth)] =
+                ("e675ca8fadfbc6b3e2afe2be3e10030ab2ce977ec8fa812972ff6c9bd67b3f3f", "9e053ec11c7cef8b54eff7fd2907c789e72bf9371a8fe0aa754a7ee038b51a80"),
+        };
+
     internal static void AssertPrefix(ulong seed, int prefix, ExerciseSession live, ExerciseSession cold,
         HashSet<int> seen)
     {
@@ -67,8 +80,13 @@ internal static class TurnSuccessorViewGoldens
                     CampaignExercises.QueryCheckpoint(session).CampaignId, audience);
                 Assert.Equal(audience == CampaignActionAudience.Axis ? expected.AxisObservation : expected.CommonwealthObservation,
                     Hash(JsonSerializer.SerializeToUtf8Bytes(observation)));
-                Assert.Equal(audience == CampaignActionAudience.Axis ? expected.AxisDiscovery : expected.CommonwealthDiscovery,
-                    Hash(JsonSerializer.SerializeToUtf8Bytes(discovery)));
+                var expectedDiscovery = audience == CampaignActionAudience.Axis ? expected.AxisDiscovery : expected.CommonwealthDiscovery;
+                if (CompletionDiscoveryDeltas.TryGetValue((seed, prefix, audience), out var delta))
+                {
+                    Assert.Equal(delta.Baseline, expectedDiscovery);
+                    expectedDiscovery = delta.Frontier;
+                }
+                Assert.Equal(expectedDiscovery, Hash(JsonSerializer.SerializeToUtf8Bytes(discovery)));
             }
         }
     }
