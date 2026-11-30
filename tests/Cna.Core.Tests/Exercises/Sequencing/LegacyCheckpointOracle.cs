@@ -281,6 +281,13 @@ internal static class LegacyCheckpointOracle
 
     internal static (CheckpointKey Key, string Arm) ReconstructionSelection(ExerciseSession session)
     {
+        if (session.CurrentHistory is { Count: > 0 } history && history.Any(e => e is CampaignNativeEndOfTurnV55))
+        {
+            if (history[^1] is CampaignNativeSecondMoveV44 { ReactionWindow: not null })
+                return (CheckpointKey.TurnSuccessor, nameof(TurnSuccessorPending));
+            if (history[^1] is CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
+                return (CheckpointKey.TurnSuccessorReaction, nameof(NativeReactionPending));
+        }
         var pending = session.NativeReaction is { Last: CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 }
             ? new NativeReactionPending(session.NativeReaction?.OpenPredecessor) : LegacyPendingOracle.Resolve(session, false);
         return pending switch

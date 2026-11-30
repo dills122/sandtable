@@ -242,7 +242,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 }
                 if (selected.Stage == "stage-entry-movement-completion")
                 {
-                    Assert.True(moved || seed == 2UL && !exerciseSuccessorReaction, "Expected a real successor Move before completion.");
+                    Assert.True(moved, "Expected a real successor Move before completion.");
                     Assert.Equal("land.position.operation-1.first-player.movement-and-combat.breakdown-determination",
                         CampaignExercises.QueryCheckpoint(session).PositionId);
                     var records = (await fixture.ReadCanonicalCheckpointEvents(request.CampaignId))
@@ -258,7 +258,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     AssertCheckpointTamper(session, records[^1]);
                     var pinnedPrefixes = new HashSet<int>();
                     if (exerciseSuccessorReaction)
-                        await fixture.AssertEveryPersistedPendingPrefix(request, session, truncateToTerminal: true);
+                    {
+                        await fixture.AssertEveryPersistedPendingPrefix(request, session,
+                            prefixCheck: (prefix, live, cold) => TurnSuccessorViewGoldens.AssertReactionPrefix(prefix, live, cold, pinnedPrefixes),
+                            truncateToTerminal: true);
+                        Assert.Equal(Enumerable.Range(120, 12), pinnedPrefixes.Order());
+                    }
                     else
                     {
                         await fixture.AssertEveryPersistedPendingPrefix(request, session,

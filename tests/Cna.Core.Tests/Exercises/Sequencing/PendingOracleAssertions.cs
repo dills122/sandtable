@@ -52,6 +52,25 @@ public static class PendingOracleAssertions
         }
     }
 
+    // The A2-1 seed-2 capture fixes the trigger, ten updates and closure independently
+    // of the production cursor, retained-address selection and legacy compatibility oracle.
+    public static void AssertArchivedReactionCut(ExerciseSession session, int prefix)
+    {
+        var checkpoint = CampaignExercises.QueryCheckpoint(session, out var queryKey);
+        var replay = CampaignExercises.ReconstructOne(session, true, true, out var replayKey);
+        var expected = prefix == 131 ? CheckpointKey.TurnSuccessor : CheckpointKey.TurnSuccessorReaction;
+        Assert.Equal(prefix == 120 ? 44 : prefix == 131 ? 60 : 59, checkpoint.ContractVersion);
+        Assert.Equal(expected, queryKey);
+        Assert.Equal(expected, replayKey);
+        Assert.True(replay.IsVerified);
+        var pending = prefix == 131
+            ? (PendingDecision)Assert.IsType<TurnSuccessorPending>(session.Pending)
+            : Assert.IsType<NativeReactionPending>(session.Pending);
+        Assert.Equal(prefix == 131 ? 120 : prefix, pending.Predecessor!.CurrentHistory.Count);
+        Assert.Equal(120, Assert.IsType<TurnSuccessorPending>(session.StagePending).Predecessor!.CurrentHistory.Count);
+        Assert.Equal(prefix, session.ReconstructionCheckpoint!.Predecessor!.CurrentHistory.Count);
+    }
+
     // A2-2 introduces retained histories beyond the frozen A1 frontier. Those histories
     // have no legacy oracle; compare their independently imported canonical cuts instead.
     public static ExerciseSession SuccessorMovementFrontier(ExerciseSession session) =>
