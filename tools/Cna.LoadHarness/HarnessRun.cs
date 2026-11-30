@@ -254,6 +254,13 @@ internal static class HarnessRun
                         ? config.Until : "boundary-not-verified";
                     break;
                 }
+                if (config.Until == "turn2-first-side-complete" && declarations == 4
+                    && previous == "post-combat-pass"
+                    && await driver.AtBoundaryAsync(id, "land.position.operation-1.second-player.reserve-designation").ConfigureAwait(false))
+                {
+                    status = endOfTurnVerified ? config.Until : "boundary-not-verified";
+                    break;
+                }
                 var openings = new List<Opening>();
                 var boundaryAdvertised = false;
                 foreach (var seat in seats)

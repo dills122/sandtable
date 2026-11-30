@@ -35,7 +35,7 @@ public sealed partial class ExerciseSession
         CurrentCombatForceSeals = [];
         CurrentReserveReleaseEvents = [];
         CurrentRepeatAssaultEvents = [];
-        CurrentPostRepeatEvents = [];
+        legacyPostRepeatEvents = [];
     }
 
     internal ExerciseSession(CampaignSnapshotV11 snapshot, CampaignContentContext context,
@@ -421,7 +421,7 @@ public sealed partial class ExerciseSession
                 throw new ArgumentException(
                     "Later-cycle contacts differ from retained replay.",
                     nameof(contacts));
-            CurrentPostRepeat = runtime;
+            legacyPostRepeat = runtime;
         }
         else if (CurrentRepeatAssault is
         {
@@ -444,10 +444,10 @@ public sealed partial class ExerciseSession
                 throw new ArgumentException(
                     "Later-cycle contacts differ from retained replay.",
                     nameof(contacts));
-            CurrentPostRepeat = runtime;
+            legacyPostRepeat = runtime;
         }
         CurrentPostRepeatBaseContacts = postRepeatBaseContacts;
-        CurrentPostRepeatEvents = Array.AsReadOnly(laterEvents);
+        legacyPostRepeatEvents = Array.AsReadOnly(laterEvents);
         CurrentCombatDecision = combatSelection;
         CurrentNoAttackCompletion = noAttackCompletion;
         CurrentCombatBarrage = combatBarrage;
@@ -682,7 +682,8 @@ public sealed partial class ExerciseSession
     // stale by however many later-cycle Combat results this round still
     // has ahead of it.
     internal ExerciseSession WithPostRepeatEvent(object campaignEvent,
-        CampaignContactJournal contacts) => new(CurrentSnapshot, Context,
+        CampaignContactJournal contacts) => SuccessorRepeat is not null ? WithSuccessorRepeatEvent(campaignEvent, contacts)
+        : new(CurrentSnapshot, Context,
             CurrentHistory.Add(campaignEvent), contacts, CurrentCombatDecision,
             noAttackCompletion: CurrentNoAttackCompletion,
             combatBarrage: CurrentCombatBarrage,
@@ -724,6 +725,7 @@ public sealed partial class ExerciseSession
             { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Assault } => WithThirdStageSecondAssaultEvent(campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Assault } => WithThirdStageAssaultEvent(campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault } => WithStageEntrySecondAssaultEvent(campaignEvent, contacts),
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Repeat } => WithSuccessorRepeatEvent(campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Assault } => WithOccurrenceRoleAssaultEvent(CheckpointOccurrence.TurnSuccessor, campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Assault } => WithStageEntryAssaultEvent(campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Assault } => WithSecondAssaultEvent(campaignEvent, contacts),
@@ -1023,8 +1025,10 @@ public sealed partial class ExerciseSession
         OccurrenceAssaultOwnership.Select(this, OccurrenceAssaultSelection.ThirdStageRole)?.Runtime;
     internal CampaignNativeRepeatAssaultRuntime? CurrentFirstRepeatAssault { get; }
     internal CampaignContactJournal? CurrentPostRepeatBaseContacts { get; }
-    internal IReadOnlyList<object> CurrentPostRepeatEvents { get; }
-    internal CampaignNativePostRepeatRuntime? CurrentPostRepeat { get; }
+    private readonly IReadOnlyList<object> legacyPostRepeatEvents = [];
+    private readonly CampaignNativePostRepeatRuntime? legacyPostRepeat;
+    internal IReadOnlyList<object> CurrentPostRepeatEvents => SuccessorRepeat?.Runtime.Events ?? legacyPostRepeatEvents;
+    internal CampaignNativePostRepeatRuntime? CurrentPostRepeat => SuccessorRepeat?.Runtime ?? legacyPostRepeat;
 
     // The six preamble mechanics share the same retained-cut successor. Their occurrence
     // remains explicit: completing a later preamble never overwrites an earlier one.
@@ -1343,6 +1347,9 @@ public sealed partial class ExerciseSession
             successor.CurrentAmmunitionLedger = CurrentAmmunitionLedger is { } seed
                 ? CampaignCombatAmmunitionLedgerV1.FromAcceptedEvents(seed, new object[] { runtime.Result! })
                 : CampaignCombatAmmunitionLedgerV1.FromAcceptedEvents(Context, CurrentHistory);
+        if (occurrence == CheckpointOccurrence.TurnSuccessor
+            && campaignEvent is CampaignNativeCycleControlV28 { Choice: CampaignNativeCycleControlChoiceV28.Repeat } control)
+            successor.InitializeSuccessorRepeat(runtime.Release!, control);
         return successor;
     }
 

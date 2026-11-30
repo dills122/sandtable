@@ -3943,7 +3943,8 @@ public static partial class CampaignExercises
         ArgumentNullException.ThrowIfNull(session);
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorReaction)
             return QueryNativeReaction(session, audience);
-        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: not (CheckpointMechanic.TurnSuccessor or CheckpointMechanic.NativeReaction) })
+        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
+                or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat })
             return CampaignLegalActionQueryResult.Rejected(Enum.IsDefined(audience)
                 ? CampaignLegalActionQueryRejectionReason.UnsupportedOpening : CampaignLegalActionQueryRejectionReason.InvalidAudience);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
@@ -3963,7 +3964,8 @@ public static partial class CampaignExercises
         ArgumentNullException.ThrowIfNull(submission);
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorReaction)
             return SubmitNativeReaction(session, submission);
-        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: not (CheckpointMechanic.TurnSuccessor or CheckpointMechanic.NativeReaction) })
+        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
+                or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat })
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
             return SubmitTurnStartReserve(session, submission)
@@ -4222,6 +4224,8 @@ public static partial class CampaignExercises
                 throw new InvalidCampaignHistoryException("Invalid checkpoint history.");
             case { Occurrence: CheckpointOccurrence.TurnBoundary, Mechanic: CheckpointMechanic.TurnBoundary }:
                 return new ExerciseCheckpoint(CampaignGameTurn.BoundaryInfo(session.RetainedTurnEvent(key)!.Event!), session.CurrentSnapshot);
+            case { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Repeat }:
+                return ExerciseCheckpoint.ForSuccessorRepeat(session.SuccessorRepeat!.Runtime, session.CurrentSnapshot.RulesetHash);
             case { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Assault }:
                 return ExerciseCheckpoint.ForSecondAssault(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Assault)!,
                     session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.CombatSelection)!);
@@ -4959,7 +4963,7 @@ public static partial class CampaignExercises
                 throw new InvalidOperationException("Combat selection Breakdown does not match current authority.");
             return (CampaignSelectionTimeoutEvidenceV38.Digest(breakdown.SerializeCanonical()), breakdown.StateVersion);
         }
-        if (session.PendingCheckpoint is not null)
+        if (session.PendingCheckpoint is not null && session.SuccessorRepeat is null)
             throw new InvalidOperationException("No pending Combat selection.");
         var timeout = CreateSelectionTimeout(session, CampaignSelectionTimeoutEvidenceV38.NoTimingConfigurationHash,
             -1, -1, -1, null, "selection-unavailable", legacyInitiativeOwner);
@@ -7838,7 +7842,7 @@ public static partial class CampaignExercises
     // the Stage 3 Combat slices replace this guard with real dispatch.
     internal static bool IsStageThreeCombatUnwired(ExerciseSession session) =>
         session.PendingCheckpoint?.Key is not { Occurrence: CheckpointOccurrence.TurnSuccessor,
-            Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack }
+            Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat }
         && session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null;
 
     internal static (object Predecessor, CampaignWorldSnapshotV6 World) QueryThirdStageReserveSource(ExerciseSession session) =>
@@ -8076,6 +8080,9 @@ public static partial class CampaignExercises
 
     internal static object QueryPostCombatPassSource(ExerciseSession session)
     {
+        if (session.SuccessorRepeat is not null)
+            return session.CurrentHistory[^1] is CampaignNativeTruckConvoyPassV41 or CampaignNativePostCombatPassV42
+                ? session.CurrentHistory[^1] : throw new InvalidOperationException("Successor post-combat pass requires its convoy predecessor.");
         if (OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.PostCombatRead) is { Runtime: var runtime })
             return runtime.TruckConvoyPass is { } convoy
                 ? runtime.PostCombatPasses.Count > 0 ? runtime.PostCombatPasses[^1] : convoy
@@ -8088,7 +8095,8 @@ public static partial class CampaignExercises
     }
 
     private static ExerciseSession WithTailEvent(ExerciseSession session, object campaignEvent, CampaignContactJournal contacts) =>
-        OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.GuardedWrite) is { } owner
+        session.SuccessorRepeat is not null ? session.WithPostRepeatEvent(campaignEvent, contacts)
+        : OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.GuardedWrite) is { } owner
             ? session.WithOccurrenceAssaultEvent(owner.Key, campaignEvent, contacts)
             : session.WithLegacyTailEvent(campaignEvent, contacts);
 
@@ -8127,6 +8135,12 @@ public static partial class CampaignExercises
         QueryTruckConvoyPassSource(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
+        if (session.SuccessorRepeat?.Runtime is { } repeated)
+        {
+            if (session.CurrentHistory[^1] is not CampaignNativeCycleControlV28 { Choice: CampaignNativeCycleControlChoiceV28.Finish } finishedControl)
+                throw new InvalidOperationException("Successor convoy requires its finished cycle.");
+            return (repeated.ActiveAssault?.Release ?? repeated.Release, finishedControl);
+        }
         if (OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.TruckConvoyRead) is { Runtime: var runtime })
         {
             if (runtime.TruckConvoyPass is not null)
@@ -9817,6 +9831,8 @@ public static partial class CampaignExercises
                 return ReconstructNativeReaction(completedSession, includeStreamHash, predecessorVerified);
             case { Occurrence: CheckpointOccurrence.TurnBoundary, Mechanic: CheckpointMechanic.TurnBoundary }:
                 return ReconstructTurnBoundary(completedSession, includeStreamHash, predecessorVerified);
+            case { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Repeat }:
+                return ReconstructSuccessorRepeat(completedSession, includeStreamHash, predecessorVerified);
             case { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.TurnSuccessor or CheckpointMechanic.Breakdown }:
                 return ReconstructTurnSuccessor(completedSession, key, includeStreamHash, predecessorVerified);
             case { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown }:

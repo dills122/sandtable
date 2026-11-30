@@ -273,6 +273,35 @@ public static partial class CampaignExercises
         { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
     }
 
+    private static ExerciseReconstructionResult ReconstructSuccessorRepeat(ExerciseSession session, bool includeStreamHash, bool predecessorVerified)
+    {
+        var expectedHash = Hash([]);
+        try
+        {
+            var retained = session.RetainedRoleEntry(CheckpointKey.TurnSuccessorRepeat)
+                ?? throw new InvalidCampaignHistoryException("Missing successor Repeat event.");
+            var predecessor = retained.Predecessor ?? throw new InvalidCampaignHistoryException("Missing successor Repeat predecessor.");
+            if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
+                throw new InvalidCampaignHistoryException("Successor Repeat predecessor did not replay.");
+            var candidate = retained.Event ?? throw new InvalidCampaignHistoryException("Missing successor Repeat head.");
+            var expected = CampaignCurrentEventSerializer.Serialize(candidate, session.Context);
+            expectedHash = Hash(expected);
+            var anchor = predecessor.SuccessorRepeat ?? throw new InvalidCampaignHistoryException("Missing successor Repeat anchor.");
+            var actual = anchor.Advance(predecessor, candidate).Runtime;
+            var current = session.SuccessorRepeat?.Runtime ?? throw new InvalidCampaignHistoryException("Missing successor Repeat runtime.");
+            var bytes = CampaignCurrentEventSerializer.Serialize(actual.Events[^1], session.Context);
+            if (!expected.AsSpan().SequenceEqual(bytes) || current.World != actual.World
+                || session.CurrentContacts.AuthorityVersion != actual.Contacts.AuthorityVersion
+                || session.CurrentContacts.Records.Count != actual.Contacts.Records.Count
+                || session.CurrentContacts.Records.Zip(actual.Contacts.Records).Any(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)))
+                throw new InvalidCampaignHistoryException("Successor Repeat differs from replay.");
+            var streamHash = includeStreamHash ? HashFramed(session.CurrentHistory.Select(value => CampaignCurrentEventSerializer.Serialize(value, session.Context))) : null;
+            return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.None, bytes, streamHash, expectedHash, Hash(bytes));
+        }
+        catch (Exception error) when (IsExpectedCampaignException(error) || error is KeyNotFoundException)
+        { return new ExerciseReconstructionResult(ExerciseReconstructionFailureReason.InvalidHistory, null, null, expectedHash, null); }
+    }
+
     private static ExerciseReconstructionResult ReconstructTurnSuccessor(ExerciseSession session, CheckpointKey key,
         bool includeStreamHash, bool predecessorVerified)
     {

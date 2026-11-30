@@ -70,6 +70,10 @@ internal static class CheckpointDispatch
                     && (retained?.State is not CampaignNativeRepeatAssaultRuntime { Events.Count: > 0 } runtime
                         || !Equals(runtime.Events[^1], retained.Event)))
                     return (null, null);
+                if (key.Mechanic == CheckpointMechanic.Repeat
+                    && (retained?.State is not SuccessorRepeatState { Runtime.Events.Count: > 0 } repeated
+                        || !Equals(repeated.Runtime.Events[^1], retained.Event)))
+                    return (null, null);
             }
             return (retained?.Predecessor, retained?.Event);
         }

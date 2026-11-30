@@ -2473,7 +2473,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         // The journal separately validates the record hash chain on terminal ReadVerified.
         internal async Task<int> AssertEveryPersistedPendingPrefix(CampaignCreationRequest request, ExerciseSession terminal,
             string label = "checkpoint", bool buildersOnly = false,
-            Action<int, ExerciseSession, ExerciseSession>? prefixCheck = null)
+            Action<int, ExerciseSession, ExerciseSession>? prefixCheck = null, bool allowNewSuccessorTail = false,
+            bool truncateToTerminal = false)
         {
             byte[] creation;
             byte[] initial;
@@ -2525,6 +2526,15 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     stepContacts.Add(DecodeContacts(rows.GetFieldValue<byte[]>(6)));
                 }
             }
+            if (truncateToTerminal)
+            {
+                // A new System continuation can already be persisted after the old A1 frontier.
+                // Replay exactly the archived prefix, not a new history with different terminal state.
+                var count = PendingOracleAssertions.HistoryCount(terminal) - 1;
+                Assert.InRange(count, 0, steps.Count);
+                steps.RemoveRange(count, steps.Count - count);
+                stepContacts.RemoveRange(count, stepContacts.Count - count);
+            }
             var timing = timingBytes.Length == 0 ? null : CampaignDecisionTimingConfigurationV1.DeserializeCanonical(timingBytes);
             var started = CampaignHostAdapter.Import(request, creation, initial, [], initialContacts, [], timing);
             Assert.True(started.IsVerified, started.RejectionReason.ToString());
@@ -2552,7 +2562,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(prefix + 1, PendingOracleAssertions.HistoryCount(live));
                 var reconstruction = CampaignExercises.Reconstruct(cold);
                 var prefixAddress = $"{historyAddress}/{prefix}/{reconstruction.EventStreamHash}";
-                if (prefix > 0)
+                var newSuccessorTail = allowNewSuccessorTail && PendingOracleAssertions.IsNewSuccessorTail(live);
+                if (prefix > 0 && !newSuccessorTail)
                 {
                     PendingOracleAssertions.AssertPersistedBuilder(priorLive, live, steps[prefix - 1], $"{prefixAddress}/live");
                     PendingOracleAssertions.AssertPersistedBuilder(priorCold, cold, steps[prefix - 1], $"{prefixAddress}/cold");
@@ -2562,7 +2573,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     PendingOracleAssertions.AssertHostBuilderPrefix(live, cold, prefixAddress);
                 else
                 {
-                    PendingOracleAssertions.AssertPendingPair(live, cold, prefixAddress);
+                    if (newSuccessorTail)
+                        PendingOracleAssertions.AssertNewSuccessorTailPair(live, cold, prefixAddress);
+                    else
+                        PendingOracleAssertions.AssertPendingPair(live, cold, prefixAddress);
                     foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
                     {
                         var liveOpenBytes = CaptureOpenForSeat(live, request.CampaignId, audience);

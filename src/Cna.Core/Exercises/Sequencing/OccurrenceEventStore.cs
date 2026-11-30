@@ -53,6 +53,8 @@ internal readonly record struct OccurrenceEventStore
     private OccurrenceEventStore(ImmutableDictionary<OccurrenceEventAddress, RetainedOccurrenceEvent> entries) =>
         this.entries = entries;
 
+    internal bool ContainsFamily(CheckpointKey family) => entries?.Keys.Any(address => address.Family == family) == true;
+
     internal RetainedOccurrenceEvent? Find(CheckpointKey key) => Find(new OccurrenceEventAddress(key));
 
     internal RetainedOccurrenceEvent? Find(OccurrenceEventAddress address) => entries?.GetValueOrDefault(address);

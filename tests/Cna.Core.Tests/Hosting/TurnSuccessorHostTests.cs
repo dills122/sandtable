@@ -197,6 +197,7 @@ public sealed class TurnSuccessorHostTests
         Assert.Equal(CampaignHostAcceptedStep.NativeStageEntryBreakdownKind, breakdown.Value.Kind);
         session = Accept(breakdown.Value.Result);
         Assert.IsType<CampaignNativeSecondBreakdownV46>(session.CurrentHistory[^1]);
+        AssertUnsupportedExerciseQuery(session);
         Assert.Equal(initialTurn + 1, CampaignGameTurn.CurrentGameTurn(session));
         Assert.Equal("combat-selection", Assert.Single(CampaignOpenSeatCatalog.CandidatesFor(session).Stages));
         Assert.NotNull(CampaignHostAdapter.QueryCombatSelectionSlot(session));
@@ -207,11 +208,14 @@ public sealed class TurnSuccessorHostTests
         session = Accept(CampaignHostAdapter.SubmitContactOwnerCombatSelection(session,
             Command(session, owner, selected.Cut!.FinishOffer!.ActionId), selected.Element));
         Assert.IsType<CampaignNativeSecondCombatDecisionV47>(session.CurrentHistory[^1]);
+        AssertUnsupportedExerciseQuery(session);
         Assert.True(CampaignHostAdapter.IsNativeCombatVoluntaryFinish(session));
         session = Accept(CampaignHostAdapter.CompleteNativeCombatNoAttack(session));
         Assert.IsType<CampaignNativeCombatNoAttackCompletionV13>(session.CurrentHistory[^1]);
+        AssertUnsupportedExerciseQuery(session);
         Assert.Contains("reserve-release", CampaignOpenSeatCatalog.CandidatesFor(session).Stages);
         session = Accept(CampaignHostAdapter.CompleteNativeReserveRelease(session));
+        AssertUnsupportedExerciseQuery(session);
         var control = CampaignHostAdapter.QueryNativeCycleControlOwnerDraft(session, owner);
         using var controlJson = System.Text.Json.JsonDocument.Parse(control.VisibleBytes);
         var controlChoices = controlJson.RootElement.GetProperty("choices").EnumerateArray()
@@ -219,14 +223,17 @@ public sealed class TurnSuccessorHostTests
         var finishIndex = Array.FindIndex(controlChoices, choice => choice == "Finish");
         Assert.True(finishIndex >= 0);
         session = Accept(CampaignHostAdapter.SubmitNativeCycleControl(session, Command(session, owner, control.PrivateActionIds[finishIndex])));
+        AssertUnsupportedExerciseQuery(session);
         Assert.Contains("truck-convoy-pass", CampaignOpenSeatCatalog.CandidatesFor(session).Stages);
         var convoy = CampaignHostAdapter.QueryTruckConvoyPassOwnerDraft(session, owner);
         session = Accept(CampaignHostAdapter.SubmitTruckConvoyPass(session, Command(session, owner, Assert.Single(convoy.PrivateActionIds))));
+        AssertUnsupportedExerciseQuery(session);
         for (var index = 0; index < 4; index++)
         {
             Assert.Contains("post-combat-pass", CampaignOpenSeatCatalog.CandidatesFor(session).Stages);
             var pass = CampaignHostAdapter.QueryPostCombatPassOwnerDraft(session, owner);
             session = Accept(CampaignHostAdapter.SubmitPostCombatPass(session, Command(session, owner, Assert.Single(pass.PrivateActionIds))));
+            AssertUnsupportedExerciseQuery(session);
         }
         Assert.Equal("land.position.operation-1.second-player.reserve-designation", CampaignExercises.QueryCheckpoint(session).PositionId);
 

@@ -31,6 +31,8 @@ from a `--campaigns 1` run. The output directory must not already exist.
   (same lab seed). Follows the synthetic discovery path through all three
   operation stages, verifies the End of Turn checkpoint before opening Turn 2's
   declaration, and stops at the verified, open but unaccepted Turn 2 Reserve.
+  `--until turn2-first-side-complete` (in-process only) verifies the start of the
+  second acting side’s Reserve Designation before stopping.
   `--until turn2-movement-complete` (in-process only) continues through the
   successor first-side owner openings and verifies the retained Movement completion
   at Breakdown entry. It does not attempt to advance Breakdown.

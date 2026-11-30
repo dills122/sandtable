@@ -1318,7 +1318,7 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(session);
         return session.PendingCheckpoint?.Key switch
         {
-            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.SuccessorStageOneFirst,
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Repeat } => CampaignCombatSelectionSlot.SuccessorStageOneFirst,
             { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageOneSecond,
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoFirst,
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoSecond,
@@ -1358,14 +1358,14 @@ public static class CampaignHostAdapter
     // unrelated Combat's initial Selection timeout is never misrouted to
     // CompleteNativeRepeatCombatNoAttack.
     public static bool IsNativeRepeatCombatNoAttackPending(ExerciseSession session) =>
-        session.PendingCheckpoint is null
+        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
         && (session.CurrentPostRepeat?.Selection
             ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "finish-combat-without-attack"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
 
     public static bool IsNativeRepeatCombatSelectedAssault(ExerciseSession session) =>
-        session.PendingCheckpoint is null
+        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
         && (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "select-contact-assault"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
@@ -2938,8 +2938,8 @@ public static class CampaignHostAdapter
             _ => throw new InvalidOperationException("Repeated Movement needs an owner side."),
         };
         var release = CampaignExercises.QueryNativeReserveReleaseState(session);
-        // Repeat movement is only wired for the legacy first-side occurrence.
-        if (session.PendingCheckpoint is not null)
+        // Legacy repeat or the current chronological successor repeat runtime.
+        if (session.PendingCheckpoint is not null && session.SuccessorRepeat is null)
             throw new InvalidOperationException("Repeated Movement is unavailable.");
         if ((session.CurrentPostRepeat?.Movement is not null
                 || session.CurrentPostRepeat is null

@@ -124,6 +124,15 @@ public static class CampaignOpenSeatCatalog
         // Probing that position would offer the phasing route instead of the reacting seat.
         if (pending.Key.Mechanic == CheckpointMechanic.NativeReaction)
             return new CampaignOpenSeatCandidates(false, row.StageNames, null);
+        if (session.SuccessorRepeat?.Runtime is { Control.Choice: CampaignNativeCycleControlChoiceV28.Repeat } repeated)
+        {
+            if (repeated.Movement is null)
+                return new CampaignOpenSeatCandidates(false, ["repeat-movement"], null);
+            if (repeated.Breakdown is null)
+                return new CampaignOpenSeatCandidates(false, [], "Repeat Breakdown is a System step.");
+            if (repeated.Selection is null)
+                return new CampaignOpenSeatCandidates(false, ["repeat-combat-selection"], null);
+        }
         var gameTurn = CampaignGameTurn.CurrentGameTurn(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var position = Cna1979LandSequence.CreateTurn(gameTurn).SingleOrDefault(p => p.PositionId == checkpoint.PositionId);
@@ -145,7 +154,9 @@ public static class CampaignOpenSeatCatalog
                 or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond or CheckpointOccurrence.TurnSuccessor
         }
             ? new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction)
-            : key.Occurrence == CheckpointOccurrence.TurnSuccessor ? CheckpointKey.TurnSuccessor : key;
+            : key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown
+                or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat }
+                ? CheckpointKey.TurnSuccessor : key;
         return Rows.TryGetValue(rowKey, out var row) ? row
             : throw new InvalidOperationException($"Checkpoint key {key} has no CampaignOpenSeatCatalog row.");
     }
@@ -163,6 +174,12 @@ public static class CampaignOpenSeatCatalog
                     && position.SegmentId == LandSegmentIds.Movement => ["stage-entry-movement", "stage-entry-movement-completion"],
                 LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
                     && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.PositionDetermination => ["combat-selection"],
+                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
+                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.RetreatBeforeAssault => ["retreat-before-assault"],
+                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
+                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.ForceAssignment => ["force-assignment"],
+                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
+                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.CloseAssault => ["post-assault-retreat", "custody"],
                 LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
                     && position.SegmentId == LandSegmentIds.ReserveRelease => ["reserve-release", "cycle-control"],
                 LandPhaseIds.TruckConvoyMovement when position.ActorRole == LandActorRole.FirstActingSide => ["truck-convoy-pass"],

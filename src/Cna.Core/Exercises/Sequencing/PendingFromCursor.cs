@@ -36,8 +36,13 @@ internal static class PendingFromCursor
             return CheckpointKey.TurnSuccessorBreakdown;
         if (!initialTurn && head is CampaignNativeSecondCombatDecisionV47)
             return CheckpointKey.TurnSuccessorSelection;
+        if (!initialTurn && head is CampaignNativeRepeatMovementV29 or CampaignNativeRepeatBreakdownV30
+            or CampaignNativeRepeatCombatDecisionV31 or CampaignNativeRepeatCombatNoAttackV32)
+            return CheckpointKey.TurnSuccessorRepeat;
         if (!initialTurn && head is CampaignNativeTruckConvoyPassV41 or CampaignNativePostCombatPassV42)
-            return new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Assault);
+            return history.LastOrDefault(value => value is CampaignNativeSecondCombatDecisionV47 or CampaignNativeRepeatCombatDecisionV31)
+                is CampaignNativeRepeatCombatDecisionV31 ? CheckpointKey.TurnSuccessorRepeat
+                : new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Assault);
 
         // These events carry the next catalog cursor directly. Do not call QueryCheckpoint:
         // that method consumes this key while its payload comes from the retained slots.
@@ -86,6 +91,8 @@ internal static class PendingFromCursor
         {
             var selection = history.LastOrDefault(value => value is CampaignNativeSecondCombatDecisionV47
                 or CampaignNativeCombatDecisionV12 or CampaignNativeRepeatCombatDecisionV31);
+            if (!initialTurn && selection is CampaignNativeRepeatCombatDecisionV31)
+                return CheckpointKey.TurnSuccessorRepeat;
             if (selection is CampaignNativeSecondCombatDecisionV47 native)
             {
                 var turn = Cna1979LandSequenceV4.CreateTurn(CampaignGameTurn.CurrentGameTurn(session));

@@ -9,7 +9,7 @@ internal sealed record HarnessConfig(int Campaigns, string Policy, ulong RootSee
 {
     internal const string Usage = "Usage: cna-load --output <new-directory> [--campaigns 1..16 (inproc) or 1..100 (http)] " +
         "[--policy first|last|random-legal|random-legal-full] [--root-seed 7] [--max-steps-per-campaign 50|112|512] " +
-        "[--store sqlite|postgres] [--until stage2|turn2-reserve|turn2-movement-complete] [--hot-pool 16] " +
+        "[--store sqlite|postgres] [--until stage2|turn2-reserve|turn2-movement-complete|turn2-first-side-complete] [--hot-pool 16] " +
         "[--driver inproc|http] [--base-url http://127.0.0.1:port] [--ramp-seconds 0] " +
         "[--think-ms-min 0] [--think-ms-max 0] [--max-inflight 16] " +
         "[--stop-submit-p95-ms ms] [--stop-error-rate fraction] [--require-coverage moves,attacks] [--verify-state] [--combat-gt1] [--race-to-the-wells|--race-to-the-wells-contact-lab|--race-to-the-wells-v2]";
@@ -59,9 +59,9 @@ internal sealed record HarnessConfig(int Campaigns, string Policy, ulong RootSee
         var store = options.GetValueOrDefault("--store", "sqlite");
         if (store is not ("sqlite" or "postgres")) throw new ArgumentException("Invalid --store.");
         var until = options.GetValueOrDefault("--until", "stage2");
-        if (until is not ("stage2" or "turn2-reserve" or "turn2-movement-complete")) throw new ArgumentException("Invalid --until.");
-        if (until == "turn2-movement-complete" && driver != "inproc")
-            throw new ArgumentException("--until turn2-movement-complete requires inproc.");
+        if (until is not ("stage2" or "turn2-reserve" or "turn2-movement-complete" or "turn2-first-side-complete")) throw new ArgumentException("Invalid --until.");
+        if (until is "turn2-movement-complete" or "turn2-first-side-complete" && driver != "inproc")
+            throw new ArgumentException($"--until {until} requires inproc.");
         if (combatGt1 && until == "stage2") throw new ArgumentException("--combat-gt1 requires a Turn 2 stop point.");
         var policy = options.GetValueOrDefault("--policy", "last");
         if (policy is not ("first" or "last" or "random-legal" or "random-legal-full")) throw new ArgumentException("Invalid --policy.");

@@ -1,6 +1,7 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
@@ -49,6 +50,69 @@ public static class PendingOracleAssertions
             Assert.Equal(CampaignCurrentSnapshotSerializer.Serialize(live.CurrentSnapshot, live.Context),
                 CampaignCurrentSnapshotSerializer.Serialize(cold.CurrentSnapshot, cold.Context));
         }
+    }
+
+    // A2-2 introduces retained histories beyond the frozen A1 frontier. Those histories
+    // have no legacy oracle; compare their independently imported canonical cuts instead.
+    public static ExerciseSession SuccessorMovementFrontier(ExerciseSession session) =>
+        session.CurrentHistory is { Count: > 0 } history && history[^1] is CampaignNativeSecondBreakdownV46
+            && history.Any(value => value is CampaignNativeEndOfTurnV55)
+            ? session.ReconstructionCheckpoint?.Predecessor
+                ?? throw new InvalidOperationException("Successor completion predecessor is missing.")
+            : session;
+
+    public static bool IsNewSuccessorTail(ExerciseSession session) => session.CurrentHistory is { Count: > 0 } history
+        && history.Any(value => value is CampaignNativeEndOfTurnV55)
+        && history.Reverse().TakeWhile(value => value is not CampaignNativeEndOfTurnV55)
+            .Any(value => value is CampaignNativeSecondBreakdownV46);
+
+    public static void AssertNewSuccessorTailPair(ExerciseSession live, ExerciseSession cold, string address)
+    {
+        Assert.True(IsNewSuccessorTail(live));
+        Assert.True(IsNewSuccessorTail(cold));
+        var liveCheckpoint = CampaignExercises.QueryCheckpoint(live, out var liveKey);
+        var coldCheckpoint = CampaignExercises.QueryCheckpoint(cold, out var coldKey);
+        Assert.Equal(CheckpointOccurrence.TurnSuccessor, liveKey.Occurrence);
+        Assert.Equal(liveKey, coldKey);
+        Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion,
+                liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),
+            (coldCheckpoint.ContractVersion, coldCheckpoint.CampaignId, coldCheckpoint.StateVersion,
+                coldCheckpoint.RulesetHash, coldCheckpoint.PositionId));
+        Assert.Equal(live.CurrentHistory.Count, cold.CurrentHistory.Count);
+        var liveReplay = CampaignExercises.ReconstructOne(live, includeStreamHash: true, predecessorVerified: true, out var liveReplayKey);
+        var coldReplay = CampaignExercises.ReconstructOne(cold, includeStreamHash: true, predecessorVerified: true, out var coldReplayKey);
+        Assert.Equal(liveKey, liveReplayKey);
+        Assert.Equal(coldKey, coldReplayKey);
+        Assert.True(liveReplay.IsVerified, liveReplay.FailureReason.ToString());
+        Assert.True(coldReplay.IsVerified, coldReplay.FailureReason.ToString());
+        Assert.Equal(liveReplay.EventStreamHash, coldReplay.EventStreamHash);
+        Assert.Equal(liveReplay.ReconstructedSnapshotBytes, coldReplay.ReconstructedSnapshotBytes);
+        Assert.Equal(liveReplay.ExpectedSnapshotHash, coldReplay.ExpectedSnapshotHash);
+        Assert.Equal(liveReplay.ReconstructedSnapshotHash, coldReplay.ReconstructedSnapshotHash);
+        Assert.Equal(CampaignCurrentEventSerializer.Serialize(live.CurrentHistory[^1], live.Context),
+            CampaignCurrentEventSerializer.Serialize(cold.CurrentHistory[^1], cold.Context));
+        Assert.Equal(CampaignCurrentSnapshotSerializer.Serialize(live.CurrentSnapshot, live.Context),
+            CampaignCurrentSnapshotSerializer.Serialize(cold.CurrentSnapshot, cold.Context));
+        Capture(live, liveCheckpoint, liveKey, liveReplay, "live");
+        Capture(cold, coldCheckpoint, coldKey, coldReplay, "cold");
+
+        void Capture(ExerciseSession session, ExerciseCheckpoint checkpoint, CheckpointKey key, ExerciseReconstructionResult replay, string side) =>
+            S7cPrefixCapture.Write("checkpoint", $"{address}/{side}", new
+            {
+                QueryKey = key,
+                ReplayKey = key,
+                checkpoint.ContractVersion,
+                checkpoint.CampaignId,
+                checkpoint.StateVersion,
+                checkpoint.RulesetHash,
+                checkpoint.PositionId,
+                replay.FailureReason,
+                replay.ExpectedSnapshotHash,
+                replay.ReconstructedSnapshotHash,
+                replay.ReconstructedSnapshotBytes,
+                replay.EventStreamHash,
+                Snapshot = CampaignCurrentSnapshotSerializer.Serialize(session.CurrentSnapshot, session.Context),
+            });
     }
 
     public static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold)

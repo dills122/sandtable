@@ -42,6 +42,9 @@ internal static class OccurrenceAssaultOwnership
     {
         if (session is null)
             return null;
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorRepeat)
+            return session.SuccessorRepeat?.Runtime.ActiveAssault is { } active
+                ? new(CheckpointKey.TurnSuccessorRepeat, active) : null;
         if (session.PendingCheckpoint?.Key is { } key)
             return key.IsRetainedRole && key.Mechanic is CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
                 ? At(session, key.Occurrence) : null;
@@ -63,9 +66,11 @@ internal static class OccurrenceAssaultOwnership
     internal static OccurrenceAssaultOwner? Select(ExerciseSession session, OccurrenceAssaultSelection selection)
     {
         if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor,
-            Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack })
+            Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat } key)
         {
-            if (selection == OccurrenceAssaultSelection.ThirdStageRole || At(session, CheckpointOccurrence.TurnSuccessor) is not { } current)
+            var owner = key == CheckpointKey.TurnSuccessorRepeat
+                ? SelectCurrent(session) : At(session, CheckpointOccurrence.TurnSuccessor);
+            if (selection == OccurrenceAssaultSelection.ThirdStageRole || owner is not { } current)
                 return null;
             return selection switch
             {
