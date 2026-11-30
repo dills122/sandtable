@@ -2472,7 +2472,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         // command/event/receipt/checkpoint/contact bytes and persisted timing configuration.
         // The journal separately validates the record hash chain on terminal ReadVerified.
         internal async Task<int> AssertEveryPersistedPendingPrefix(CampaignCreationRequest request, ExerciseSession terminal,
-            string label = "checkpoint", bool buildersOnly = false)
+            string label = "checkpoint", bool buildersOnly = false,
+            Action<int, ExerciseSession, ExerciseSession>? prefixCheck = null)
         {
             byte[] creation;
             byte[] initial;
@@ -2577,6 +2578,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     }
                 }
                 Assert.True(reconstruction.IsVerified, $"cold prefix {prefix}: {reconstruction.FailureReason}");
+                prefixCheck?.Invoke(prefix, live, cold);
             }
             Assert.Equal(PendingOracleAssertions.HistoryCount(terminal), PendingOracleAssertions.HistoryCount(live));
             Assert.Equal(CampaignExercises.Reconstruct(terminal).EventStreamHash, CampaignExercises.Reconstruct(live).EventStreamHash);

@@ -42,7 +42,7 @@ public static class CampaignOpenSeatCatalog
             [new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction)] = CampaignOpenSeatRow.Stages("reaction"),
             // Stage 3 second side.
             [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)] = CampaignOpenSeatRow.Stages("combat-selection"),
-            [new CheckpointKey(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor)] = CampaignOpenSeatRow.Unwired("Successor-turn play is Core-only until Host exposure lands."),
+            [new CheckpointKey(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor)] = CampaignOpenSeatRow.Stages(StageEntryReserve),
             [new CheckpointKey(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary)] = CampaignOpenSeatRow.Stages("stage-entry-initiative-declaration", "stage-entry-reserve"),
             [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)] = CampaignOpenSeatRow.Stages(StageEntryTail),
             [new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.NoAttack)] = CampaignOpenSeatRow.SystemOnly("No-attack auto-completes."),
@@ -127,7 +127,7 @@ public static class CampaignOpenSeatCatalog
         var gameTurn = CampaignGameTurn.CurrentGameTurn(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var position = Cna1979LandSequence.CreateTurn(gameTurn).SingleOrDefault(p => p.PositionId == checkpoint.PositionId);
-        var cursorStages = position is null ? null : StagesAt(position, gameTurn == session.CurrentSnapshot.Setup.InitialGameTurn);
+        var cursorStages = position is null ? null : StagesAt(position, CampaignGameTurn.IsInitialTurn(session));
         if (cursorStages is null) return new CampaignOpenSeatCandidates(false, row.StageNames, row.ExceptionReason);
         var reason = cursorStages.Count > 0 ? null
             : row.ExceptionReason ?? "No wired owner opening at this position.";
@@ -158,6 +158,8 @@ public static class CampaignOpenSeatCatalog
             {
                 LandPhaseIds.InitiativeDeclaration => ["stage-entry-initiative-declaration"],
                 LandPhaseIds.ReserveDesignation when position.ActorRole == LandActorRole.FirstActingSide => ["stage-entry-reserve"],
+                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
+                    && position.SegmentId == LandSegmentIds.Movement => ["stage-entry-movement", "stage-entry-movement-completion"],
                 _ => [],
             } : [];
         if (position.OperationStage < 2) return null;

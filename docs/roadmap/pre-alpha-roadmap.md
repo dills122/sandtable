@@ -63,7 +63,8 @@ coverage, and not an end-user release. Native Reaction resolution and closure (#
 both roles in Stages 2 and 3, using native V59/V60 and Host contract 150. The reacting
 seat has the opening, the moving seat waits, and closure resumes the suspended Movement.
 Empty windows (including the retained #661 seed-6 prefix) close automatically; reactor-opened
-chains remain unsupported. Turn 2 Reserve acceptance/Movement and Turns 3–6 remain open,
+chains remain unsupported. A1 adds the successor-turn first-side Reserve and Movement owner
+routes through Movement completion. Successor-turn Reaction, Breakdown onward, and Turns 3–6 remain open,
 as do source-backed campaign admission, supply/victory rulings, executor migration, release
 packaging and Maproom play. The intended distribution excludes source-derived data; the
 [content-pack separation design](../work/plans/2026-11-25-content-pack-separation-design.md)
@@ -98,7 +99,7 @@ repeats the existing Truck study. Broader Combat seed/branch coverage belongs af
 Core integration evidence is required earlier at E/G/H. Balance
 claims and model-backed commander evaluation remain separate future studies.
 
-The earlier temporary Rules9 grain remains a separate fixture path. The normal local Host uses the PostgreSQL/Marten journal (SQLite remains a Development/test baseline), authenticated owner submissions/receipts and cold replay for bounded synthetic Combat and the open Turn 2 Reserve checkpoint. Its opt-in Development loopback routes do not certify production hosting, public Combat or the complete user-facing save/resume lifecycle.
+The earlier temporary Rules9 grain remains a separate fixture path. The normal local Host uses the PostgreSQL/Marten journal (SQLite remains a Development/test baseline), authenticated owner submissions/receipts and cold replay for bounded synthetic Combat and the Turn 2 first-side Movement completion checkpoint. Its opt-in Development loopback routes do not certify production hosting, public Combat or the complete user-facing save/resume lifecycle.
 DecisionWorker registers its client but does not dispatch campaign decisions. The earlier planning
 direction after `b8be39a` has been executed through checkpoint B and the bounded Orleans probe;
 the inherited-path handoff and progressive Core evidence remain implementation gates.
@@ -268,7 +269,7 @@ Optional parser evidence gate
 | Mandatory preamble | Current runtime contracts through Reserve Designation | Implemented and publicly exercised for the admitted no-obligation profile | Add only scenario-required positive obligation families |
 | Movement, Reaction, Breakdown | Versioned native stage ledger (V58); native Reaction (V59/V60) and bounded Breakdown | Both acting sides at Stages 1–3 have bounded Movement/Reaction/Breakdown paths | Later-turn Reaction proof, Turn 2 acceptance, broader admitted mechanics |
 | Combat and continual cycle | Bounded native round contracts, separate original P01 evidence lineage | Selected real HTTP owner rounds across all three stages; #658 covers both roles of Stages 2/3 | Broaden legal-branch coverage, retain original P01 certification gates and complete remaining Runner evidence |
-| Working pre-alpha skeleton | Acceptance boundary defined | Complete synthetic Turn 1-to-open-Turn 2 Reserve checkpoint, not six-turn engine RC | Accept successor Reserve and continue later turns; prove later-turn Reaction and remaining release/fidelity gates |
+| Working pre-alpha skeleton | Acceptance boundary defined | Synthetic Turn 1 through Turn 2 first-side Movement completion, not six-turn engine RC | Continue successor Breakdown and later turns; prove later-turn Reaction and remaining release/fidelity gates |
 | Six-turn scenario and remaining Land rules | Initial source-surface inventory merged in PR #254; exact exercised-rule/data reconciliation remains open | No complete six-turn scenario implementation | Measure and freeze source/content scope, then split implementation-sized tasks |
 | Campaign lifecycle and Maproom | Angular workspace, Field Atlas library/Storybook, MAP-04–08 initial host contracts and private MAP-09/diary tracker | Temporary Rules9 grain and initial authorized connected read; synthetic fixture workflow remains separate | Two-seat successor/diary projection, public submit/receipt and MAP-11 order flow; product acceptance additionally requires durable save/resume, hot-seat isolation and complete scenario path |
 | Exercise Harness | Evidence contracts and historical Rules9 profiles established | Single Exercise, serial Maneuver, paired comparisons; bounded Combat adoption 022–023 | Complete remaining Runner evidence independently of HTTP |

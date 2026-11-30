@@ -144,6 +144,8 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
     private static CampaignWorldSnapshotV6? CurrentWorld(ExerciseSession session)
     {
         if (session.NativeReaction is { } reaction) return reaction.World;
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor)
+            return session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.World;
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
         {
             return session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;

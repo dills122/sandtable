@@ -129,7 +129,7 @@ outside any UI.
 | Area | Status | What that means |
 | --- | --- | --- |
 | Deterministic Umpire | Working | Versioned rules, seeded randomness, canonical commands and events, replay, checkpoints, and side-safe action boundaries are implemented. |
-| Synthetic HTTP rule path | Turn 1 through open Turn 2 Reserve | Fresh synthetic campaigns traverse all 112 Turn 1 positions, both sides of all three Operation Stages, then End of Turn and the next prelude. Cold replay matches live at every tested boundary. |
+| Synthetic HTTP rule path | Turn 1 through Turn 2 first-side Movement completion | Fresh synthetic campaigns traverse all 112 Turn 1 positions, both sides of all three Operation Stages, then End of Turn and the next prelude. A1 exposes the existing successor-turn Reserve and Movement owner paths; Breakdown remains a subsequent slice. |
 | Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction is admitted across both roles in Stages 2 and 3; later-turn acceptance remains unsupported; this is not public Combat certification. |
 | Exercise and Maneuver tools | Working | Deterministic single runs, multi-run matrices, paired comparisons, and bounded Combat Runner adoption (020–023); separate from HTTP proof. |
 | Load harness | Working, synthetic only | Standalone in-process and HTTP drivers, SQLite/Postgres stores, policy/coverage reporting and optional operator state verification. |
@@ -146,9 +146,9 @@ What you can do today:
 - launch the Aspire service stack
 - drive a fresh synthetic campaign through all three Operation Stages over Development-only HTTP
 - run bounded native Combat paths and verify deterministic replay, including selected real owner rounds
-- use the standalone load harness to exercise the open Turn 2 Reserve checkpoint
+- use the standalone load harness to exercise the open Turn 2 Reserve or first-side Movement completion checkpoint
 
-**You cannot yet play a public campaign end to end.** Turn 2 Reserve acceptance and Movement,
+**You cannot yet play a public campaign end to end.** The remainder of Turn 2 after first-side Movement completion,
 Turns 3–6, later-turn Reaction proof, full supply/victory, real scenario content, executor migration,
 and end-user lifecycle acceptance remain open. The original Rules9 Exercise Runner profiles stop at
 Combat entry; bounded Combat adoption (Tasks 020–023) is a separate developer path, not proof of
@@ -307,8 +307,9 @@ using native V59 move and V60 closure events through Core and the authenticated 
 owner opening. Discovery offers the reacting seat its choices and leaves the other seat waiting;
 no-eligible windows close as System steps, including the exact seed-6 retained prefix (#661).
 Native Host journal steps use `native-reaction` (contract 150), leaving legacy `contact-reaction`
-contract 50 unchanged. Reactor-opened chains remain explicitly unsupported. Turn 2 Reserve
-acceptance/Movement and Turns 3–6 remain open,
+contract 50 unchanged. Reactor-opened chains remain explicitly unsupported. A1 exposes the
+successor-turn first-side Reserve and Movement paths through the existing stage-entry openings;
+successor-turn Reaction, Breakdown onward, and Turns 3–6 remain open,
 as do source-backed campaign admission, supply/victory rulings, executor migration, release
 packaging and Maproom play. The intended distribution excludes source-derived data; the
 [content-pack separation design](docs/work/plans/2026-11-25-content-pack-separation-design.md)

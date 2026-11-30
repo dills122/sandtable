@@ -2,6 +2,7 @@ using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises.Sequencing;
+using Cna.Core.Observations;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
 using Cna.Core.Visibility;
@@ -22,7 +23,7 @@ public static partial class CampaignExercises
         _ => null,
     };
 
-    private static (object Predecessor, CampaignWorldSnapshotV6 World) QueryTurnSuccessorSource(ExerciseSession session)
+    internal static (object Predecessor, CampaignWorldSnapshotV6 World) QueryTurnSuccessorSource(ExerciseSession session)
     {
         if (session.IsTurnSuccessorHead)
         {
@@ -84,7 +85,8 @@ public static partial class CampaignExercises
 
     private static ExerciseStepResult? SubmitTurnStartReserve(ExerciseSession session, CampaignActionSubmission submission)
     {
-        if (session.CurrentHistory.Count == 0 || session.CurrentHistory[^1] is not CampaignNativeNoObligationFleetRepairV54
+        if (session.CurrentHistory.Count == 0 || session.CurrentHistory[^1] is not (CampaignNativeNoObligationFleetRepairV54
+            or CampaignNativeSecondReserveV43 { Completed: false })
             || !Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
             return null;
         if (!CampaignActionContractValidator.IsValidSubmission(submission))
@@ -102,14 +104,12 @@ public static partial class CampaignExercises
             var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
             if (OwnerSide(submission.Audience) != declaration.FirstSide)
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
-            var (_, world) = QueryTurnStartReserve(session);
-            var candidates = world.Elements.Select(value => (CampaignActionCandidate)new DesignateReserveAction(value.ElementId))
-                .Append(new CompleteReserveDesignationAction())
+            var (source, world) = QueryTurnSuccessorSource(session);
+            var candidates = StageEntryReserveCandidates(session, world, declaration.FirstSide)
                 .SingleOrDefault(value => value.ActionId == submission.ActionId);
             if (candidates is null) return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
             var side = declaration.FirstSide;
-            var (repair, _) = QueryTurnStartReserve(session);
-            var (reserve, _) = CampaignNativeSecondReserveV43.Create(repair, world, session.Context, TurnStartOrders(session),
+            var (reserve, _) = CampaignNativeSecondReserveV43.Create(source, world, session.Context, TurnStartOrders(session),
                 side, candidates is DesignateReserveAction designated ? designated.ElementId : null,
                 CampaignGameTurn.CurrentGameTurn(session), session.CurrentContacts.AuthorityVersion);
             return AcceptTurnSuccessor(session, reserve, submission.Audience, submission.ActionId);
@@ -118,6 +118,32 @@ public static partial class CampaignExercises
         { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented); }
         catch (Exception error) when (IsExpectedCampaignException(error))
         { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
+    }
+
+    internal static CampaignActionCandidate[] StageEntryReserveCandidates(ExerciseSession session,
+        CampaignWorldSnapshotV6 world, LandSide side) =>
+        CampaignOwnElementProjection.ProjectPlaced(session.Context.ArtifactV6!.Definition.LegacyDefinition, world, side)
+            .Where(element => element.ReserveStatus == CampaignObservationReserveStatus.None
+                && element.VehicleBreakdownRisk is null)
+            .Select(element => (CampaignActionCandidate)new DesignateReserveAction(element.ElementId))
+            .Append(new CompleteReserveDesignationAction()).ToArray();
+
+    private static CampaignLegalActionQueryResult QueryTurnStartReserveActions(ExerciseSession session,
+        CampaignActionAudience audience)
+    {
+        if (!Enum.IsDefined(audience))
+            return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidAudience);
+        var checkpoint = QueryCheckpoint(session);
+        if (checkpoint.PositionId != TurnStartReservePosition
+            || !Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
+            return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidState);
+        var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
+        var (_, world) = QueryTurnSuccessorSource(session);
+        var candidates = OwnerSide(audience) == declaration.FirstSide
+            ? StageEntryReserveCandidates(session, world, declaration.FirstSide) : [];
+        return CampaignLegalActionQueryResult.Success(new CampaignLegalActionSet(checkpoint.CampaignId,
+            checkpoint.StateVersion, checkpoint.RulesetHash, checkpoint.PositionId, audience, candidates,
+            CampaignLegalActionSet.CombatExercisePolicyId));
     }
 
     internal static CampaignContactOwnerMovementCut QueryTurnSuccessorMovementCut(ExerciseSession session,
