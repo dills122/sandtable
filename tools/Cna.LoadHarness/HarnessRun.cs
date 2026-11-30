@@ -250,7 +250,8 @@ internal static class HarnessRun
                     && previous == "stage-entry-movement-completion")
                 {
                     status = endOfTurnVerified && await driver.AtBoundaryAsync(id,
-                        "land.position.operation-1.first-player.movement-and-combat.breakdown-determination").ConfigureAwait(false)
+                        "land.position.operation-1.first-player.movement-and-combat.breakdown-determination",
+                        (46, "land.position.operation-1.first-player.movement-and-combat.combat.position-determination")).ConfigureAwait(false)
                         ? config.Until : "boundary-not-verified";
                     break;
                 }

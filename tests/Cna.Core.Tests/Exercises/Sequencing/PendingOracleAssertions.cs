@@ -91,8 +91,24 @@ public static class PendingOracleAssertions
         Assert.True(IsNewSuccessorTail(cold));
         var liveCheckpoint = CampaignExercises.QueryCheckpoint(live, out var liveKey);
         var coldCheckpoint = CampaignExercises.QueryCheckpoint(cold, out var coldKey);
-        Assert.Equal(CheckpointOccurrence.TurnSuccessor, liveKey.Occurrence);
-        Assert.Equal(liveKey, coldKey);
+        // Expected ownership follows the accepted event family. V29 is the first
+        // event retained by Repeat. Its V28 anchor still belongs to the first cycle.
+        var mechanic = live.CurrentHistory[^1] switch
+        {
+            CampaignNativeSecondBreakdownV46 => CheckpointMechanic.Breakdown,
+            CampaignNativeSecondCombatDecisionV47 => CheckpointMechanic.CombatSelection,
+            _ when live.CurrentHistory.Reverse().TakeWhile(e => e is not CampaignNativeEndOfTurnV55)
+                .Any(e => e is CampaignNativeRepeatMovementV29) => CheckpointMechanic.Repeat,
+            _ => CheckpointMechanic.Assault,
+        };
+        var expectedKey = new CheckpointKey(CheckpointOccurrence.TurnSuccessor, mechanic);
+        Assert.Equal(expectedKey, liveKey);
+        Assert.Equal(expectedKey, coldKey);
+        foreach (var session in new[] { live, cold })
+        {
+            var pending = Assert.IsType<TurnSuccessorPending>(session.Pending);
+            Assert.Equal(session.CurrentHistory.Count - 1, pending.Predecessor!.CurrentHistory.Count);
+        }
         Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion,
                 liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),
             (coldCheckpoint.ContractVersion, coldCheckpoint.CampaignId, coldCheckpoint.StateVersion,
