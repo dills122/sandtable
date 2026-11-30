@@ -69,7 +69,10 @@ public sealed partial class ExerciseSession
         // The stage binding remains the triggering event while the overlay advances.
         if (key == CheckpointKey.TurnSuccessor && head is CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
             return RetainedEvents.Find(OccurrenceEventAddress.ForTurn(CheckpointKey.TurnSuccessorReaction, head, turn)
-                with { Family = CheckpointKey.TurnSuccessor });
+                with
+            {
+                Family = CheckpointKey.TurnSuccessor
+            });
         return RetainedEvents.Find(OccurrenceEventAddress.ForTurn(key, head, turn));
     }
 

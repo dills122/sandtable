@@ -57,7 +57,10 @@ public sealed partial class ExerciseSession
             var occurrence = PendingFromCursor.DeriveKey(this).Occurrence;
             var triggerAddress = occurrence == CheckpointOccurrence.TurnSuccessor
                 ? OccurrenceEventAddress.ForTurn(direct ? CheckpointKey.TurnSuccessor : CheckpointKey.TurnSuccessorReaction,
-                    last, CampaignGameTurn.CurrentGameTurn(this)) with { Family = CheckpointKey.TurnSuccessor }
+                    last, CampaignGameTurn.CurrentGameTurn(this)) with
+                {
+                    Family = CheckpointKey.TurnSuccessor
+                }
                 : new OccurrenceEventAddress(new CheckpointKey(occurrence, CheckpointMechanic.Move));
             var trigger = RetainedEvents.Find(triggerAddress);
             var retained = direct ? trigger : RetainedEvents.Find(triggerAddress with
