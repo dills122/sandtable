@@ -20,8 +20,9 @@ internal static class LegacyPendingOracle
             return new TurnBoundaryPending(session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Predecessor);
         // A2-1: new histories only, never previously accepted by the frozen baseline. Assert the
         // overlay's pending and stage bindings separately without changing any earlier-turn branch.
-        if (session.CurrentHistory.Any(value => value is CampaignNativeEndOfTurnV55)
-            && session.CurrentHistory[^1] is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
+        if (session.CurrentHistory is { Count: > 0 } history
+            && history.Any(value => value is CampaignNativeEndOfTurnV55)
+            && history[^1] is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
                 or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
         {
             if (includeReaction && session.NativeReaction is { IsOpen: true } successorReaction)
