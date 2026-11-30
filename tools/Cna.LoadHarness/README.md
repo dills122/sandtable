@@ -104,6 +104,19 @@ for seed in 100 110 120 130; do
 done
 ```
 
+## Race to the Wells v2
+
+`--race-to-the-wells-v2` selects the separate certified-profile scenario without changing the v1 or contact-lab setup. It uses the same Turn 2 Reserve checkpoint and engine-seed sequence; the three-turn scenario is not claimed complete at this checkpoint. Run seeds 100–119 in two serial batches:
+
+```sh
+for seed in 100 110; do
+  dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll \
+    --race-to-the-wells-v2 --driver inproc --policy random-legal-full \
+    --until turn2-reserve --root-seed "$seed" --campaigns 10 --hot-pool 1 \
+    --output "/tmp/wells-v2-$seed"
+done
+```
+
 ## Full owner-action bot (Bot S1)
 
 ```sh

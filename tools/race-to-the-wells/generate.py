@@ -8,6 +8,8 @@ from hashlib import sha256
 SOURCE = "sandtable-race-to-the-wells"
 PACK_ID = "rules-lab.content.race-to-the-wells.v1"
 SCENARIO_ID = "race-to-the-wells"
+V2_PACK_ID = "rules-lab.content.race-to-the-wells.v2"
+V2_SCENARIO_ID = "race-to-the-wells-v2"
 CONTACT_LAB_PACK_ID = "rules-lab.content.race-to-the-wells.contact-lab.v1"
 CONTACT_LAB_SCENARIO_ID = "race-to-the-wells-contact-lab"
 OUTPUT = Path(__file__).resolve().parents[2] / "src/Cna.Core/Content/Fixtures" / f"{PACK_ID}.json"
@@ -40,6 +42,9 @@ class ScenarioConfig:
     initial_ammunition: int = 10
     end_turn: int = 3
     end_stage: int = 3
+    pack_id: str = PACK_ID
+    scenario_id: str = SCENARIO_ID
+    approach_tracks: bool = True
 
     @property
     def ledge_row(self) -> int:
@@ -48,6 +53,10 @@ class ScenarioConfig:
     @property
     def wells(self) -> tuple[str, ...]:
         return tuple(location_id(column, self.ledge_row) for column in self.pass_columns)
+
+
+V2_CONFIG = ScenarioConfig(rows=13, clear_pairs=26, foot_cp=10, stronger_count=0, stronger_rating=1,
+                           pack_id=V2_PACK_ID, scenario_id=V2_SCENARIO_ID, approach_tracks=False)
 
 
 def build_map(config: ScenarioConfig) -> tuple[list[dict], list[dict], list[dict]]:
@@ -95,7 +104,7 @@ def build_map(config: ScenarioConfig) -> tuple[list[dict], list[dict], list[dict
                     # Diagonal connections must also have a ridge; otherwise they
                     # introduce unintended unmarked crossings adjacent to a pass.
                     feature = "track" if c == nc and c in config.pass_columns else "ridge"
-                elif c == nc and c in config.pass_columns and (r, nr) in (
+                elif config.approach_tracks and c == nc and c in config.pass_columns and (r, nr) in (
                         (config.ledge_row - 2, config.ledge_row - 1),
                         (config.ledge_row + 1, config.ledge_row + 2)):
                     feature = "track"
@@ -149,7 +158,7 @@ def build_pack(config: ScenarioConfig) -> dict:
                                "initialComponentToes": [{"componentId": component, "currentToe": config.infantry_toe,
                                                          "origin": origin(identifier + ".initial-toe")}],
                                "origin": origin(identifier + ".placement")})
-    return {"schemaVersion": 6, "formatId": "sandtable.content-json.v5", "packId": PACK_ID,
+    return {"schemaVersion": 6, "formatId": "sandtable.content-json.v5", "packId": config.pack_id,
             "rulesetId": "cna-1979.1",
             "capabilities": ["land.combat-components", "land.element-mobility", "land.formations",
                              "land.hex-topology", "land.initial-deployment", "land.weather-areas"],
@@ -157,9 +166,9 @@ def build_pack(config: ScenarioConfig) -> dict:
             "sourceIndex": [{"sourceId": SOURCE, "kind": "repository-synthetic"}],
             "locations": locations, "weatherAreaAssignments": weather, "edges": edges,
             "formations": formations, "elements": elements,
-            "scenarios": [{"scenarioId": SCENARIO_ID, "start": {"gameTurn": 1, "operationStage": 1},
+            "scenarios": [{"scenarioId": config.scenario_id, "start": {"gameTurn": 1, "operationStage": 1},
                            "end": {"gameTurn": config.end_turn, "operationStage": config.end_stage},
-                           "initialPlacements": placements, "origin": origin(SCENARIO_ID)}]}
+                           "initialPlacements": placements, "origin": origin(config.scenario_id)}]}
 
 
 def contact_lab_pack(config: ScenarioConfig) -> dict:
@@ -218,18 +227,21 @@ def companion_bytes(config: ScenarioConfig, contact_lab: bool = False) -> dict[s
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--contact-lab", action="store_true", help="Generate the adjacent-counter variant")
-    parser.add_argument("--elements-per-side", type=int, default=ScenarioConfig.elements_per_side)
-    parser.add_argument("--rows", type=int, default=ScenarioConfig.rows)
-    parser.add_argument("--start-zone-depth", type=int, default=ScenarioConfig.start_zone_depth)
-    parser.add_argument("--clear-pairs", type=int, default=ScenarioConfig.clear_pairs)
-    parser.add_argument("--start-zone-clear-pairs", type=int, default=ScenarioConfig.start_zone_clear_pairs)
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--contact-lab", action="store_true", help="Generate the adjacent-counter variant")
+    variant.add_argument("--v2", action="store_true", help="Generate the separately versioned scenario")
+    parser.add_argument("--elements-per-side", type=int)
+    parser.add_argument("--rows", type=int)
+    parser.add_argument("--start-zone-depth", type=int)
+    parser.add_argument("--clear-pairs", type=int)
+    parser.add_argument("--start-zone-clear-pairs", type=int)
     parser.add_argument("--check", action="store_true", help="Compare instead of overwriting")
     args = parser.parse_args()
-    config = replace(ScenarioConfig(), elements_per_side=args.elements_per_side, rows=args.rows,
-                     start_zone_depth=args.start_zone_depth, clear_pairs=args.clear_pairs,
-                     start_zone_clear_pairs=args.start_zone_clear_pairs)
-    output = args.output or (OUTPUT.with_name(f"{CONTACT_LAB_PACK_ID}.json") if args.contact_lab else OUTPUT)
+    config = replace(V2_CONFIG if args.v2 else ScenarioConfig(), **{
+        key: getattr(args, key) for key in ("elements_per_side", "rows", "start_zone_depth",
+                                            "clear_pairs", "start_zone_clear_pairs")
+        if getattr(args, key) is not None})
+    output = args.output or OUTPUT.with_name(f"{CONTACT_LAB_PACK_ID if args.contact_lab else config.pack_id}.json")
     artifacts = {output: canonical_bytes(config, args.contact_lab)}
     artifacts.update({output.with_name(f"{output.stem}.{suffix}.json"): content
                       for suffix, content in companion_bytes(config, args.contact_lab).items()})

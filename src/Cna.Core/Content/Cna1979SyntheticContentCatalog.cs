@@ -114,6 +114,10 @@ public static class Cna1979SyntheticContentCatalog
             return string.Equals(expectedHash, Cna1979BreakdownContentCatalog.RaceToTheWellsContactLabArtifact.Identity.Hash, StringComparison.Ordinal)
                 ? ContentPackV6CatalogResolution.Resolved(Cna1979BreakdownContentCatalog.RaceToTheWellsContactLabArtifact)
                 : ContentPackV6CatalogResolution.Rejected(ContentCatalogRejectionReason.HashMismatch);
+        if (string.Equals(packId, Cna1979BreakdownContentCatalog.RaceToTheWellsV2PackId, StringComparison.Ordinal))
+            return string.Equals(expectedHash, Cna1979BreakdownContentCatalog.RaceToTheWellsV2Artifact.Identity.Hash, StringComparison.Ordinal)
+                ? ContentPackV6CatalogResolution.Resolved(Cna1979BreakdownContentCatalog.RaceToTheWellsV2Artifact)
+                : ContentPackV6CatalogResolution.Rejected(ContentCatalogRejectionReason.HashMismatch);
         var artifact = string.Equals(packId, ArtifactV6.Identity.PackId, StringComparison.Ordinal)
             ? ArtifactV6
             : string.Equals(packId, ArtifactBreakdownReactionV6.Identity.PackId, StringComparison.Ordinal)

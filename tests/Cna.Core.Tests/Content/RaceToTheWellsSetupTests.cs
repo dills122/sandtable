@@ -8,6 +8,50 @@ namespace Cna.Core.Tests.Content;
 public sealed class RaceToTheWellsSetupTests
 {
     [Fact]
+    public void V2UsesSeparatePinnedContentAndCertifiedRoleFacts()
+    {
+        Assert.True(Cna1979BreakdownSetupCatalog.TryGet("tp.race-to-the-wells.v2", out var setup));
+        var artifact = Assert.IsType<ContentPackV6Artifact>(Cna1979SyntheticContentCatalog.ResolveV6(
+            setup.Content.Pack.PackId, setup.Content.Pack.Hash).Artifact);
+        Assert.Equal("rules-lab.content.race-to-the-wells.v2", artifact.Identity.PackId);
+        Assert.Equal("sha256:57ca00e4c329fcea5ed1c5efdb1073d2847eb01adbe2f5ee7c30f00dd035dc8e", setup.Hash);
+        Assert.Equal("sha256:d8acd7cc8f5ea1dcacdc3166a8caf1981b79ce40e23acba5f8b47df7a886e360", artifact.Identity.Hash);
+        Assert.Equal(ContentCatalogRejectionReason.HashMismatch, Cna1979SyntheticContentCatalog.ResolveV6(
+            artifact.Identity.PackId, Cna1979SyntheticContentCatalog.RaceToTheWellsArtifactV6.Identity.Hash).RejectionReason);
+        Assert.Equal(artifact.GetCanonicalBytes(), ContentPackV6Serializer.SerializeCanonical(artifact.Definition));
+        Assert.True(Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(setup.Snapshot));
+        Assert.Equal(setup.Snapshot, CampaignSetupV6Codec.Deserialize(CampaignSetupV6Codec.Serialize(setup.Snapshot)));
+        var source = Assert.IsType<ContentCombatSourceV1>(ContentCombatSourceV1.Resolve(artifact));
+        Assert.Equal("sha256:2bcbcf17af2e4ebded35136ca32f49e07a8d3aa370c3fa617cd9f233e7e8e741", source.Hash);
+        Assert.Equal("sha256:146de56d382f61ef95734b440319d757501afdad873058627c9a192dd5334e63", Assert.IsType<ContentCombatRetreatSourceV1>(ContentCombatRetreatSourceV1.Resolve(artifact)).Hash);
+        var costs = Cna1979CombatAdjudication.Definition.Costs;
+        var scenario = Assert.Single(artifact.Definition.LegacyDefinition.Scenarios);
+        Assert.Equal(new ContentScenarioBoundary(3, 3), scenario.End);
+        Assert.Equal(28, scenario.InitialPlacements.Select(placement => placement.LocationId).Distinct().Count());
+        Assert.Equal(28, artifact.Definition.LegacyDefinition.Elements.Count);
+        Assert.Equal(14, artifact.Definition.LegacyDefinition.Elements.Count(element => element.SideId == "axis"));
+        Assert.Equal(14, artifact.Definition.LegacyDefinition.Elements.Count(element => element.SideId == "commonwealth"));
+        Assert.All(artifact.Definition.LegacyDefinition.Elements, element =>
+        {
+            Assert.Equal(costs.BaseCapabilityPointAllowance, element.BaseCapabilityPointAllowance);
+            Assert.Equal(costs.BasicMoralePerRole, source.BasicMorale(element.ParentFormationId));
+            Assert.Equal("land.mobility.non-motorized", element.MobilityId);
+            var component = Assert.Single(artifact.Definition.ElementCombatFacts.Single(fact => fact.ElementId == element.ElementId).Components);
+            Assert.Equal(Cna1979Combat.InfantryComponentClassId, component.ComponentClassId);
+            Assert.Equal(costs.CommittedToePerRole, component.MaximumToe);
+            Assert.Equal(costs.RatingPerRole, component.DefensiveCloseAssaultRating);
+            Assert.Equal(costs.RatingPerRole, source.OffensiveRating(component.ComponentId));
+            Assert.Equal(costs.CommittedToePerRole * costs.AmmunitionPointsPerToe, source.InitialAmmunition(element.ElementId));
+        });
+        var request = new CampaignCreationRequest(1, "wells-v2", Cna1979Ruleset.Manifest.Hash,
+            12345, setup.SetupId, setup.Hash, setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId);
+        var created = CampaignCreationExecution.Execute(request);
+        Assert.True(created.IsCreated);
+        Assert.All(created.CurrentSnapshot!.World.Elements, element =>
+            Assert.Equal(costs.CommittedToePerRole, Assert.Single(element.Components).CurrentToe));
+    }
+
+    [Fact]
     public void ContactLabUsesSameBoardWithDistinctPinnedIdentity()
     {
         Assert.True(Cna1979BreakdownSetupCatalog.TryGet("tp.race-to-the-wells.contact-lab.v1", out var setup));
