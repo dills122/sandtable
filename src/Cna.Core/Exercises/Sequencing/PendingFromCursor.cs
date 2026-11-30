@@ -27,8 +27,10 @@ internal static class PendingFromCursor
                 or CampaignNativeNoObligationFleetAssignmentV53 or CampaignNativeNoObligationFleetRepairV54)
             return new(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary);
         if (!initialTurn && head is CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44
-            or CampaignNativeSecondMovementCompletedV45)
-            return new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor);
+            or CampaignNativeSecondMovementCompletedV45 or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
+            return includeReaction && head is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
+                or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 { WindowAfter: not null }
+                ? CheckpointKey.TurnSuccessorReaction : CheckpointKey.TurnSuccessor;
 
         // These events carry the next catalog cursor directly. Do not call QueryCheckpoint:
         // that method consumes this key while its payload comes from the retained slots.
@@ -101,20 +103,20 @@ internal static class PendingFromCursor
         var at = turn[index];
 
         if (last == PendingLastEvent.MoveWithinPosition)
-            return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy } move
+            return IsMovement(at) && FindCatalogOccurrence(at, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy } move
                 ? new(move.Slot, CheckpointMechanic.Move) : CheckpointKey.Legacy;
 
         // A Repeat cursor returns to Movement while the existing runtime owns the occurrence.
         // This catalog-only overload classifies the cursor, not whether Repeat is admissible.
         // The history overload uses the accepted selection to preserve that ownership.
         if (last == PendingLastEvent.CycleRepeat)
-            return IsMovement(at) && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy, CombatArms: true } repeat
+            return IsMovement(at) && FindCatalogOccurrence(at, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy, CombatArms: true } repeat
                 ? new(repeat.Slot, CheckpointMechanic.Assault) : CheckpointKey.Legacy;
 
         // A Reserve event either designated an element (cursor stays on Reserve Designation) or completed
         // the phase (cursor advanced; the generic completed-position path below applies).
         if (last == PendingLastEvent.ReserveWithinPosition && at.PhaseId == LandPhaseIds.ReserveDesignation
-            && PendingOccurrenceTable.Find(at.OperationStage, at.ActorRole, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy } reserve)
+            && FindCatalogOccurrence(at, isFirstTurn) is { Slot: not CheckpointOccurrence.Legacy } reserve)
             return new(reserve.Slot, CheckpointMechanic.Reserve);
 
         if (index == 0 && isFirstTurn) return CheckpointKey.Legacy;
@@ -122,7 +124,7 @@ internal static class PendingFromCursor
 
         if (done.ActorRole is LandActorRole.FirstActingSide or LandActorRole.SecondActingSide)
         {
-            if (PendingOccurrenceTable.Find(done.OperationStage, done.ActorRole, isFirstTurn) is not { } occurrence) return CheckpointKey.Legacy;
+            if (FindCatalogOccurrence(done, isFirstTurn) is not { } occurrence) return CheckpointKey.Legacy;
             if (MechanicOf(done) is not { } mechanic) return CheckpointKey.Legacy;
             if (!occurrence.CombatArms && mechanic is Mechanic.CombatSelection or Mechanic.Combat or Mechanic.Truck or Mechanic.PostCombat)
                 return CheckpointKey.Legacy;
@@ -145,6 +147,12 @@ internal static class PendingFromCursor
 
         return PendingPreambleTable.Find(done.OperationStage, done.PhaseId, done.SegmentId, isFirstTurn);
     }
+
+    // Shared successor-turn addresses require an accepted head, not just a catalog cursor.
+    // The role row binds the Reaction position, but cannot invent a legacy per-mechanic key.
+    private static PendingOccurrence? FindCatalogOccurrence(LandSequencePosition position, bool isFirstTurn) =>
+        PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, isFirstTurn) is { Slot: not CheckpointOccurrence.TurnSuccessor } occurrence
+            ? occurrence : null;
 
     private static int IndexOf(IReadOnlyList<LandSequencePosition> turn, string positionId)
     {

@@ -20,6 +20,16 @@ internal readonly record struct OccurrenceEventAddress(CheckpointKey Family, int
             var info = CampaignGameTurn.BoundaryInfo(campaignEvent);
             return new(family, info.GameTurn, info.NextPositionId);
         }
+        if (family == CheckpointKey.TurnSuccessorReaction)
+        {
+            var reactionPosition = campaignEvent switch
+            {
+                CampaignNativeReactionMoveV59 moved => moved.WindowAfter.ReactingPosition.SuspendedMovementPosition.PositionId,
+                CampaignNativeReactionClosedV60 closed => closed.ResumePositionId,
+                _ => throw new ArgumentException("Unsupported successor-turn Reaction event.", nameof(campaignEvent)),
+            };
+            return new(family, gameTurn, reactionPosition);
+        }
         if (family != CheckpointKey.TurnSuccessor)
             throw new ArgumentException("Unsupported turn occurrence.", nameof(family));
         var position = campaignEvent switch

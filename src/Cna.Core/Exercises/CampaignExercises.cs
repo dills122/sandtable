@@ -3932,14 +3932,17 @@ public static partial class CampaignExercises
     /// <summary>
     /// Task 022A (#448): <see cref="Query"/> plus the first-cycle Combat steps the trusted in-process
     /// Exercise harness can drive (first-side Selection and the System step that follows it),
-    /// and the successor-turn first-side Reserve cut. Outside these ranges it returns exactly
-    /// what <see cref="Query"/> returns. This is not Combat activation or certification.
+    /// and the successor-turn first-side Reserve cut. Other successor-turn play openings return
+    /// an explicit unsupported-opening rejection instead of querying the initial snapshot.
+    /// Outside these ranges it returns what <see cref="Query"/> returns. This is not Combat activation or certification.
     /// </summary>
     public static CampaignLegalActionQueryResult QueryWithCombat(
         ExerciseSession session,
         CampaignActionAudience audience)
     {
         ArgumentNullException.ThrowIfNull(session);
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorReaction)
+            return QueryNativeReaction(session, audience);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
             return QueryTurnStartReserveActions(session, audience);
         return CampaignCombatExerciseActions.Query(session, audience) ?? Query(session, audience);
@@ -3955,6 +3958,8 @@ public static partial class CampaignExercises
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(submission);
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorReaction)
+            return SubmitNativeReaction(session, submission);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
             return SubmitTurnStartReserve(session, submission)
                 ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
@@ -4191,7 +4196,8 @@ public static partial class CampaignExercises
         if (session.SourceAuthority is { } sourceAuthority) return new ExerciseCheckpoint(sourceAuthority);
         if (session.Pregame is { } pregame) return new ExerciseCheckpoint(pregame);
         // Closed V60 resumes the Move key but its retained overlay supplies the checkpoint.
-        if (key.Mechanic == CheckpointMechanic.Move && session.CurrentHistory[^1] is CampaignNativeReactionClosedV60)
+        if ((key.Mechanic == CheckpointMechanic.Move || key == CheckpointKey.TurnSuccessor)
+            && session.CurrentHistory[^1] is CampaignNativeReactionClosedV60)
             return (session.NativeReaction ?? throw new InvalidCampaignHistoryException("Reaction closure lost its cut."))
                 .Checkpoint(session.CurrentSnapshot);
         switch (key)

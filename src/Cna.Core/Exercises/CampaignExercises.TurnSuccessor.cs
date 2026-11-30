@@ -27,6 +27,8 @@ public static partial class CampaignExercises
     {
         if (session.IsTurnSuccessorHead)
         {
+            if (session.NativeReaction is { Slot: CheckpointOccurrence.TurnSuccessor, IsOpen: false } reaction)
+                return (reaction.Last, reaction.World);
             if (session.RetainedTurnEvent(CheckpointKey.TurnSuccessor) is not { Event: { } retained, World: { } retainedWorld }
                 || !Equals(retained, session.CurrentHistory[^1]))
                 throw new InvalidOperationException("Successor-turn event or World is missing.");
@@ -56,8 +58,6 @@ public static partial class CampaignExercises
                     var (replayed, result) = CampaignNativeSecondMoveV44.Create(source, world, predecessor.Context, orders,
                         predecessor.CurrentContacts, move.Side, turn, move.ElementId, move.ActionId,
                         predecessor.CurrentSnapshot.RulesetHash);
-                    if (replayed.ReactionWindow is not null)
-                        throw new CampaignRuleNotImplementedException("Successor-turn Reaction is not admitted.");
                     return (replayed, result, predecessor.CurrentContacts.AppendNativeSecondMove(world, result, replayed, predecessor.Context));
                 }
             case CampaignNativeSecondMovementCompletedV45 completion:
@@ -134,9 +134,12 @@ public static partial class CampaignExercises
         if (!Enum.IsDefined(audience))
             return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidAudience);
         var checkpoint = QueryCheckpoint(session);
-        if (checkpoint.PositionId != TurnStartReservePosition
-            || !Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
+        if (!Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
             return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidState);
+        if (checkpoint.PositionId != TurnStartReservePosition)
+            return CampaignLegalActionQueryResult.Rejected(session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor
+                ? CampaignLegalActionQueryRejectionReason.UnsupportedOpening
+                : CampaignLegalActionQueryRejectionReason.InvalidState);
         var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
         var (_, world) = QueryTurnSuccessorSource(session);
         var candidates = OwnerSide(audience) == declaration.FirstSide

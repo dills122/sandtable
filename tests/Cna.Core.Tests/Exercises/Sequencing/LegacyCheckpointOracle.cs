@@ -349,6 +349,7 @@ internal static class LegacyCheckpointOracle
         CheckpointOccurrence.StageEntrySecond => CheckpointOccurrence.StageEntrySecond,
         CheckpointOccurrence.ThirdStage => CheckpointOccurrence.ThirdStage,
         CheckpointOccurrence.ThirdStageSecond => CheckpointOccurrence.ThirdStageSecond,
+        CheckpointOccurrence.TurnSuccessor => CheckpointOccurrence.TurnSuccessor,
         _ => throw new InvalidOperationException("Unmapped legacy Reaction slot."),
     };
 

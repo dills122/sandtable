@@ -10,7 +10,8 @@ binds that key to its retained payload. `OccurrenceEventStore` names an in-memor
 of retained events, predecessors, and associated in-memory state or World. Stage 1 second-side and
 both role families in Stages 2 and 3 use their own `CheckpointOccurrence` keys; the standalone
 Stage 1 first-side tails use the existing `Legacy` occurrence with distinct mechanic keys. `OccurrenceEventAddress`
-distinguishes shared turn families by turn and position. `CheckpointBinding` names the typed
+distinguishes shared turn families by turn and position. Successor-turn native Reaction retains
+its trigger and overlay at distinct mechanic keys within that chronological occurrence. `CheckpointBinding` names the typed
 pending cut and its immediate retained predecessor. `PendingDecision` is the temporary
 compatibility projection, not a new Chronicle event or transport contract.
 

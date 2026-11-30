@@ -54,6 +54,7 @@ internal readonly record struct CheckpointKey(CheckpointOccurrence Occurrence, C
 
     internal static CheckpointKey TurnBoundary => new(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary);
     internal static CheckpointKey TurnSuccessor => new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor);
+    internal static CheckpointKey TurnSuccessorReaction => new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.NativeReaction);
 
     // Compatibility projection for the remaining PendingDecision API (S6 removes it).
     internal string? PendingName => Mechanic == CheckpointMechanic.NativeReaction

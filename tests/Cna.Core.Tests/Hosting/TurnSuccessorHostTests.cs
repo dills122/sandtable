@@ -1,6 +1,7 @@
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Observations;
 using Cna.Core.Rules;
@@ -61,9 +62,10 @@ public sealed class TurnSuccessorHostTests
         Assert.Contains(complete, CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(session, owner).PrivateActionIds);
         session = Accept(CampaignHostAdapter.SubmitStageEntryReserve(session, Command(session, owner, complete)));
         Assert.Contains("stage-entry-movement-completion", CampaignOpenSeatCatalog.CandidatesFor(session).Stages);
+        AssertUnsupportedExerciseQuery(session);
         var moved = false;
-        var refused = 0;
-        foreach (var elementId in CampaignOpenSeatCatalog.OwnedElementIds(session, owner))
+        // Keep the frozen seed-2 completion-only history; a separate test covers the newly admitted branch.
+        foreach (var elementId in expectMove ? CampaignOpenSeatCatalog.OwnedElementIds(session, owner) : [])
         {
             CampaignHostCycleControlOwnerDraft movement;
             try { movement = CampaignHostAdapter.QueryStageEntryMovementOwnerDraft(session, owner, elementId); }
@@ -71,13 +73,8 @@ public sealed class TurnSuccessorHostTests
             foreach (var action in movement.PrivateActionIds)
             {
                 var result = CampaignHostAdapter.SubmitStageEntryMovement(session, Command(session, owner, action), elementId);
-                if (!result.IsAccepted)
-                {
-                    Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, result.RejectionReason);
-                    refused++;
-                    continue;
-                }
                 session = Accept(result);
+                AssertUnsupportedExerciseQuery(session);
                 var move = Assert.IsType<CampaignNativeSecondMoveV44>(session.CurrentHistory[^1]);
                 Assert.Equal(move.DestinationLocationId, CampaignHostObservation.Query(session, owner).OwnElements
                     .Single(element => element.ElementId == move.ElementId).CurrentLocationId);
@@ -89,7 +86,7 @@ public sealed class TurnSuccessorHostTests
             if (moved) break;
         }
         Assert.Equal(expectMove, moved);
-        TestContext.Current.TestOutputHelper?.WriteLine($"GT{initialTurn}, seed {seed}: accepted move={moved}, unsupported offers={refused}");
+        TestContext.Current.TestOutputHelper?.WriteLine($"GT{initialTurn}, seed {seed}: accepted move={moved}");
         var draft = CampaignHostAdapter.QueryStageEntryMovementCompletionOwnerDraft(session, owner);
         Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryMovementCompletionOwnerDraft(session, other));
         session = Accept(CampaignHostAdapter.SubmitStageEntryMovementCompletion(session,
@@ -98,6 +95,86 @@ public sealed class TurnSuccessorHostTests
         Assert.Equal(initialTurn + 1, CampaignHostObservation.Query(session, owner).Position!.GameTurn);
         Assert.True(CampaignHostObservation.Query(session, owner).WorldAvailable);
         Assert.Empty(CampaignOpenSeatCatalog.CandidatesFor(session).Stages);
+        AssertUnsupportedExerciseQuery(session);
+    }
+
+    [Fact]
+    public void SuccessorOpeningCanSuspendAndResumeThroughExistingNativeEvents()
+    {
+        var session = SequencingScenarios.DriveTurnBoundary(1, 2UL).Samples[^1].Session;
+        var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
+        var owner = declaration.FirstSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
+        var other = owner == CampaignActionAudience.Axis ? CampaignActionAudience.Commonwealth : CampaignActionAudience.Axis;
+        session = Accept(CampaignHostAdapter.SubmitStageEntryReserve(session,
+            Command(session, owner, new CompleteReserveDesignationAction().ActionId)));
+
+        var offers = new List<(string Element, string Action)>();
+        foreach (var element in CampaignOpenSeatCatalog.OwnedElementIds(session, owner))
+        {
+            CampaignHostCycleControlOwnerDraft draft;
+            try { draft = CampaignHostAdapter.QueryStageEntryMovementOwnerDraft(session, owner, element); }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException) { continue; }
+            offers.AddRange(draft.PrivateActionIds.Select(action => (element, action)));
+        }
+        var offer = Assert.Single(offers);
+        session = Accept(CampaignHostAdapter.SubmitStageEntryMovement(session, Command(session, owner, offer.Action), offer.Element));
+        Assert.IsType<NativeReactionPending>(session.Pending);
+        var address = new OccurrenceEventAddress(CheckpointKey.TurnSuccessor,
+            CampaignGameTurn.CurrentGameTurn(session), CampaignExercises.QueryCheckpoint(session).PositionId);
+        var retainedTrigger = session.RetainedEvents.Find(address);
+        Assert.NotNull(retainedTrigger);
+        Assert.Equal("reaction", Assert.Single(CampaignOpenSeatCatalog.CandidatesFor(session).Stages));
+        Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryReactionOwnerDraft(session, owner));
+        Assert.Empty(CampaignExercises.QueryWithCombat(session, owner).ActionSet!.Candidates);
+        var ownerQuery = CampaignExercises.QueryWithCombat(session, other).ActionSet!;
+        var systemQuery = CampaignExercises.QueryWithCombat(session, CampaignActionAudience.System).ActionSet!;
+        foreach (var candidate in ownerQuery.Candidates)
+            _ = Accept(CampaignExercises.SubmitWithCombat(session, Command(session, other, candidate.ActionId)));
+        foreach (var candidate in systemQuery.Candidates)
+            _ = Accept(CampaignExercises.SubmitWithCombat(session, Command(session, CampaignActionAudience.System, candidate.ActionId)));
+        var decline = ownerQuery.Candidates.OfType<DeclineReactionWindowAction>().SingleOrDefault();
+        var closure = decline is not null
+            ? Command(session, other, decline.ActionId)
+            : Command(session, CampaignActionAudience.System, systemQuery.Candidates.OfType<CloseReactionWindowNoEligibleAction>().Single().ActionId);
+        Assert.False(CampaignExercises.SubmitWithCombat(session, closure with { Audience = owner }).IsAccepted);
+        Assert.False(CampaignExercises.SubmitWithCombat(session, closure with { ExpectedStateVersion = closure.ExpectedStateVersion - 1 }).IsAccepted);
+        session = Accept(CampaignExercises.SubmitWithCombat(session, closure));
+        Assert.IsType<TurnSuccessorPending>(session.Pending);
+        Assert.IsType<CampaignNativeReactionClosedV60>(session.CurrentHistory[^1]);
+        Assert.Same(retainedTrigger, session.RetainedEvents.Find(address));
+        Assert.Equal(session.CurrentHistory[^1], session.RetainedEvents.Find(address with { Family = CheckpointKey.TurnSuccessorReaction })!.Event);
+        var completion = CampaignHostAdapter.QueryStageEntryMovementCompletionOwnerDraft(session, owner);
+        session = Accept(CampaignHostAdapter.SubmitStageEntryMovementCompletion(session,
+            Command(session, owner, Assert.Single(completion.PrivateActionIds))));
+        Assert.IsType<CampaignNativeSecondMovementCompletedV45>(session.CurrentHistory[^1]);
+    }
+
+    [Theory]
+    [InlineData(1, 2UL)]
+    [InlineData(1, 3UL)]
+    [InlineData(12, 12345UL)]
+    public void EveryAdvertisedSuccessorMovementAcceptsFromItsUnchangedOpening(int initialTurn, ulong seed)
+    {
+        var session = SequencingScenarios.DriveTurnBoundary(initialTurn, seed).Samples[^1].Session;
+        var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
+        var owner = declaration.FirstSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
+        var other = owner == CampaignActionAudience.Axis ? CampaignActionAudience.Commonwealth : CampaignActionAudience.Axis;
+        session = Accept(CampaignHostAdapter.SubmitStageEntryReserve(session,
+            Command(session, owner, new CompleteReserveDesignationAction().ActionId)));
+        var offers = 0;
+        foreach (var element in CampaignOpenSeatCatalog.OwnedElementIds(session, owner))
+        {
+            Assert.ThrowsAny<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryMovementOwnerDraft(session, other, element));
+            CampaignHostCycleControlOwnerDraft draft;
+            try { draft = CampaignHostAdapter.QueryStageEntryMovementOwnerDraft(session, owner, element); }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException) { continue; }
+            foreach (var action in draft.PrivateActionIds)
+            {
+                _ = Accept(CampaignHostAdapter.SubmitStageEntryMovement(session, Command(session, owner, action), element));
+                offers++;
+            }
+        }
+        Assert.True(offers > 0);
     }
 
     [Fact]
@@ -122,6 +199,17 @@ public sealed class TurnSuccessorHostTests
     {
         var cut = CampaignExercises.QueryCheckpoint(session);
         return new CampaignActionSubmission(1, cut.CampaignId, cut.StateVersion, cut.PositionId, owner, action);
+    }
+
+    private static void AssertUnsupportedExerciseQuery(ExerciseSession session)
+    {
+        foreach (var audience in Enum.GetValues<CampaignActionAudience>())
+        {
+            var query = CampaignExercises.QueryWithCombat(session, audience);
+            Assert.False(query.IsSuccessful);
+            Assert.Null(query.ActionSet);
+            Assert.Equal(CampaignLegalActionQueryRejectionReason.UnsupportedOpening, query.RejectionReason);
+        }
     }
 
     private static ExerciseSession Accept(ExerciseStepResult result)
