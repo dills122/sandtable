@@ -2,6 +2,7 @@ using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Hosting;
+using Cna.Core.Observations;
 using Cna.Core.Rules;
 using Cna.Core.Tests.Exercises.Sequencing;
 
@@ -9,6 +10,37 @@ namespace Cna.Core.Tests.Hosting;
 
 public sealed class TurnSuccessorHostTests
 {
+    [Fact]
+    public void StageEntryReserveDraftsPreserveCandidateProjectionAcrossSlots()
+    {
+        var samples = SequencingScenarios.DriveTurnBoundary(1, 3UL).Samples;
+        foreach (var (stage, second) in new[] { (1, false), (2, false), (2, true), (3, false), (3, true) })
+        {
+            var role = second ? "second-player" : "first-player";
+            var position = $"land.position.operation-{stage}.{role}.reserve-designation";
+            var session = stage == 1 ? samples[^1].Session
+                : samples.Select(sample => sample.Session).First(value => CampaignExercises.QueryCheckpoint(value).PositionId == position);
+            var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
+            var side = second ? declaration.SecondSide : declaration.FirstSide;
+            var audience = side == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
+            var (_, world) = (stage, second) switch
+            {
+                (1, false) => CampaignExercises.QueryTurnSuccessorSource(session),
+                (2, false) => CampaignExercises.QueryStageEntryReserveSource(session),
+                (2, true) => CampaignExercises.QueryStageEntrySecondReserveSource(session),
+                (3, false) => CampaignExercises.QueryThirdStageReserveSource(session),
+                (3, true) => CampaignExercises.QueryThirdStageSecondReserveSource(session),
+                _ => throw new InvalidOperationException("Unknown stage-entry slot."),
+            };
+            // Frozen pre-sharing projection on the exact same admitted World and owner.
+            var expected = CampaignOwnElementProjection.ProjectPlaced(session.Context.ArtifactV6!.Definition.LegacyDefinition, world, side)
+                .Where(element => element.ReserveStatus == CampaignObservationReserveStatus.None && element.VehicleBreakdownRisk is null)
+                .Select(element => new DesignateReserveAction(element.ElementId).ActionId)
+                .Append(new CompleteReserveDesignationAction().ActionId).ToArray();
+            Assert.Equal(expected, CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(session, audience).PrivateActionIds);
+        }
+    }
+
     [Theory]
     [InlineData(1, 2UL, false)]
     [InlineData(1, 3UL, true)]

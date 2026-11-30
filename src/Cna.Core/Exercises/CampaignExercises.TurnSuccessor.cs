@@ -105,7 +105,7 @@ public static partial class CampaignExercises
             if (OwnerSide(submission.Audience) != declaration.FirstSide)
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
             var (source, world) = QueryTurnSuccessorSource(session);
-            var candidates = TurnStartReserveCandidates(session, world, declaration.FirstSide)
+            var candidates = StageEntryReserveCandidates(session, world, declaration.FirstSide)
                 .SingleOrDefault(value => value.ActionId == submission.ActionId);
             if (candidates is null) return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
             var side = declaration.FirstSide;
@@ -120,7 +120,7 @@ public static partial class CampaignExercises
         { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
     }
 
-    internal static CampaignActionCandidate[] TurnStartReserveCandidates(ExerciseSession session,
+    internal static CampaignActionCandidate[] StageEntryReserveCandidates(ExerciseSession session,
         CampaignWorldSnapshotV6 world, LandSide side) =>
         CampaignOwnElementProjection.ProjectPlaced(session.Context.ArtifactV6!.Definition.LegacyDefinition, world, side)
             .Where(element => element.ReserveStatus == CampaignObservationReserveStatus.None
@@ -140,7 +140,7 @@ public static partial class CampaignExercises
         var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
         var (_, world) = QueryTurnSuccessorSource(session);
         var candidates = OwnerSide(audience) == declaration.FirstSide
-            ? TurnStartReserveCandidates(session, world, declaration.FirstSide) : [];
+            ? StageEntryReserveCandidates(session, world, declaration.FirstSide) : [];
         return CampaignLegalActionQueryResult.Success(new CampaignLegalActionSet(checkpoint.CampaignId,
             checkpoint.StateVersion, checkpoint.RulesetHash, checkpoint.PositionId, audience, candidates,
             CampaignLegalActionSet.CombatExercisePolicyId));

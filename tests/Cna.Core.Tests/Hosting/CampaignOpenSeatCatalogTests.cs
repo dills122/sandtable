@@ -30,6 +30,8 @@ public sealed class CampaignOpenSeatCatalogTests
             var oldRow = oldRows.Single(pair => pair.Key.Name == key.PendingName).Value;
             if (key == CheckpointKey.TurnSuccessor)
             {
+                // Remove this exception when the legacy oracle learns the successor family.
+                // TurnSuccessorViewGoldens pins the actual successor catalog and both seats' output.
                 Assert.Empty(oldRow.StageNames);
                 Assert.Equal(["stage-entry-reserve", "stage-entry-movement", "stage-entry-movement-completion"], row.StageNames);
                 Assert.Null(row.ExceptionReason);

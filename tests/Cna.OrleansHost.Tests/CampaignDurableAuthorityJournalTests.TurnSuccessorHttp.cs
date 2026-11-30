@@ -120,7 +120,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         CampaignExercises.QueryCheckpoint(session).PositionId);
                     var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                     AssertCheckpointTamper(session, records[^1]);
-                    await fixture.AssertEveryPersistedPendingPrefix(request, session);
+                    var pinnedPrefixes = new HashSet<int>();
+                    await fixture.AssertEveryPersistedPendingPrefix(request, session,
+                        prefixCheck: (prefix, live, cold) => TurnSuccessorViewGoldens.AssertPrefix(seed, prefix, live, cold, pinnedPrefixes));
+                    TurnSuccessorViewGoldens.AssertComplete(seed, pinnedPrefixes);
                     TestContext.Current.TestOutputHelper?.WriteLine($"GT{initialTurn}, seed {seed}: movement accepted={moved}");
                     return;
                 }

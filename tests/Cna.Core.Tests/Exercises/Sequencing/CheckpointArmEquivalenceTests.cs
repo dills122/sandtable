@@ -25,6 +25,8 @@ public sealed class CheckpointArmEquivalenceTests
         var candidates = Cna.Core.Hosting.CampaignOpenSeatCatalog.CandidatesFor(session);
         // A1 deliberately exposes previously Core-only successor heads. Keep the frozen
         // oracle unchanged and continue exact parity for every other occurrence.
+        // Remove this exception when the legacy oracle learns the successor family;
+        // TurnSuccessorViewGoldens pins both seats' catalog and observation bytes meanwhile.
         if (queryKey == CheckpointKey.TurnSuccessor)
         {
             Assert.False(candidates.IsLegacyChain);

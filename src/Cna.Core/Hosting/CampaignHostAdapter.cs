@@ -2125,13 +2125,7 @@ public static class CampaignHostAdapter
             slot.Stage == 1 ? CampaignExercises.TurnStartOrders(session)
                 : slot.Stage == 3 ? CampaignExercises.ThirdStageOrders(session) : CampaignExercises.StageEntryOrders(session), side, null, CampaignGameTurn.CurrentGameTurn(session),
             session.CurrentContacts.AuthorityVersion);
-        var definition = session.Context.ArtifactV6!.Definition.LegacyDefinition;
-        var actions = slot.Stage == 1 ? CampaignExercises.TurnStartReserveCandidates(session, world, side)
-            : CampaignOwnElementProjection.ProjectPlaced(definition, world, side)
-            .Where(element => element.ReserveStatus == CampaignObservationReserveStatus.None
-                && element.VehicleBreakdownRisk is null)
-            .Select(element => (CampaignActionCandidate)new DesignateReserveAction(element.ElementId))
-            .Append(new CompleteReserveDesignationAction()).ToArray();
+        var actions = CampaignExercises.StageEntryReserveCandidates(session, world, side);
         using var stream = new MemoryStream();
         using (var writer = new System.Text.Json.Utf8JsonWriter(stream))
         {
