@@ -71,6 +71,15 @@ rejected findings with rationale; fix/test evidence and maintainer time. Compare
 review and CI for the same head to judge whether OCR found distinct material issues or saved
 review time. If no OCR pass was requested, say so when helpful; it is optional, not approval.
 
+## Advisory architecture review pilot
+
+Run the [local architecture review aid](../review/README.md) on the next ten risk PRs to
+check cross-file architecture concerns. The [charter](../review/architecture-charter.md),
+[structured prompt](../review/architecture-review-prompt.md) and
+[runner](../../scripts/architecture-review.sh) complement native review, OCR and deterministic
+CI, without replacing any gate. Record findings and dispositions in the PR note; no automatic
+posting, workflow or label change.
+
 ## Before Technical Preview (proposed human checkpoint)
 
 Arrange human review of event contracts and version transitions, the save-compatibility policy
