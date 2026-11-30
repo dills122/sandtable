@@ -154,8 +154,11 @@ public static class CampaignOpenSeatCatalog
                 or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond or CheckpointOccurrence.TurnSuccessor
         }
             ? new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction)
-            : key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown
-                or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat }
+            : key is
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown
+                or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat
+            }
                 ? CheckpointKey.TurnSuccessor : key;
         return Rows.TryGetValue(rowKey, out var row) ? row
             : throw new InvalidOperationException($"Checkpoint key {key} has no CampaignOpenSeatCatalog row.");

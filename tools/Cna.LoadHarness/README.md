@@ -64,7 +64,7 @@ from a `--campaigns 1` run. The output directory must not already exist.
 
 The opt-in `--race-to-the-wells` selector uses the original synthetic setup
 `tp.race-to-the-wells.v1` with `--driver inproc --policy random-legal-full
---until turn2-reserve` or `--until turn2-movement-complete`. It is mutually exclusive with `--combat-gt1` and does not
+--until turn2-reserve`, `--until turn2-movement-complete`, or `--until turn2-first-side-complete`. It is mutually exclusive with `--combat-gt1` and does not
 change the existing policy, setup defaults, or HTTP gate.
 
 Run 20 distinct authoritative engine seeds in two batches (the in-process campaign

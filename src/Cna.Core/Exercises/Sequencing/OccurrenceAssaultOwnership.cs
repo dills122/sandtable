@@ -65,8 +65,11 @@ internal static class OccurrenceAssaultOwnership
 
     internal static OccurrenceAssaultOwner? Select(ExerciseSession session, OccurrenceAssaultSelection selection)
     {
-        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor,
-            Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat } key)
+        if (session.PendingCheckpoint?.Key is
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor,
+                Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat
+            } key)
         {
             var owner = key == CheckpointKey.TurnSuccessorRepeat
                 ? SelectCurrent(session) : At(session, CheckpointOccurrence.TurnSuccessor);

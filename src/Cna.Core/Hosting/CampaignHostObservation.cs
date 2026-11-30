@@ -145,8 +145,11 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
     {
         if (session.NativeReaction is { } reaction) return reaction.World;
         if (session.SuccessorRepeat?.Runtime is { } repeated) return AssaultWorld(repeated.ActiveAssault) ?? repeated.World;
-        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown
-            or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat })
+        if (session.PendingCheckpoint?.Key is
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown
+            or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat
+            })
             return AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Assault))
                 ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.CombatSelection)?.World
                 ?? session.RetainedWorld(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Breakdown);

@@ -3943,8 +3943,11 @@ public static partial class CampaignExercises
         ArgumentNullException.ThrowIfNull(session);
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorReaction)
             return QueryNativeReaction(session, audience);
-        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
-                or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat })
+        if (session.PendingCheckpoint?.Key is
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
+                or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat
+            })
             return CampaignLegalActionQueryResult.Rejected(Enum.IsDefined(audience)
                 ? CampaignLegalActionQueryRejectionReason.UnsupportedOpening : CampaignLegalActionQueryRejectionReason.InvalidAudience);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
@@ -3964,8 +3967,11 @@ public static partial class CampaignExercises
         ArgumentNullException.ThrowIfNull(submission);
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorReaction)
             return SubmitNativeReaction(session, submission);
-        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
-                or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat })
+        if (session.PendingCheckpoint?.Key is
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
+                or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat
+            })
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
             return SubmitTurnStartReserve(session, submission)
@@ -7841,8 +7847,11 @@ public static partial class CampaignExercises
     // exists they would silently answer for the wrong stage. Fail closed until
     // the Stage 3 Combat slices replace this guard with real dispatch.
     internal static bool IsStageThreeCombatUnwired(ExerciseSession session) =>
-        session.PendingCheckpoint?.Key is not { Occurrence: CheckpointOccurrence.TurnSuccessor,
-            Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat }
+        session.PendingCheckpoint?.Key is not
+        {
+            Occurrence: CheckpointOccurrence.TurnSuccessor,
+            Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat
+        }
         && session.RetainedEvent<CampaignNativeInitiativeDeclarationV49>(CheckpointOccurrence.Stage3Preamble, CheckpointMechanic.InitiativeDeclaration) is not null;
 
     internal static (object Predecessor, CampaignWorldSnapshotV6 World) QueryThirdStageReserveSource(ExerciseSession session) =>

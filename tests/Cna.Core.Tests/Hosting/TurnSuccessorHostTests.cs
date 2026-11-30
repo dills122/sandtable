@@ -5,8 +5,8 @@ using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
 using Cna.Core.Observations;
 using Cna.Core.Rules;
-using Cna.Core.Visibility;
 using Cna.Core.Tests.Exercises.Sequencing;
+using Cna.Core.Visibility;
 
 namespace Cna.Core.Tests.Hosting;
 
