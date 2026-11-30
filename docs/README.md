@@ -21,6 +21,7 @@ Research and reviews record their dated checkpoints; they are not competing stat
 - [Optional OCR scrutiny runbook](runbooks/optional-code-review.md): cost-gated PR-review workflow and scope rules
 - [Engineering hardening register](work/2026-11-engineering-hardening-register.md): November review findings, acceptance gates and scheduling
 - [Review process and optional OCR scrutiny](work/2026-11-review-process.md): merge gates, label policy, scope limits and human checkpoint
+- [Architecture review aid](review/README.md): [charter](review/architecture-charter.md), [prompt](review/architecture-review-prompt.md) and [local runner](../scripts/architecture-review.sh)
 - [Checked Reaction Maneuver evidence](research/simulator-reaction-trajectories.md)
 - [Rules9 simulator check-in](research/simulator-post-merge-checkin.md)
 - [Combat verifier pin maintenance inventory](research/combat-verification-pin-maintenance.md)
