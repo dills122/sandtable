@@ -1135,6 +1135,7 @@ public static class CampaignHostAdapter
     public static ExerciseStepResult CompleteNativeCombatNoAttack(ExerciseSession session) =>
         session.PendingCheckpoint?.Key switch
         {
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteTurnSuccessorCombatNoAttack(session),
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteStageEntryCombatNoAttack(session),
             { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteThirdStageCombatNoAttack(session),
             _ => CampaignExercises.CompleteNativeCombatNoAttack(session),
@@ -1317,6 +1318,7 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(session);
         return session.PendingCheckpoint?.Key switch
         {
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.SuccessorStageOneFirst,
             { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageOneSecond,
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoFirst,
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoSecond,
@@ -1933,6 +1935,9 @@ public static class CampaignHostAdapter
                 "land.position.operation-1.commonwealth-fleet.repair" => (CampaignHostAcceptedStep.NativeTurnStartFleetRepairKind, CampaignExercises.CompleteTurnStartFleetRepair(session)),
                 _ => null,
             };
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor
+            && session.CurrentHistory[^1] is CampaignNativeSecondMovementCompletedV45)
+            return (CampaignHostAcceptedStep.NativeStageEntryBreakdownKind, CampaignExercises.CompleteTurnSuccessorBreakdown(session));
         return session.PendingCheckpoint?.Key switch
         {
             { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration } => (CampaignHostAcceptedStep.NativeStageEntryWeatherKind, CampaignExercises.CompleteStageEntryWeather(session)),
@@ -4527,7 +4532,7 @@ public enum CampaignHostQueryRejectionReason { None, InvalidAudience, InvalidSta
 /// <summary>The (stage, side) occurrence a native Combat Selection belongs to.</summary>
 public enum CampaignCombatSelectionSlot
 {
-    StageOneFirst, StageOneSecond, StageTwoFirst, StageTwoSecond, StageThreeFirst, StageThreeSecond,
+    StageOneFirst, StageOneSecond, StageTwoFirst, StageTwoSecond, StageThreeFirst, StageThreeSecond, SuccessorStageOneFirst,
 }
 
 // Host-private source data. These records must never be returned from an HTTP endpoint.

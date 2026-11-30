@@ -37,15 +37,20 @@ public sealed partial class ExerciseSession
         _ => RetainedPredecessor(key.Occurrence, key.Mechanic),
     };
 
+    private OccurrenceEventAddress RetainedRoleAddress(CheckpointKey key) => key.Occurrence == CheckpointOccurrence.TurnSuccessor
+        ? new(key, CampaignGameTurn.CurrentGameTurn(this)) : new(key);
+
+    internal RetainedOccurrenceEvent? RetainedRoleEntry(CheckpointKey key) => RetainedEvents.Find(RetainedRoleAddress(key));
+
     internal T? RetainedEvent<T>(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) where T : class =>
-        RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.Event as T;
+        RetainedEvents.Find(RetainedRoleAddress(new CheckpointKey(occurrence, mechanic)))?.Event as T;
 
     internal T? RetainedState<T>(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) where T : class =>
-        RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.State as T;
+        RetainedEvents.Find(RetainedRoleAddress(new CheckpointKey(occurrence, mechanic)))?.State as T;
 
     internal CampaignWorldSnapshotV6? RetainedWorld(CheckpointOccurrence occurrence, CheckpointMechanic mechanic)
     {
-        var retained = RetainedEvents.Find(new CheckpointKey(occurrence, mechanic));
+        var retained = RetainedEvents.Find(RetainedRoleAddress(new CheckpointKey(occurrence, mechanic)));
         if (mechanic == CheckpointMechanic.Move && retained?.Predecessor is { } movePredecessor)
         {
             var reaction = RetainedEvents.Find(new CheckpointKey(occurrence, CheckpointMechanic.NativeReaction));
@@ -59,7 +64,7 @@ public sealed partial class ExerciseSession
     }
 
     internal ExerciseSession? RetainedPredecessor(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) =>
-        RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.Predecessor;
+        RetainedEvents.Find(RetainedRoleAddress(new CheckpointKey(occurrence, mechanic)))?.Predecessor;
 
     internal RetainedOccurrenceEvent? RetainedTurnEvent(CheckpointKey key)
     {
@@ -78,7 +83,7 @@ public sealed partial class ExerciseSession
 
     private ExerciseSession WithRetainedEvent(CheckpointKey key, object campaignEvent,
         CampaignContactJournal contacts, CampaignWorldSnapshotV6? world = null, object? state = null) =>
-        WithRetainedEvent(new OccurrenceEventAddress(key), campaignEvent, contacts, world, state);
+        WithRetainedEvent(RetainedRoleAddress(key), campaignEvent, contacts, world, state);
 
     private ExerciseSession WithRetainedEvent(OccurrenceEventAddress address, object campaignEvent,
         CampaignContactJournal contacts, CampaignWorldSnapshotV6? world, object? state = null)

@@ -66,6 +66,11 @@ public static partial class CampaignExercises
                         orders, completion.Side, turn, version);
                     return (replayed, world, predecessor.CurrentContacts.AdvanceSecondMovementCompletion(replayed));
                 }
+            case CampaignNativeSecondBreakdownV46:
+                {
+                    var replayed = CampaignNativeSecondBreakdownV46.CreateForTurnSuccessor(predecessor);
+                    return (replayed, world, predecessor.CurrentContacts.AdvanceSecondBreakdown(replayed));
+                }
             default:
                 throw new InvalidCampaignHistoryException("Unsupported successor-turn event.");
         }
@@ -75,7 +80,8 @@ public static partial class CampaignExercises
         CampaignActionAudience audience, string actionId)
     {
         var (campaignEvent, world, contacts) = ReplayTurnSuccessor(session, candidate);
-        var next = session.WithTurnEvent(CheckpointKey.TurnSuccessor, campaignEvent, contacts, world);
+        var key = campaignEvent is CampaignNativeSecondBreakdownV46 ? CheckpointKey.TurnSuccessorBreakdown : CheckpointKey.TurnSuccessor;
+        var next = session.WithTurnEvent(key, campaignEvent, contacts, world);
         var bytes = CampaignCurrentEventSerializer.Serialize(campaignEvent, session.Context);
         var checkpoint = QueryCheckpoint(next);
         var receipt = new CampaignActionAcceptanceReceipt(checkpoint.CampaignId, session.CurrentContacts.AuthorityVersion,
@@ -201,7 +207,73 @@ public static partial class CampaignExercises
         { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
     }
 
-    private static ExerciseReconstructionResult ReconstructTurnSuccessor(ExerciseSession session,
+    private static (CampaignWorldSnapshotV6 World, LandSequencePosition Position)
+        QueryTurnSuccessorCombatWorldAndPosition(ExerciseSession session)
+    {
+        var breakdown = session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Breakdown)
+            ?? throw new InvalidOperationException("Successor selection requires a completed Breakdown.");
+        var world = session.RetainedWorld(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Breakdown)
+            ?? throw new InvalidOperationException("Successor selection requires a retained World.");
+        var catalog = Cna1979LandSequenceV4.CreateTurn(CampaignGameTurn.CurrentGameTurn(session))
+            .Single(value => value.PositionId == breakdown.NextPositionId);
+        return (world, new LandSequencePosition(catalog.ContractVersion, catalog.PositionId, catalog.GameTurn,
+            catalog.OperationStage, catalog.StageId, catalog.PhaseId, catalog.SegmentId, catalog.StepId,
+            catalog.ActorRole, breakdown.Side, catalog.Sources));
+    }
+
+    private static ExerciseStepResult SubmitTurnSuccessorSelection(ExerciseSession session,
+        CampaignActionSubmission submission, string actingElementId)
+    {
+        if (session.PendingCheckpoint?.Key != CheckpointKey.TurnSuccessorBreakdown
+            || session.Context.ArtifactV6 is not { } artifact
+            || !CampaignSnapshotV11Admission.IsValid(session.CurrentSnapshot, artifact, session.Context.Scenario))
+            return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
+        var checkpoint = QueryCheckpoint(session);
+        if (submission.CampaignId != checkpoint.CampaignId)
+            return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.CampaignMismatch);
+        if (submission.ExpectedStateVersion != checkpoint.StateVersion)
+            return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.StaleState);
+        if (submission.ExpectedPositionId != checkpoint.PositionId)
+            return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.UnexpectedPosition);
+        if (OwnerSide(submission.Audience) is not { } side)
+            return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
+        try
+        {
+            var cut = QueryContactOwnerCombatCut(session, side, actingElementId);
+            if (!cut.AssaultOffers.Any(offer => offer.ActionId == submission.ActionId)
+                && cut.FinishOffer?.ActionId != submission.ActionId)
+                return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
+            var (world, position) = QueryTurnSuccessorCombatWorldAndPosition(session);
+            var selected = CampaignNativeSecondCombatDecisionStateV47.Select(world, position,
+                session.CurrentSnapshot, ExerciseSession.LatestCursor(session.CurrentSnapshot.RandomState, session.CurrentHistory),
+                session.Context, session.CurrentContacts, side, actingElementId, submission.ActionId);
+            var contacts = session.CurrentContacts.AdvanceSecondCombatSelection(selected.Decision);
+            var next = session.WithTurnSuccessorCombatSelection(selected, contacts);
+            var bytes = selected.Decision.SerializeCanonical();
+            var receipt = new CampaignActionAcceptanceReceipt(selected.CampaignId, selected.Decision.PriorStateVersion,
+                selected.StateVersion, selected.Decision.PositionId, submission.Audience, submission.ActionId);
+            return ExerciseStepResult.Accepted(next, new ExerciseStepEvidence(receipt, bytes, bytes));
+        }
+        catch (CampaignRuleNotImplementedException)
+        { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented); }
+        catch (Exception error) when (IsExpectedCampaignException(error))
+        { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
+    }
+
+    internal static ExerciseStepResult CompleteTurnSuccessorBreakdown(ExerciseSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        try
+        {
+            var transition = CampaignNativeSecondBreakdownV46.CreateForTurnSuccessor(session);
+            return AcceptTurnSuccessor(session, transition, CampaignActionAudience.System,
+                $"sha256:{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(transition.SerializeCanonical()))}");
+        }
+        catch (Exception error) when (IsExpectedCampaignException(error))
+        { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
+    }
+
+    private static ExerciseReconstructionResult ReconstructTurnSuccessor(ExerciseSession session, CheckpointKey key,
         bool includeStreamHash, bool predecessorVerified)
     {
         var expectedHash = Hash([]);
@@ -214,13 +286,13 @@ public static partial class CampaignExercises
             if (session.CurrentHistory.Count != predecessor.CurrentHistory.Count + 1
                 || !session.CurrentHistory.Take(predecessor.CurrentHistory.Count).SequenceEqual(predecessor.CurrentHistory))
                 throw new InvalidCampaignHistoryException("Successor-turn history does not extend its predecessor.");
-            var candidate = session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Event
+            var candidate = session.RetainedTurnEvent(key)?.Event
                 ?? throw new InvalidCampaignHistoryException("Missing retained turn event.");
             var expected = CampaignCurrentEventSerializer.Serialize(candidate, session.Context);
             expectedHash = Hash(expected);
             var (regenerated, world, contacts) = ReplayTurnSuccessor(predecessor, candidate);
             var replayed = CampaignCurrentEventSerializer.Serialize(regenerated, session.Context);
-            if (!expected.AsSpan().SequenceEqual(replayed) || session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.World != world
+            if (!expected.AsSpan().SequenceEqual(replayed) || session.RetainedTurnEvent(key)?.World != world
                 || session.CurrentContacts.AuthorityVersion != contacts.AuthorityVersion
                 || session.CurrentContacts.Records.Count != contacts.Records.Count
                 || session.CurrentContacts.Records.Zip(contacts.Records).Any(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)))

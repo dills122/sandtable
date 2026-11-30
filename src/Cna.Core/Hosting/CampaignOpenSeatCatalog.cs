@@ -144,7 +144,8 @@ public static class CampaignOpenSeatCatalog
                 or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
                 or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond or CheckpointOccurrence.TurnSuccessor
         }
-            ? new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction) : key;
+            ? new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction)
+            : key.Occurrence == CheckpointOccurrence.TurnSuccessor ? CheckpointKey.TurnSuccessor : key;
         return Rows.TryGetValue(rowKey, out var row) ? row
             : throw new InvalidOperationException($"Checkpoint key {key} has no CampaignOpenSeatCatalog row.");
     }
@@ -160,6 +161,13 @@ public static class CampaignOpenSeatCatalog
                 LandPhaseIds.ReserveDesignation when position.ActorRole == LandActorRole.FirstActingSide => ["stage-entry-reserve"],
                 LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
                     && position.SegmentId == LandSegmentIds.Movement => ["stage-entry-movement", "stage-entry-movement-completion"],
+                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
+                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.PositionDetermination => ["combat-selection"],
+                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
+                    && position.SegmentId == LandSegmentIds.ReserveRelease => ["reserve-release", "cycle-control"],
+                LandPhaseIds.TruckConvoyMovement when position.ActorRole == LandActorRole.FirstActingSide => ["truck-convoy-pass"],
+                LandPhaseIds.CommonwealthRailMovement or LandPhaseIds.Repair or LandPhaseIds.Patrol
+                    when position.ActorRole == LandActorRole.FirstActingSide => ["post-combat-pass"],
                 _ => [],
             } : [];
         if (position.OperationStage < 2) return null;

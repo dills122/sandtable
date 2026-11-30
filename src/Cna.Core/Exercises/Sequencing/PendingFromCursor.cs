@@ -32,6 +32,13 @@ internal static class PendingFromCursor
                 or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60 { WindowAfter: not null }
                 ? CheckpointKey.TurnSuccessorReaction : CheckpointKey.TurnSuccessor;
 
+        if (!initialTurn && head is CampaignNativeSecondBreakdownV46)
+            return CheckpointKey.TurnSuccessorBreakdown;
+        if (!initialTurn && head is CampaignNativeSecondCombatDecisionV47)
+            return CheckpointKey.TurnSuccessorSelection;
+        if (!initialTurn && head is CampaignNativeTruckConvoyPassV41 or CampaignNativePostCombatPassV42)
+            return new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Assault);
+
         // These events carry the next catalog cursor directly. Do not call QueryCheckpoint:
         // that method consumes this key while its payload comes from the retained slots.
         var positionId = head switch

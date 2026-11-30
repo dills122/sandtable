@@ -44,7 +44,7 @@ internal readonly record struct CheckpointKey(CheckpointOccurrence Occurrence, C
 {
     internal bool IsRetainedRole => Occurrence is CheckpointOccurrence.Second
         or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
-        or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond;
+        or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond or CheckpointOccurrence.TurnSuccessor;
 
     internal bool IsSecondRole => Occurrence is CheckpointOccurrence.Second
         or CheckpointOccurrence.StageEntrySecond or CheckpointOccurrence.ThirdStageSecond;
@@ -54,6 +54,8 @@ internal readonly record struct CheckpointKey(CheckpointOccurrence Occurrence, C
 
     internal static CheckpointKey TurnBoundary => new(CheckpointOccurrence.TurnBoundary, CheckpointMechanic.TurnBoundary);
     internal static CheckpointKey TurnSuccessor => new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.TurnSuccessor);
+    internal static CheckpointKey TurnSuccessorSelection => new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.CombatSelection);
+    internal static CheckpointKey TurnSuccessorBreakdown => new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Breakdown);
     internal static CheckpointKey TurnSuccessorReaction => new(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.NativeReaction);
 
     // Compatibility projection for the remaining PendingDecision API (S6 removes it).
@@ -61,7 +63,7 @@ internal readonly record struct CheckpointKey(CheckpointOccurrence Occurrence, C
         ? nameof(NativeReactionPending) : this switch
         {
             { Occurrence: CheckpointOccurrence.TurnBoundary, Mechanic: CheckpointMechanic.TurnBoundary } => nameof(TurnBoundaryPending),
-            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.TurnSuccessor } => nameof(TurnSuccessorPending),
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.TurnSuccessor or CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack } => nameof(TurnSuccessorPending),
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault } => nameof(StageEntrySecondAssaultPending),
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.NoAttack } => nameof(StageEntrySecondNoAttackPending),
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.CombatSelection } => nameof(StageEntrySecondCombatSelectionPending),

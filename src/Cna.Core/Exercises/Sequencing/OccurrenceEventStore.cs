@@ -20,6 +20,8 @@ internal readonly record struct OccurrenceEventAddress(CheckpointKey Family, int
             var info = CampaignGameTurn.BoundaryInfo(campaignEvent);
             return new(family, info.GameTurn, info.NextPositionId);
         }
+        if (family == CheckpointKey.TurnSuccessorBreakdown && campaignEvent is CampaignNativeSecondBreakdownV46)
+            return new(family, gameTurn);
         if (family == CheckpointKey.TurnSuccessorReaction)
         {
             var reactionPosition = campaignEvent switch
