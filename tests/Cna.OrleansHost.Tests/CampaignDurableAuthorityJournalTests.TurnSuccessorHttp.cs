@@ -328,6 +328,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.True(cold.IsVerified);
             Assert.Equal(live.EventStreamHash, cold.EventStreamHash);
             Assert.Equal(live.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
+            TestContext.Current.TestOutputHelper?.WriteLine(
+                $"{request.CampaignId} seed={seed} V45 prefix={next - 1} owner={owner.Audience}: " +
+                $"HTTP 200 for {actor}, V46 and V47 verified, cold event stream {cold.EventStreamHash}");
         }
 
         ExerciseSession VerifyReplay()
