@@ -25,12 +25,18 @@
   <span class="track-key">Track</span>
   <span class="road-key">Road</span>
   <span>◆ Well</span>
-  <span class="destination-key">Offered destination (CP)</span>
+  @if (contacts().length) {
+    <span>? Apparent contact</span>
+  }
+  <span class="destination-key">Offered hex</span>
 </p>
-<p>
-  Tab to counters and offers, or focus the board and use arrow keys to explore; Enter chooses. Drag
-  to pan when zoomed.
-</p>
+<details class="help">
+  <summary>Map controls</summary>
+  <p>
+    Tab to counters and offers, or focus the board and use arrow keys to explore. Enter chooses.
+    Drag to pan when zoomed.
+  </p>
+</details>
 <div
   class="board"
   role="region"
@@ -59,6 +65,11 @@
             [attr.points]="cell.points"
             [attr.data-hex-id]="cell.id"
           />
+        }
+        @for (cell of geometry().cells; track cell.id) {
+          <text class="coordinate" [attr.x]="cell.x" [attr.y]="cell.y + 30">
+            {{ cell.col }}·{{ cell.row }}
+          </text>
         }
         @for (edge of geometry().edges; track $index) {
           <line
@@ -92,6 +103,17 @@
         >◆ {{ entry.marker.label }}</span
       >
     }
+    @for (entry of contacts(); track entry.cell.id) {
+      <span
+        class="contact"
+        role="img"
+        [style.left.%]="left(entry.cell)"
+        [style.top.%]="top(entry.cell)"
+        [attr.aria-label]="entry.label + ', ' + entry.cell.id"
+        [title]="entry.label"
+        >?</span
+      >
+    }
     @for (entry of units(); track entry.unit.id) {
       <fa-unit-counter
         [style.left.%]="left(entry.cell)"
@@ -115,17 +137,18 @@
         (focus)="reveal(entry.cell)"
         (click)="choose(entry.cell.id)"
       >
-        {{ entry.offer.cpCost }} CP
+        {{ offerText(entry.offer) }}
       </button>
     }
   </div>
   @if (hovered(); as cell) {
-    <div class="tooltip" aria-hidden="true">{{ cell.id }} · {{ cell.terrain }}</div>
+    <div class="tooltip" aria-hidden="true">{{ cellSummary(cell) }}</div>
   }
 </div>
 <p role="status">
   {{ geometry().cells.length }} visible hexes · {{ units().length }} visible units ·
-  {{ destinations().length }} offered destinations. {{ status() }}
+  {{ destinations().length }} offered {{ destinations().length === 1 ? 'hex' : 'hexes' }}.
+  {{ status() }}
 </p>
 @if (selection(); as selected) {
   <p>Selected: {{ unitLabel(selected.unit) }}</p>

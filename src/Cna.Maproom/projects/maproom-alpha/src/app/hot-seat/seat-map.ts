@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { AllowedDestination, HexLayout } from '../hex-map/hex-layout';
 import { HexMap } from '../hex-map/hex-map';
-import { describeOpening, mapMovementChoices } from '../v2/opening-model';
+import { describeOpening, mapDecisionLocations } from '../v2/opening-model';
 import { Audience } from '../v2/types';
 import { FoundOpening } from './hot-seat.session';
 
@@ -20,6 +20,7 @@ interface Intent {
   readonly details: readonly string[];
   readonly hexId?: string;
   readonly cost?: string;
+  readonly target?: boolean;
 }
 
 @Component({
@@ -28,7 +29,12 @@ interface Intent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-label="Seat map">
-      <h2>Map</h2>
+      <header class="map-heading">
+        @if (fixtureTitle()) {
+          <p class="fa-eyebrow">Technical preview · Development fixture</p>
+        }
+        <h2>{{ fixtureTitle() ?? 'Hex map' }}</h2>
+      </header>
       <mr-hex-map
         [layout]="layout()"
         [ownSide]="audience()"
@@ -80,6 +86,20 @@ interface Intent {
   `,
   styles: [
     `
+      :host > section {
+        border: 1px solid var(--color-rule-strong);
+        padding: var(--space-md);
+        background: var(--color-panel);
+      }
+      .map-heading {
+        border-bottom: 1px solid var(--color-rule);
+        padding-bottom: var(--space-sm);
+        margin-bottom: var(--space-sm);
+      }
+      .map-heading h2 {
+        margin: 0;
+        font-size: var(--text-xl);
+      }
       .review {
         border: 1px solid var(--color-rule-strong);
         padding: var(--space-md);
@@ -92,6 +112,7 @@ interface Intent {
   ],
 })
 export class SeatMap {
+  readonly fixtureTitle = input<string>();
   readonly layout = input.required<HexLayout>();
   readonly audience = input.required<Audience>();
   readonly openings = input.required<readonly FoundOpening[]>();
@@ -116,14 +137,15 @@ export class SeatMap {
         (f) => f.opening.audience === this.audience() && f.opening.actingElementId === selected,
       )
       .flatMap((found) =>
-        mapMovementChoices(found.opening)
-          .filter((c) => visible.has(c.hexId) && c.originHexId === origin)
+        mapDecisionLocations(found.opening)
+          .filter((c) => visible.has(c.hexId) && (c.target || c.originHexId === origin))
           .map((c) => ({
             found,
             ref: c.ref,
             label: c.label,
             hexId: c.hexId,
             cost: c.cost,
+            target: c.target,
             details: c.costBreakdown,
           })),
       );
@@ -136,7 +158,10 @@ export class SeatMap {
     }
     return [...byHex].map(([hexId, choices]) => ({
       hexId,
-      cpCost: [...new Set(choices.map((c) => c.cost))].join(' or '),
+      target: choices.some((c) => c.target),
+      cpCost:
+        [...new Set(choices.flatMap((c) => (c.cost === undefined ? [] : [c.cost])))].join(' or ') ||
+        undefined,
       costBreakdown:
         choices.length === 1
           ? choices[0].details

@@ -16,6 +16,7 @@ export const routes: Routes = [
         { path: 'hex-lab', loadComponent: () => import('./hex-map/hex-lab').then((m) => m.HexLab) },
         {
           path: 'hot-seat-wells',
+          data: { fixtureTitle: 'Race to the Wells' },
           providers: [{ provide: LAYOUT_PROVIDER, useClass: FixtureLayoutProvider }],
           loadComponent: () => import('./hot-seat/hot-seat').then((m) => m.HotSeat),
         },

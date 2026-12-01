@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { observedStateOfPlay, stateOfPlay } from './state-of-play';
 import { AtlasPanel, AtlasStatus } from '@sandtable/field-atlas';
@@ -38,6 +39,8 @@ import { FoundOpening, HotSeatSession, seatLabel } from './hot-seat.session';
   styleUrl: './hot-seat.scss',
 })
 export class HotSeat {
+  protected readonly fixtureTitle: string | undefined =
+    inject(ActivatedRoute).snapshot.data['fixtureTitle'];
   protected readonly session = inject(HotSeatSession);
   private readonly client = inject(CampaignV2Client);
   private readonly injector = inject(Injector);

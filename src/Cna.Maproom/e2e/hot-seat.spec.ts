@@ -1,3 +1,4 @@
+import geography from '../projects/maproom-alpha/src/app/hex-map/wells-v2.development.json';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 
@@ -21,6 +22,23 @@ const cwCredential = JSON.stringify({
   secret: CW_SECRET,
   expiresUnixMs: 1795589959517,
 });
+// Mock observation for the full-board North seat. Static layout never supplies placements.
+const northStart = [
+  'c02-r03',
+  'c06-r03',
+  'c10-r03',
+  'c01-r01',
+  'c03-r01',
+  'c05-r01',
+  'c07-r01',
+  'c09-r01',
+  'c11-r01',
+  'c02-r01',
+  'c04-r01',
+  'c06-r01',
+  'c08-r01',
+  'c10-r01',
+];
 const AXIS_REF = 'act.a7c953015203e6f8635edcafa906e5683dcc2a94e3671e944df5ed16eacd9397';
 const cut = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64');
 
@@ -32,7 +50,12 @@ interface Seen {
   openingRevision?: number;
 }
 
-async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<Seen[]> {
+async function fakeHost(
+  page: Page,
+  wells = false,
+  rejectMove = false,
+  fullBoard = false,
+): Promise<Seen[]> {
   const seen: Seen[] = [];
   let axisInitiativeDone = false;
   let movesEnded = false;
@@ -83,24 +106,55 @@ async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<
           worldAvailable: true,
           deadline: null,
           ownElements: [
+            ...(fullBoard
+              ? northStart.slice(1).map((currentLocationId, i) => ({
+                  elementId: 'foot-' + (i + 2),
+                  displayLabel: 'Foot-' + String(i + 2).padStart(2, '0'),
+                  currentLocationId,
+                }))
+              : []),
             {
               elementId: body.credential.audience + '-own',
               currentLocationId: wells
                 ? axisInitiativeDone && body.credential.audience === 'axis'
                   ? 'c02-r04'
-                  : 'c01-r01'
+                  : fullBoard
+                    ? northStart[0]
+                    : 'c01-r01'
                 : 'mock-location',
-              displayLabel: body.credential.audience + '-own',
+              displayLabel: fullBoard ? 'Foot-01' : body.credential.audience + '-own',
             },
           ],
-          visibleLocations: wells
-            ? ['c01-r01', 'c02-r04', 'c02-r08'].map((locationId) => ({
-                locationId,
-                label: locationId,
-              }))
-            : [{ locationId: 'mock-location', label: 'Mock location' }],
+          visibleLocations: fullBoard
+            ? geography.hexes.map(({ id }) => ({ locationId: id, label: id }))
+            : wells
+              ? ['c01-r01', 'c02-r04', 'c02-r08'].map((locationId) => ({
+                  locationId,
+                  label: locationId,
+                }))
+              : [{ locationId: 'mock-location', label: 'Mock location' }],
           visibleEdges: [],
-          apparentContacts: [],
+          apparentContacts:
+            wells && body.credential.audience === 'axis'
+              ? [
+                  {
+                    handle: 'report-7',
+                    observerFormationId: 'mock',
+                    apparentLocationId: fullBoard ? 'c07-r08' : 'c02-r04',
+                    identification: 'presence',
+                    access: 'observer',
+                    isCurrent: false,
+                  },
+                  {
+                    handle: 'outside-cut',
+                    observerFormationId: 'mock',
+                    apparentLocationId: 'off-board',
+                    identification: 'presence',
+                    access: 'observer',
+                    isCurrent: true,
+                  },
+                ]
+              : [],
         },
       });
       return;
@@ -202,7 +256,7 @@ async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<
               ? {
                   movementOffers: [3, 4].map((totalCostNumerator) => ({
                     elementId: 'axis-own',
-                    originLocationId: 'c01-r01',
+                    originLocationId: fullBoard ? northStart[0] : 'c01-r01',
                     destinationLocationId: 'c02-r04',
                     totalCostNumerator,
                     totalCostDenominator: 2,
@@ -402,6 +456,37 @@ test('ending the session forgets the credentials', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Start a hot-seat session' })).toBeVisible();
   expect(await page.content()).not.toContain(AXIS_SECRET);
   expect(seen.every((request) => request.kind === 'discovery')).toBe(true);
+});
+
+test('technical preview draws the full v2 board from mocked seat facts', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fakeHost(page, true, false, true);
+  await startSession(page, true);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  const map = page.getByRole('region', { name: 'Seat map', exact: true });
+  await expect(map.locator('.coordinate')).toHaveCount(156);
+  await expect(map.locator('.ridge')).toHaveCount(40);
+  await expect(map.locator('.marker')).toHaveCount(3);
+  await expect(map.locator('fa-unit-counter')).toHaveCount(14);
+  await expect(map.getByRole('img', { name: /Last known contact report-7/ })).toBeVisible();
+  expect(await page.content()).not.toContain('outside-cut');
+  await map.getByRole('button', { name: /Foot-01, own unit/ }).press('Enter');
+  await expect(map.locator('.offer')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Running tally' })).toBeVisible();
+  const screenshot = testInfo.outputPath('mocked-wells-map.png');
+  await map.screenshot({ path: screenshot });
+  await testInfo.attach('mocked-wells-map', {
+    path: screenshot,
+    contentType: 'image/png',
+  });
+  await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
+  await expect(
+    page.getByRole('heading', { name: /Pass the device to the Commonwealth player/ }),
+  ).toBeVisible();
+  expect(await page.content()).not.toContain('report-7');
 });
 
 test('fixture map reviews explicit offers, completes movement and clears seat facts', async ({
