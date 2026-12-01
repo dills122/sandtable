@@ -39,7 +39,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(SecondCombatPrefix + "combat.retreat-before-assault",
             CampaignExercises.QueryCheckpoint(cold).PositionId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-barrage"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-barrage"));
 
         var defenderId = CampaignHostAdapter.QueryContactRbaDefenderId(cold, CampaignActionAudience.Axis);
         Assert.Equal("axis-infantry", defenderId);
@@ -51,7 +51,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             rba.PublicActionRefs[^1]);
         Assert.True(retried.IsAccepted);
         Assert.Equal(declined.CanonicalReceipt, retried.CanonicalReceipt);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "contact-rba-decline"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "contact-rba-decline"));
         return (request, axis, commonwealth);
     }
 
@@ -66,8 +66,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var (request, _, _) = SecondSideAssaultThroughRba(fixture, clock);
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-force-cancellation"));
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-cancelled-assault"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-force-cancellation"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-cancelled-assault"));
         var checkpoint = CampaignExercises.QueryCheckpoint(cold);
         Assert.Equal(27, checkpoint.ContractVersion);
         Assert.Equal(SecondCombatPrefix + "reserve-release", checkpoint.PositionId);
@@ -83,7 +83,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             PositiveCombatRequest());
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(15 == CampaignExercises.QueryCheckpoint(cold).ContractVersion,
-            StepKinds(fixture.Path, request.CampaignId));
+            fixture.StepKinds(request.CampaignId));
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
 
         // Force Assignment: the second side attacks, the first side defends.
@@ -101,13 +101,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
         cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-force-completion"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-force-completion"));
         // The full V18-V26 chain runs to the second side's own Reserve Release.
         foreach (var kind in new[] { "native-combat-anti-armor", "native-combat-assault-result",
                      "native-combat-world-settlement", "native-combat-successor" })
-            Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, kind));
+            Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, kind));
         // One Reserve Release completion per side.
-        Assert.Equal(2, CountAcceptedStep(fixture.Path, request.CampaignId, "native-reserve-release-completion"));
+        Assert.Equal(2, fixture.CountAcceptedStep(request.CampaignId, "native-reserve-release-completion"));
         var checkpoint = CampaignExercises.QueryCheckpoint(cold);
         Assert.Equal(27, checkpoint.ContractVersion);
         Assert.Equal(SecondCombatPrefix + "reserve-release", checkpoint.PositionId);
@@ -157,7 +157,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.True(accepted.IsAccepted);
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "contact-post-assault-retreat"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "contact-post-assault-retreat"));
         var retry = fixture.Open(clock).SubmitOwnerPostAssaultRetreat(axis, "axis-infantry",
             retreat.Revision, retreat.PublicActionRefs[0]);
         Assert.True(retry.IsAccepted);
@@ -199,7 +199,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var afterResult = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(afterResult).IsVerified);
         Assert.True(CampaignHostAdapter.IsNativeCombatCustodyPending(afterResult),
-            StepKinds(fixture.Path, request.CampaignId));
+            fixture.StepKinds(request.CampaignId));
         ResolveSecondSideCustody(fixture, clock, request, axis, commonwealth);
         var released = fixture.Open(clock).ReadVerified(request.CampaignId);
         var checkpoint = CampaignExercises.QueryCheckpoint(released);
@@ -241,7 +241,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.True(accepted.IsAccepted);
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "contact-combat-custody"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "contact-combat-custody"));
         var retry = fixture.Open(clock).SubmitOwnerCustody(captor, captorId,
             opening.Revision, opening.PublicActionRefs[0]);
         Assert.True(retry.IsAccepted);
@@ -301,7 +301,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var end = CampaignExercises.QueryCheckpoint(cold);
         Assert.Equal(42, end.ContractVersion);
         Assert.Equal("land.position.operation-2.initiative-declaration", end.PositionId);
-        Assert.Equal(8, CountAcceptedStep(fixture.Path, request.CampaignId, "contact-post-combat-pass"));
+        Assert.Equal(8, fixture.CountAcceptedStep(request.CampaignId, "contact-post-combat-pass"));
         Assert.Throws<InvalidOperationException>(() => fixture.Open(clock).QueryPostCombatPassOwnerOpening(owner));
         Assert.Throws<InvalidOperationException>(() => fixture.Open(clock).QueryCycleControlOwnerOpening(owner));
     }
@@ -328,7 +328,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             "commonwealth-infantry-far-north-west");
         Assert.True(fixture.Open(clock).SubmitOwnerReserveRelease(commonwealth,
             "commonwealth-infantry-far-north-west", release.Revision, release.PublicActionRefs[0]).IsAccepted,
-            StepKinds(fixture.Path, request.CampaignId));
+            fixture.StepKinds(request.CampaignId));
 
         var journal = fixture.Open(clock);
         var control = journal.QueryCycleControlOwnerOpening(commonwealth);
@@ -348,9 +348,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.Equal(28, CampaignExercises.QueryCheckpoint(cold).ContractVersion);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        var acceptedCount = CountAcceptedStep(fixture.Path, request.CampaignId, "contact-cycle-control");
+        var acceptedCount = fixture.CountAcceptedStep(request.CampaignId, "contact-cycle-control");
         Assert.True(fixture.Open(clock).SubmitOwnerCycleControl(commonwealth, control.Revision, finish).IsAccepted);
-        Assert.Equal(acceptedCount, CountAcceptedStep(fixture.Path, request.CampaignId, "contact-cycle-control"));
+        Assert.Equal(acceptedCount, fixture.CountAcceptedStep(request.CampaignId, "contact-cycle-control"));
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
     }
 
@@ -373,7 +373,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         clock.Advance(TimeSpan.FromSeconds(1));
         Assert.True(journal.SubmitOwnerForceSeal(commonwealth, defenderId,
             defenderForce.Revision, defenderForce.PublicActionRefs[0]).IsAccepted);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-assault-result"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-assault-result"));
 
         var control = fixture.Open(clock).QueryCycleControlOwnerOpening(axis);
         Assert.True(fixture.Open(clock).SubmitOwnerCycleControl(axis, control.Revision,
@@ -402,7 +402,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.True(fixture.Open(clock).SubmitOwnerCombatSelection(commonwealth, defenderId,
             selection.Revision, selection.PublicActionRefs[^1]).IsAccepted);
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
-        Assert.Equal(2, CountAcceptedStep(fixture.Path, request.CampaignId, "contact-truck-convoy-pass"));
+        Assert.Equal(2, fixture.CountAcceptedStep(request.CampaignId, "contact-truck-convoy-pass"));
     }
 
     private static string StepKinds(string path, string campaignId)

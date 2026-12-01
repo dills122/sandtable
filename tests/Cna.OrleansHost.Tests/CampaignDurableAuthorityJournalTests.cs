@@ -2466,6 +2466,31 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             ? (marten ?? throw new InvalidOperationException("Journal is missing.")).Journal(OperatorSecret, clock)
             : CampaignDurableAuthorityJournal.OpenExisting(Path, clock);
 
+        // Read the same persisted action kinds and event bytes on both backends.
+        internal long CountAcceptedStep(string campaignId, string kind) => UsesMarten
+            ? MartenAcceptedSteps(campaignId).LongCount(step => step.ActionKind == kind)
+            : CampaignDurableAuthorityJournalTests.CountAcceptedStep(Path, campaignId, kind);
+
+        internal JsonDocument LastEvent(string campaignId, string kind) => UsesMarten
+            ? JsonDocument.Parse(MartenAcceptedSteps(campaignId).Last(step => step.ActionKind == kind).CanonicalEvent)
+            : CampaignDurableAuthorityJournalTests.LastEvent(Path, campaignId, kind);
+
+        internal string StepKinds(string campaignId) => UsesMarten
+            ? string.Join(",", MartenAcceptedSteps(campaignId).TakeLast(12).Select(step => step.ActionKind))
+            : CampaignDurableAuthorityJournalTests.StepKinds(Path, campaignId);
+
+        private Cna.OrleansHost.Persistence.CampaignAcceptedStepEvent[] MartenAcceptedSteps(string campaignId)
+        {
+            using var query = (marten ?? throw new InvalidOperationException("Journal is missing.")).Store.QuerySession();
+            // Synchronous journal drivers share these assertions with async HTTP tests.
+            // Marten exposes only async reads, as in MartenJournalDatabase.Journal.
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var events = Task.Run(() => query.Events.FetchStreamAsync(campaignId, token: cancellationToken),
+                cancellationToken).GetAwaiter().GetResult();
+            Assert.IsType<Cna.OrleansHost.Persistence.CampaignGenesisEvent>(events[0].Data);
+            return events.Skip(1).Select(entry => Assert.IsType<Cna.OrleansHost.Persistence.CampaignAcceptedStepEvent>(entry.Data)).ToArray();
+        }
+
         // S3: the durable journal may commit several System events in one owner
         // operation. Replay each persisted step, including those intermediate cuts,
         // both incrementally and independently from genesis. Use the exact accepted
