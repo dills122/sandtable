@@ -87,6 +87,19 @@ contained the operator secret or seat bearer strings. Shared runtime and browser
 sizes are excluded. A separate launch with just Bash, dirname and dotnet on PATH served
 Maproom and created two private seats. The documented SDK command also passed that smoke check.
 
+## Binary distribution blocker
+
+Interim delivery is source-only: clone the checkout, build once, then run the launcher.
+Any distributed Host binary, bundle or installer is blocked pending a Core split or verified
+build exclusion. The investigation and acceptance criteria are tracked in
+[issue #746](https://github.com/dills122/sandtable/issues/746).
+
+On macOS arm64 with SDK 10.0.400 at implementation commit 99d1c9ad, I inspected the three project DLLs under `artifacts/bin/Cna.OrleansHost/release/` using PE/CLR metadata and manifest stream lengths. No data values were extracted.
+
+- `Cna.OrleansHost.dll` references `Cna.Core.dll` and `Cna.ServiceDefaults.dll`. Host and ServiceDefaults have zero manifest resources.
+- `Cna.Core.dll` is 8,628,736 bytes, SHA-256 `bc338565850c9a8cd2e3829e67d5d56c5cbfa1da2db9d105f335bc17223f3def`, with 42 manifest resources. The two confirmed historical resources are `Cna.Core.Content.HistoricalMap.hexes.v1.json` (780,776 bytes) and `Cna.Core.Content.HistoricalMap.hexsides.v1.json` (594,672 bytes). Core defines their loader, `Cna.Core.Content.Cna1979HistoricalMap`. The linked resource `Cna.Core.Content.Fixtures.combat-content-v7.canonical.json` is also present (10,339 bytes) and falls under the README's conservative fixture inventory.
+- The six compiled table holders in `Cna.Core.Rules` are `Cna1979CombatAdjudication`, `Cna1979Weather`, `Cna1979Breakdown`, `Cna1979Movement`, `Cna1979InitiativeRatings` and `Cna1979HistoricalTerrainEffects`. The compiled fact holders in `Cna.Core.Content` are `Cna1979GrazianiSourceFacts`, `Cna1979GrazianiCounterFacts` and `Cna1979GrazianiCairoSourceExcerpt`. All nine appear in Core's TypeDef table as abstract/sealed static classes. The existing source inventory classifies what those definitions carry. A manifest-only scan misses compiled literals.
+
 ## Phase 2 estimate
 
 Estimates are engineer-hours, exclusive of certificate procurement and external reviews.
