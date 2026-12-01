@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
 import { STAGE_CATALOG } from '../v2/stage-catalog';
 import {
@@ -13,12 +13,13 @@ import {
   ActionOutcome,
   Audience,
   CampaignV2Error,
+  DiscoveredOpening,
   ObservationView,
   OpeningView,
   SeatCredential,
 } from '../v2/types';
 
-export type HotSeatPhase = 'setup' | 'handoff' | 'seat';
+export type HotSeatPhase = 'setup' | 'locating' | 'handoff' | 'seat';
 
 export interface FoundOpening {
   readonly entry: { title: string; actionStage: string };
@@ -28,6 +29,9 @@ export interface FoundOpening {
 const OTHER: Record<Audience, Audience> = { axis: 'commonwealth', commonwealth: 'axis' };
 export const seatLabel = (seat: Audience): string => (seat === 'axis' ? 'Axis' : 'Commonwealth');
 
+const advertised = (entries: readonly DiscoveredOpening[]): boolean =>
+  entries.some((entry) => entry.ruleNotImplemented || entry.actingElementIds.length > 0);
+
 /**
  * Hot-seat state for two players sharing one browser. The invariant: at most one seat's decision
  * data exists in memory or in the DOM at a time, and it is destroyed before the hand-off screen
@@ -36,8 +40,7 @@ export const seatLabel = (seat: Audience): string => (seat === 'axis' ? 'Axis' :
  * - Both credentials live in a true private field (`#seats`), never exposed to templates.
  * - Every asynchronous result is tagged with a generation; a reply that lands after a hand-off
  *   (or reset) belongs to the previous seat and is discarded unseen.
- * - Opening queries are not read-only on the Host (they upsert opening refs and may commit a
- *   timeout), so decisions are only fetched on an explicit player action, never on a timer.
+ * - Poll only read-only discovery. Fetch advertised opening details for a confirmed seat only.
  */
 @Injectable()
 export class HotSeatSession {
@@ -53,6 +56,11 @@ export class HotSeatSession {
   });
   #seats: Partial<Record<Audience, SeatCredential>> = {};
   #generation = 0;
+  #poll?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.reset());
+  }
 
   readonly phase = signal<HotSeatPhase>('setup');
   /** The seat the device is handed to (handoff phase) or the seat in front of the screen (seat phase). */
@@ -60,9 +68,8 @@ export class HotSeatSession {
   readonly openings = signal<readonly FoundOpening[]>([]);
   readonly observation = signal<ObservationView | null>(null);
   readonly observationError = signal('');
-  readonly outcome = signal<{ opening: OpeningView; result: ActionOutcome } | null>(null);
   /** Action receipt survives automatic rediscovery, not handoff or a new manual lookup. */
-  readonly mapReceipt = signal<ActionOutcome | null>(null);
+  readonly receipt = signal<ActionOutcome | null>(null);
   readonly unsupported = signal<readonly string[]>([]);
   readonly error = signal('');
   readonly busy = signal(false);
@@ -76,7 +83,7 @@ export class HotSeatSession {
   readonly seatExpiresAt = computed(() => this.credential()?.expiresUnixMs ?? null);
 
   /** Replaces any prior session. Both credentials must match one campaign and their seats. */
-  configure(axis: SeatCredential, commonwealth: SeatCredential): void {
+  configure(axis: SeatCredential, commonwealth: SeatCredential): Promise<void> {
     if (
       axis.audience !== 'axis' ||
       commonwealth.audience !== 'commonwealth' ||
@@ -87,7 +94,8 @@ export class HotSeatSession {
       );
     this.wipe();
     this.#seats = { axis, commonwealth };
-    this.handoffTo('axis');
+    this.phase.set('locating');
+    return this.findDecisions();
   }
 
   campaignId(): string | null {
@@ -96,25 +104,16 @@ export class HotSeatSession {
 
   /** Destroys everything the active seat could see, then shows the neutral hand-off screen. */
   handoffTo(seat: Audience): void {
-    this.#generation++;
-    this.openings.set([]);
-    this.observation.set(null);
-    this.scenario.set(null);
-    this.observationError.set('');
-    this.outcome.set(null);
-    this.mapReceipt.set(null);
-    this.error.set('');
-    this.busy.set(false);
-    this.searched.set(false);
-    this.unsupported.set([]);
+    this.wipe();
     this.seat.set(seat);
     this.phase.set('handoff');
   }
 
-  /** The seat holder confirms they are at the screen. Shows nothing until they ask for decisions. */
-  reveal(): void {
+  /** The player confirms possession before any of their private opening details are fetched. */
+  async reveal(): Promise<void> {
     if (this.phase() !== 'handoff') return;
     this.phase.set('seat');
+    await this.findDecisions();
   }
 
   /** Ends the session and forgets both credentials. */
@@ -125,13 +124,13 @@ export class HotSeatSession {
   }
 
   private wipe(): void {
+    clearTimeout(this.#poll);
     this.#generation++;
     this.openings.set([]);
     this.observation.set(null);
     this.scenario.set(null);
     this.observationError.set('');
-    this.outcome.set(null);
-    this.mapReceipt.set(null);
+    this.receipt.set(null);
     this.error.set('');
     this.busy.set(false);
     this.searched.set(false);
@@ -145,25 +144,52 @@ export class HotSeatSession {
   }
 
   /** Read-only discovery identifies the active seat's candidates; only those openings are fetched. */
-  async findDecisions(preserveMapReceipt = false): Promise<void> {
-    const credential = this.credential();
+  findDecisions(): Promise<void> {
+    return this.scan('refresh');
+  }
+
+  private async scan(reason: 'refresh' | 'poll' | 'accepted'): Promise<void> {
+    const locating = this.phase() === 'locating';
+    const credential = locating ? this.#seats.axis : this.credential();
     if (!credential || this.busy()) return;
     const generation = this.#generation;
+    clearTimeout(this.#poll);
     this.busy.set(true);
     this.error.set('');
-    this.outcome.set(null);
-    if (!preserveMapReceipt) this.mapReceipt.set(null);
-    this.openings.set([]);
-    this.observation.set(null);
-    this.scenario.set(null);
-    this.observationError.set('');
-    this.unsupported.set([]);
-    this.searched.set(false);
+    if (reason === 'refresh') this.receipt.set(null);
+    if (reason !== 'poll') {
+      this.openings.set([]);
+      this.searched.set(false);
+      this.unsupported.set([]);
+    }
     const found: FoundOpening[] = [];
     const unsupported: string[] = [];
     try {
       const discovered = await this.client.discoverOpenings(credential);
       if (generation !== this.#generation) return;
+      if (!advertised(discovered)) {
+        const other = OTHER[credential.audience];
+        const otherCredential = this.#seats[other]!;
+        // Only the availability bit crosses the seat boundary.
+        let otherHasOpening: boolean;
+        try {
+          otherHasOpening = advertised(await this.client.discoverOpenings(otherCredential));
+        } catch {
+          // The other credential's error details are private to that player.
+          throw new CampaignV2Error(
+            'Could not check the other seat. Retry discovery or end the session to renew credentials.',
+          );
+        }
+        if (generation !== this.#generation) return;
+        if (otherHasOpening) {
+          this.handoffTo(other);
+          return;
+        }
+      }
+      if (locating) {
+        this.handoffTo(credential.audience);
+        return;
+      }
       for (const candidate of discovered) {
         const title =
           STAGE_CATALOG.find((e) => e.openingStage === candidate.openingStage)?.title ??
@@ -203,13 +229,19 @@ export class HotSeatSession {
           }
         }
       }
-      await this.refreshObservation(credential, generation);
+      if (reason !== 'poll' || found.length || unsupported.length)
+        await this.refreshObservation(credential, generation);
       if (generation !== this.#generation) return;
       this.openings.set(found);
       this.unsupported.set([...new Set(unsupported)]);
       this.searched.set(true);
+      if (!found.length && !unsupported.length) {
+        this.#poll = setTimeout(() => void this.scan('poll'), 3000);
+      }
     } catch (cause) {
       if (generation !== this.#generation) return;
+      this.openings.set([]);
+      this.searched.set(false);
       this.recordError(cause);
     } finally {
       if (generation === this.#generation) this.busy.set(false);
@@ -217,7 +249,7 @@ export class HotSeatSession {
   }
 
   /** Submits one choice for the active seat. Reply for a prior seat is discarded. */
-  async choose(found: FoundOpening, publicActionRef: string, rediscover = false): Promise<void> {
+  async choose(found: FoundOpening, publicActionRef: string): Promise<void> {
     const credential = this.credential();
     if (
       !credential ||
@@ -231,8 +263,7 @@ export class HotSeatSession {
     const generation = this.#generation;
     this.busy.set(true);
     this.error.set('');
-    const refreshOpenings = rediscover || this.map() !== null;
-    this.mapReceipt.set(null);
+    this.receipt.set(null);
     let accepted = false;
     try {
       const result = await this.client.submitAction(
@@ -242,28 +273,21 @@ export class HotSeatSession {
         found.entry.actionStage,
       );
       if (generation !== this.#generation) return;
-      if (refreshOpenings) this.mapReceipt.set(result);
-      else this.outcome.set({ opening: found.opening, result });
-      if (result.kind === 'accepted') {
-        accepted = true;
-        if (!refreshOpenings) await this.refreshObservation(credential, generation);
-      }
+      this.receipt.set(result);
+      accepted = result.kind === 'accepted';
+      this.openings.set([]);
+      this.searched.set(false);
     } catch (cause) {
       if (generation !== this.#generation) return;
+      this.openings.set([]);
+      this.searched.set(false);
       this.recordError(cause);
     } finally {
       if (generation === this.#generation) this.busy.set(false);
     }
-    if (refreshOpenings && generation === this.#generation) {
-      if (accepted) await this.findDecisions(true);
-      else {
-        this.openings.set([]);
-        this.searched.set(false);
-        if (!this.mapReceipt())
-          this.error.set(this.error() || 'Choice unavailable. Find your decisions again.');
-      }
-    }
+    if (accepted && generation === this.#generation) await this.scan('accepted');
   }
+
   private async refreshObservation(credential: SeatCredential, generation: number): Promise<void> {
     if (generation !== this.#generation) return;
     this.observation.set(null);
@@ -301,8 +325,7 @@ export class HotSeatSession {
       this.observation.set(null);
       this.scenario.set(null);
       this.observationError.set('');
-      this.outcome.set(null);
-      this.mapReceipt.set(null);
+      this.receipt.set(null);
       this.unsupported.set([]);
       this.error.set(
         'Host rejected the seat credential (401). End session and re-issue credentials using the operator setup form.',

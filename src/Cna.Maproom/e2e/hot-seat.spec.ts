@@ -27,7 +27,7 @@ const cut = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('bas
 interface Seen {
   stage: string;
   secret: string;
-  kind: 'openings' | 'actions' | 'observation';
+  kind: 'discovery' | 'openings' | 'actions' | 'observation';
   publicActionRef?: string;
   openingRevision?: number;
 }
@@ -53,7 +53,9 @@ async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<
       ? 'observation'
       : path.endsWith('/actions')
         ? 'actions'
-        : 'openings';
+        : path.endsWith('/openings/open')
+          ? 'discovery'
+          : 'openings';
     seen.push({
       stage: body.stage,
       secret: body.credential.secret,
@@ -109,19 +111,9 @@ async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<
           contractVersion: 2,
           campaignId,
           audience: body.credential.audience,
-          open: wells
-            ? body.credential.audience === 'axis' && !movesEnded
+          open:
+            wells && movesEnded && body.credential.audience === 'commonwealth'
               ? [
-                  ...(!axisInitiativeDone
-                    ? [
-                        {
-                          openingStage: 'movement',
-                          actionStage: 'movement',
-                          actingElementIds: ['axis-own'],
-                          ruleNotImplemented: false,
-                        },
-                      ]
-                    : []),
                   {
                     openingStage: 'movement-segment-completion',
                     actionStage: 'movement-segment-completion',
@@ -129,17 +121,37 @@ async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<
                     ruleNotImplemented: false,
                   },
                 ]
-              : []
-            : body.credential.audience === 'axis' && !axisInitiativeDone
-              ? [
-                  {
-                    openingStage: 'initiative-order',
-                    actionStage: 'initiative-order',
-                    actingElementIds: ['land.initiative-order'],
-                    ruleNotImplemented: false,
-                  },
-                ]
-              : [],
+              : wells
+                ? body.credential.audience === 'axis' && !movesEnded
+                  ? [
+                      ...(!axisInitiativeDone
+                        ? [
+                            {
+                              openingStage: 'movement',
+                              actionStage: 'movement',
+                              actingElementIds: ['axis-own'],
+                              ruleNotImplemented: false,
+                            },
+                          ]
+                        : []),
+                      {
+                        openingStage: 'movement-segment-completion',
+                        actionStage: 'movement-segment-completion',
+                        actingElementIds: ['completion'],
+                        ruleNotImplemented: false,
+                      },
+                    ]
+                  : []
+                : body.credential.audience === 'axis' && !axisInitiativeDone
+                  ? [
+                      {
+                        openingStage: 'initiative-order',
+                        actionStage: 'initiative-order',
+                        actingElementIds: ['land.initiative-order'],
+                        ruleNotImplemented: false,
+                      },
+                    ]
+                  : [],
         },
       });
       return;
@@ -173,7 +185,7 @@ async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<
     }
     if (
       wells &&
-      body.credential.audience === 'axis' &&
+      (body.credential.audience === 'axis' || movesEnded) &&
       ['movement', 'movement-segment-completion'].includes(body.stage)
     ) {
       const move = body.stage === 'movement';
@@ -181,7 +193,7 @@ async function fakeHost(page: Page, wells = false, rejectMove = false): Promise<
         json: {
           contractVersion: 2,
           campaignId,
-          audience: 'axis',
+          audience: body.credential.audience,
           stage: body.stage,
           actingElementId: move ? 'axis-own' : 'completion',
           revision: 1,
@@ -280,7 +292,6 @@ test('setup, hand-off and seat screens have no WCAG A/AA violations', async ({ p
   expect((await axe(page)).violations).toEqual([]);
   await page.getByRole('button', { name: /I am the Axis player/ }).click();
   await expect(page.getByRole('heading', { name: 'Axis seat' })).toBeFocused();
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
   await expect(page.getByRole('radio', { name: 'act-first' })).toBeVisible();
   expect((await axe(page)).violations).toEqual([]);
 });
@@ -292,7 +303,6 @@ test('hand-off removes the prior seat from DOM, live regions, storage and later 
   await startSession(page);
   // Setup inputs are cleared once the credentials are taken.
   await page.getByRole('button', { name: /I am the Axis player/ }).click();
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
   await page.getByRole('radio', { name: 'act-first' }).check();
   await page.getByRole('button', { name: 'Submit choice' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Choice accepted' })).toBeVisible();
@@ -340,13 +350,12 @@ test('hand-off removes the prior seat from DOM, live regions, storage and later 
   await expect(page.getByRole('heading', { name: 'Commonwealth seat' })).toBeVisible();
   await expect(page.locator('mr-opening-form')).toHaveCount(0);
   expect(await page.locator('body').innerText()).not.toMatch(/act-first|Choice accepted/);
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
-  await expect(
-    page.getByText('No decision is open for the Commonwealth seat right now.'),
-  ).toBeVisible();
+  await expect(page.getByText('Waiting for Commonwealth: operation stage 1')).toBeVisible();
   const after = seen.slice(before);
   expect(after.length).toBeGreaterThan(0);
-  expect(after.every((r) => r.secret === CW_SECRET)).toBe(true);
+  expect(after.filter((r) => r.kind !== 'discovery').every((r) => r.secret === CW_SECRET)).toBe(
+    true,
+  );
   expect(await page.locator('body').innerText()).not.toContain('act-first');
   expect(
     await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]),
@@ -361,8 +370,6 @@ test('whole hand-off is operable from the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   const proceed = page.getByRole('button', { name: /I am the Axis player/ });
   await proceed.focus();
-  await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Find my decisions' }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: 'act-first' }).focus();
   await page.keyboard.press('Space');
@@ -394,16 +401,22 @@ test('ending the session forgets the credentials', async ({ page }) => {
   await page.getByRole('button', { name: 'End session' }).click();
   await expect(page.getByRole('heading', { name: 'Start a hot-seat session' })).toBeVisible();
   expect(await page.content()).not.toContain(AXIS_SECRET);
-  expect(seen).toEqual([]);
+  expect(seen.every((request) => request.kind === 'discovery')).toBe(true);
 });
 
 test('fixture map reviews explicit offers, completes movement and clears seat facts', async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    let count = 0;
+    document.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('button'))
+        document.body.dataset['playerActions'] = String(++count);
+    });
+  });
   const seen = await fakeHost(page, true);
   await startSession(page, true);
   await page.getByRole('button', { name: /I am the Axis player/ }).click();
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
   await expect(page.locator('mr-hex-map')).toBeVisible();
   await expect(page.getByText('Turn 1 of 3')).toBeVisible();
   await expect(page.locator('[data-hex-id]')).toHaveCount(3);
@@ -433,14 +446,16 @@ test('fixture map reviews explicit offers, completes movement and clears seat fa
     'movement',
     'movement-segment-completion',
   ]);
-  await page.getByRole('button', { name: /hand the device to the Commonwealth player/ }).click();
+  await expect(
+    page.getByRole('heading', { name: /Pass the device to the Commonwealth player/ }),
+  ).toBeVisible();
   await expect(page.locator('mr-hex-map, mr-scenario-panel, mr-seat-map')).toHaveCount(0);
   expect(await page.content()).not.toContain('axis-own');
   await page.getByRole('button', { name: /I am the Commonwealth player/ }).click();
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
   await expect(page.getByRole('button', { name: /commonwealth-own, own unit/ })).toBeVisible();
   expect(await page.content()).not.toContain('axis-own');
   await expect(page.getByRole('button', { name: 'Confirm choice' })).toHaveCount(0);
+  await expect(page.locator('body')).toHaveAttribute('data-player-actions', '9');
   expect((await axe(page)).violations).toEqual([]);
 });
 
@@ -448,7 +463,6 @@ test('handoff destroys open map review and offers without submitting', async ({ 
   const seen = await fakeHost(page, true);
   await startSession(page, true);
   await page.getByRole('button', { name: /I am the Axis player/ }).click();
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
   await page.getByRole('button', { name: /axis-own, own unit/ }).click();
   await page.getByRole('button', { name: /c02-r04, 3\/2 or 4\/2 CP/ }).click();
   await page.getByRole('button', { name: 'Choose alternative 1' }).click();
@@ -459,8 +473,9 @@ test('handoff destroys open map review and offers without submitting', async ({ 
     expect(await page.content()).not.toContain(text);
   expect(seen.filter((s) => s.kind === 'actions')).toHaveLength(0);
   await page.getByRole('button', { name: /I am the Commonwealth player/ }).click();
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
-  await expect(page.getByRole('button', { name: /commonwealth-own, own unit/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Pass the device to the Axis player/ }),
+  ).toBeVisible();
   await expect(page.getByRole('region', { name: 'Review choice' })).toHaveCount(0);
   await expect(page.locator('.destination, .tooltip')).toHaveCount(0);
   expect(await page.content()).not.toContain('axis-own');
@@ -470,7 +485,6 @@ test('rejected map choice displays Host rejection and invalidates offers', async
   await fakeHost(page, true, true);
   await startSession(page, true);
   await page.getByRole('button', { name: /I am the Axis player/ }).click();
-  await page.getByRole('button', { name: 'Find my decisions' }).click();
   await page.getByRole('button', { name: /axis-own, own unit/ }).click();
   await page.getByRole('button', { name: /c02-r04, 3\/2 or 4\/2 CP/ }).click();
   await page.getByRole('button', { name: 'Choose alternative 1' }).click();

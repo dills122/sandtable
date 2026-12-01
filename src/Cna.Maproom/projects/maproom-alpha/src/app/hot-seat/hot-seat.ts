@@ -132,11 +132,6 @@ export class HotSeat {
   }
 
   protected confirmMap(intent: { found: FoundOpening; ref: string }): void {
-    void this.session.choose(intent.found, intent.ref, true);
-  }
-
-  protected outcomeFor(found: FoundOpening) {
-    const outcome = this.session.outcome();
-    return outcome && outcome.opening === found.opening ? outcome.result : null;
+    void this.session.choose(intent.found, intent.ref);
   }
 }

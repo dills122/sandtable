@@ -69,3 +69,9 @@ review and confirm one alternative, submitting through existing v2 owner action
 path unchanged. Movement completion uses an offered completion ref only. Refresh
 after acceptance and invalidate obsolete selection and refs. No route finding or
 cost computation in the client.
+
+Hot-seat routing uses read-only discovery to select a player. Fetch opening details,
+observations and layouts only for the confirmed seat. After acceptance, discover again
+for the current player first. Clear the screen before changing players. While neither
+seat has an opening, poll discovery three seconds after the last lookup finishes.
+A rejected submission pauses discovery until the player retries.

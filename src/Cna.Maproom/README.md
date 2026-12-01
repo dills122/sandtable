@@ -50,11 +50,13 @@ Host with disposable PostgreSQL, prepares a fresh synthetic campaign, redeems bo
 seats, and serves this route at `http://127.0.0.1:4300/hot-seat`. Paste the two
 seat credentials privately; alternatively enter a campaign ID and operator secret
 for an existing host. No credentials appear in URLs or browser storage.
-**Find my decisions** calls the read-only owner discovery endpoint, then queries
-only the advertised openings and acting elements. No unit ID guessing is required.
-An unsupported discovery is shown as a warning, not mistaken for an empty seat.
-Recheck discovery after a choice or pass the device if there is no opening for
-this seat. The generic forms are not a complete custom game interface, and
+Maproom automatically discovers the first seat and prompts its player to take the device.
+After confirmation or acceptance, it fetches that seat's advertised openings. Consecutive
+decisions stay on screen for the same player. When only the other seat has an opening,
+the screen clears before asking that player to take the device. While waiting, Maproom
+checks read-only discovery every three seconds. Host rejection pauses advancement and
+offers a manual retry. Unsupported openings show a warning.
+
 A continuous connected Playwright run against the actual Development
 Host reached the open Turn 2 Reserve checkpoint after 60 owner submissions.
 Automatic system positions are resolved by the Host, not by the browser.
