@@ -6,10 +6,14 @@ using Cna.OrleansHost.Persistence;
 using Cna.OrleansHost.Timeouts;
 using Orleans.Configuration;
 
-var builder = WebApplication.CreateBuilder(args);
-using var localPlay = LocalPlayPilot.Configure(builder);
+var playMaproom = args is ["--play"];
+var builder = WebApplication.CreateBuilder(playMaproom ? [] : args);
+using var localPlay = LocalPlayPilot.Configure(builder, playMaproom);
 
-builder.AddServiceDefaults();
+if (localPlay is null)
+    builder.AddServiceDefaults();
+else
+    builder.AddDefaultHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IContentPackV6Resolver>(Cna1979SyntheticContentResolver.Instance);
 builder.Services.AddSingleton<LocalSessionStore>();
@@ -114,14 +118,21 @@ builder.Host.UseOrleans(siloBuilder =>
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
-app.MapLocalGameApi();
+if (!playMaproom) app.MapLocalGameApi();
 if (localPlay is not null || builder.Configuration.GetValue<bool>("CampaignJournal:EnableOutwardApi"))
     app.MapDurableCampaignApi();
-app.MapGet("/", () => Results.Ok(new
+if (playMaproom)
 {
-    service = "Cna.OrleansHost",
-    authoritative = true,
-}));
+    await EmbeddedMaproom.PrepareAsync(app, localPlay!);
+}
+else
+{
+    app.MapGet("/", () => Results.Ok(new
+    {
+        service = "Cna.OrleansHost",
+        authoritative = true,
+    }));
+}
 
 app.Run();
 

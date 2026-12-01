@@ -346,7 +346,19 @@ For every contract, every merged slice, and every open gate, see the
 
 ## Try it
 
-Start a fresh, disposable synthetic hot-seat campaign on the real local Development Host:
+**Resume a local game.** On macOS or Linux, build this checkout once with `scripts/build-play.sh`
+(.NET 10 SDK, Node 22 and npm 10). Then play with the .NET 10 ASP.NET Core runtime and Bash:
+
+```sh
+scripts/play.sh
+```
+
+Open the printed loopback URL and choose **Open local seat file**. Select `seats.jsonl` from
+`~/Sandtable Saves/Technical Preview/`. Ctrl+C stops the Host. Running the same command reopens
+the campaign and renews its seats. Keep the whole save directory private. A stopped Host still
+counts toward decision deadlines. See [local play and recovery](docs/work/embedded-local-play.md).
+
+**Disposable PostgreSQL demo.** Start a fresh synthetic hot-seat campaign:
 
 ```sh
 scripts/demo.sh

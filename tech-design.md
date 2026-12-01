@@ -65,6 +65,8 @@ implemented the storage and scheduling parts:
   each unit of work flushes to Postgres in one transaction. The SQLite file store remains a
   Development/test equivalence baseline and load-harness option, and is wired by the explicit
   Development-only [embedded local-play pilot](docs/work/2026-11-embedded-local-play-pilot.md).
+  The [local play launcher](docs/work/embedded-local-play.md) uses that store and one HTTP origin
+  for production Maproom assets and v2 owner requests. Seat setup runs under the save lock.
   PostgreSQL is the production journal backend.
 - Outside Development, Orleans clustering and reminders run against Postgres through AdoNet
   (PR #444), so the Host is no longer limited to a single dev machine for clustering. Development

@@ -76,6 +76,25 @@ export class HotSeat {
     });
   }
 
+  protected async setupFromFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.setupError.set('');
+    try {
+      if (file.size > 8192) throw new Error();
+      const lines = (await file.text()).trim().split(/\r?\n/);
+      if (lines.length !== 2) throw new Error();
+      if (this.session.phase() === 'setup')
+        await this.session.configure(
+          parseSeatCredentialJson(lines[0]),
+          parseSeatCredentialJson(lines[1]),
+        );
+    } catch {
+      this.setupError.set('Choose the seats.jsonl file from your local save directory.');
+    }
+  }
+
   protected setupFromCredentials(
     axisText: string,
     commonwealthText: string,
