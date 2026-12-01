@@ -124,15 +124,35 @@ internal static class SoakChecks
         }
     }
 
-    internal static Action<string, JsonElement> PrivacyOracle(CampaignCreationRequest creation)
+    internal static Action<string, string, JsonElement> PrivacyOracle(CampaignCreationRequest creation, HashSet<string> credentials)
     {
         var elements = Cna1979SyntheticContentResolver.Instance.ResolveV6(creation.ContentPackId, creation.ContentHash)
             .Artifact!.Definition.LegacyDefinition.Elements;
         var privateIds = elements.GroupBy(e => e.SideId).ToDictionary(g => g.Key, g =>
             g.SelectMany(e => new[] { e.ElementId, e.ParentFormationId, e.OrganizationId }).ToHashSet(StringComparer.Ordinal));
-        return (seat, payload) =>
+        return (operation, seat, payload) =>
         {
             var other = seat == "axis" ? "commonwealth" : "axis";
+            foreach (var field in payload.EnumerateObject())
+            {
+                var publicField = operation switch
+                {
+                    "discover" => field.Name is "campaignId" or "audience" or "open",
+                    "open" => field.Name is "campaignId" or "audience" or "stage" or "actingElementId"
+                        or "revision" or "visibleCutBase64" or "publicActionRefs",
+                    "submit" => field.Name is "accepted" or "openingRevision" or "publicActionRef",
+                    "error" => field.Name is "code" or "requestId",
+                    "observation" => true, // Full shape and nested values verified against the seat projection.
+                    _ => false,
+                };
+                if (!publicField && !field.NameEquals("contractVersion"))
+                    throw new SoakFailure("unexpected-seat-response-field");
+            }
+            if (operation == "discover")
+                foreach (var entry in payload.GetProperty("open").EnumerateArray())
+                    foreach (var field in entry.EnumerateObject())
+                        if (field.Name is not ("openingStage" or "actionStage" or "actingElementIds" or "ruleNotImplemented"))
+                            throw new SoakFailure("unexpected-discovery-field");
             Visit(payload);
             void Visit(JsonElement node)
             {
@@ -153,7 +173,10 @@ internal static class SoakChecks
                         foreach (var child in node.EnumerateArray()) Visit(child);
                         break;
                     case JsonValueKind.String:
-                        if (privateIds[other].Contains(node.GetString()!) && !privateIds[seat].Contains(node.GetString()!))
+                        var text = node.GetString()!;
+                        if (credentials.Any(secret => text.Contains(secret, StringComparison.Ordinal)))
+                            throw new SoakFailure("seat-secret-in-response");
+                        if (privateIds[other].Contains(text) && !privateIds[seat].Contains(text))
                             throw new SoakFailure("opposing-private-id");
                         break;
                 }

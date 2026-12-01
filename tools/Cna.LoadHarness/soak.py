@@ -1,6 +1,7 @@
 """Run isolated, deterministic full-game HTTP soak workers and collect first-failure evidence."""
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import pathlib
 import shlex
@@ -63,6 +64,11 @@ def repro(args, row, finding):
                        str(min(args.max_steps, finding['step'] + 1)), '--output', f"repro-{row['seed']}"])
 
 
+def binary_hashes():
+    names = ('Cna.LoadHarness.dll', 'Cna.OrleansHost.dll', 'Cna.Core.dll')
+    return {name: hashlib.sha256((DLL.parent / name).read_bytes()).hexdigest() for name in names}
+
+
 def main(argv=None):
     args, seeds = arguments(argv)
     if not DLL.is_file():
@@ -71,6 +77,7 @@ def main(argv=None):
     version = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 
     def worker(seed):
+        binaries = binary_hashes()
         path = args.output / f'seed-{seed}.json'
         with tempfile.TemporaryDirectory(prefix='soak-host-') as content_root, (
             args.output / f'seed-{seed}.log'
@@ -84,6 +91,7 @@ def main(argv=None):
                 row['status'] = 'error'
         else:
             row = dict(seed=seed, status='error', steps=None, findings=[], firstDeadEnd=None)
+        row['binarySha256'] = binaries
         row['exitCode'] = result.returncode
         for finding in row['findings']:
             finding['repro'] = repro(args, row, finding)

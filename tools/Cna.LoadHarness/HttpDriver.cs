@@ -20,7 +20,7 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
     private readonly string prefix;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    internal Action<string, JsonElement>? InspectSeatResponse { get; init; }
+    internal Action<string, string, JsonElement>? InspectSeatResponse { get; init; }
 
     internal bool CampaignCreated { get; private set; }
 
@@ -151,6 +151,11 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
             if (response.StatusCode != expected)
             {
                 outcome = "http-" + (int)response.StatusCode;
+                if (InspectSeatResponse is not null && operation is "observation" or "discover" or "open" or "submit")
+                {
+                    using var rejected = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
+                    InspectSeatResponse("error", audience, rejected.RootElement);
+                }
                 // Only the L1 Stage 2 discovery/fallback ladder expects unavailable openings.
                 // B6's extended fixture requires every advertised owner offer to be available.
                 if (response.StatusCode == HttpStatusCode.Conflict && config.Until == "stage2"
@@ -177,7 +182,7 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
             if (body is not null && document.RootElement.GetProperty("contractVersion").GetInt32() != 2)
                 throw new JsonException("Unexpected contract version.");
             if (operation is "observation" or "discover" or "open" or "submit")
-                InspectSeatResponse?.Invoke(audience, document.RootElement);
+                InspectSeatResponse?.Invoke(operation, audience, document.RootElement);
             var value = parse(document.RootElement);
             outcome = value is null && body is null ? "verification-failed" : "ok";
             return value;

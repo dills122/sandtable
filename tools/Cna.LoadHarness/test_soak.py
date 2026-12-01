@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 import pathlib
 import tempfile
 import unittest
@@ -35,8 +36,9 @@ class SoakTests(unittest.TestCase):
                 return mock.Mock(returncode=1)
 
             with mock.patch.object(soak, 'DLL', pathlib.Path(__file__)), \
+                 mock.patch.object(soak, 'binary_hashes', return_value={'Cna.Core.dll': 'digest'}), \
                  mock.patch.object(soak.subprocess, 'check_output', return_value='main-sha'), \
-                 mock.patch.object(soak.subprocess, 'run', side_effect=worker):
+                 mock.patch.object(soak.subprocess, 'run', side_effect=worker), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(soak.main(['--seeds', '2', '--output', str(output)]), 1)
             report = json.loads((output / 'report.json').read_text())
             failed, missing = report['seeds']
@@ -44,6 +46,28 @@ class SoakTests(unittest.TestCase):
             self.assertIn('--max-steps 10', failed['findings'][0]['repro'])
             self.assertEqual(missing['status'], 'error')
             self.assertIn('no-owner-option', (output / 'report.md').read_text())
+
+    @unittest.skipUnless(os.environ.get('SANDTABLE_SOAK_INTEGRATION') == '1',
+                         'requires the built Release harness and loopback listeners')
+    def test_real_http_stage_two_and_seed_file_repeat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            seed_file = root / 'seeds.txt'
+            seed_file.write_text('2\n')
+            results = []
+            for name, selector in (('range', ['--first-seed', '2']), ('file', ['--seed-file', str(seed_file)])):
+                output = root / name
+                self.assertEqual(soak.main([*selector, '--scenario', 'standard', '--until', 'stage2',
+                                            '--replay-every', '5', '--output', str(output)]), 0)
+                row = json.loads((output / 'seed-2.json').read_text())
+                self.assertEqual(row['position'], 'land.position.operation-2.initiative-declaration')
+                self.assertEqual(row['findings'], [])
+                self.assertGreater(row['offersChecked'], row['steps'])
+                self.assertGreater(row['tamperChecks'], 0)
+                self.assertGreater(row['replayChecks'], 1)
+                results.append(tuple(row[key] for key in ('seed', 'steps', 'offersChecked', 'replayChecks',
+                                                           'tamperChecks', 'position')))
+            self.assertEqual(*results)
 
 
 if __name__ == '__main__':

@@ -37,6 +37,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     internal string OperatorSecret => config.BaseUrl is null ? operatorSecret
         : Environment.GetEnvironmentVariable("SANDTABLE_LOAD_OPERATOR_SECRET")!;
     internal Uri? Address { get; private set; }
+    internal CancellationToken ApplicationStopping => silo!.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
     private PostgresBacking? postgres;
     internal PostgresBacking? Postgres => postgres;
     private CampaignDurableAuthorityJournalStore? store;

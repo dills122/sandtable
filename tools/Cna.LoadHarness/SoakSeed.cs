@@ -37,7 +37,8 @@ internal static class SoakSeed
             [CampaignActionAudience.Commonwealth] = new("random-legal-full", ledger, ExerciseSeedRole.Commonwealth),
         };
         var (creation, _) = InProcessDriver.Creation(config, id);
-        var inspect = SoakChecks.PrivacyOracle(creation);
+        var credentials = new HashSet<string>(StringComparer.Ordinal);
+        var inspect = SoakChecks.PrivacyOracle(creation, credentials);
         var findings = new List<SoakFinding>();
         var steps = 0;
         var offersChecked = 0;
@@ -64,14 +65,18 @@ internal static class SoakSeed
         try
         {
             await host.StartAsync(stop.Token);
+            using var liveStopping = host.ApplicationStopping.Register(stop.Cancel);
             await branch.StartAsync(stop.Token, prefix.Store);
+            using var branchStopping = branch.ApplicationStopping.Register(stop.Cancel);
             using var http = new HttpDriver(config, host.Address!, host.OperatorSecret, control, (_, _, _, _, _) => { }, "")
                 { InspectSeatResponse = inspect };
             using var alternative = new HttpDriver(config, branch.Address!, branch.OperatorSecret, control, (_, _, _, _, _) => { }, "")
                 { InspectSeatResponse = inspect };
             var seats = await http.CreateAsync(id, seed);
+            credentials.UnionWith(seats.Select(s => s.Secret));
             while (true)
             {
+                stop.Token.ThrowIfCancellationRequested();
                 context = null;
                 var views = new List<JsonElement>();
                 var live = await host.LiveSessionAsync(id);
@@ -109,7 +114,10 @@ internal static class SoakSeed
                     }
                 }
                 context = null;
-                if (offers.Select(o => o.Seat.Audience).Distinct().Count() > 1)
+                var owners = offers.Select(o => o.Seat.Audience).Distinct().ToArray();
+                // Both unsealed sides own a Force Assignment seal. Once either seals,
+                // Core offers only the other side. Other current cuts have a single owner.
+                if (owners.Length > 1 && offers.Any(o => o.Choice.OpeningStage != "force-assignment"))
                     throw new SoakFailure("waiting-seat-advertised");
                 await prefix.CaptureAsync(host, id, stop.Token);
                 if (steps % interval == 0 || boundary || terminal is not null || offers.Count == 0 || steps == limit)
@@ -131,7 +139,13 @@ internal static class SoakSeed
                 // Sample once from the complete, stable pool. Opaque refs and verification
                 // never enter RNG material. Check sibling refs before committing the live choice.
                 var halt = terminal is not null || boundary || steps == limit;
-                var selected = !halt ? bots[offers[0].Seat.Audience].Choose(offers.Count) : -1;
+                var selected = -1;
+                if (!halt)
+                {
+                    var owner = owners[steps % owners.Length];
+                    var pool = Enumerable.Range(0, offers.Count).Where(i => offers[i].Seat.Audience == owner).ToArray();
+                    selected = pool[bots[owner].Choose(pool.Length)];
+                }
                 var acceptedAlternatives = new List<SoakOffer>();
                 for (var i = 0; i < offers.Count; i++)
                 {
@@ -176,6 +190,7 @@ internal static class SoakSeed
                 return true;
             }
         }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { status = "cancelled"; }
         catch (SoakFailure failure) { status = "finding"; findings.Add(new(failure.Message, steps, position, context)); }
         catch (HttpRequestException error) when (context is not null && error.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.BadRequest)
         {
