@@ -9,6 +9,7 @@ import {
   SeatCredential,
 } from '../v2/types';
 import { LAYOUT_PROVIDER, LayoutProvider, FixtureLayoutProvider } from './layout-provider';
+import { postCombatPhases } from './forced-step';
 import { HotSeatSession } from './hot-seat.session';
 
 const cred = (audience: 'axis' | 'commonwealth'): SeatCredential => ({
@@ -30,6 +31,7 @@ const opening = (audience: 'axis' | 'commonwealth', stage: string, label: string
 
 class FakeClient {
   queries: { audience: string; stage: string }[] = [];
+  positionId = 'mock-position';
   gate: Promise<void> | undefined;
   open: Record<string, OpeningView> = {};
   submitted: string[] = [];
@@ -46,7 +48,7 @@ class FakeClient {
       position: {
         gameTurn: 1,
         operationStage: 1,
-        positionId: 'mock-position',
+        positionId: this.positionId,
         activeSide: c.audience,
       },
       worldAvailable: false,
@@ -102,6 +104,109 @@ describe('HotSeatSession', () => {
   afterEach(() => {
     session.reset();
     vi.useRealTimers();
+  });
+
+  function offer(stage: string, phase: string, choice: string | string[], revision = 1) {
+    const positionId = 'land.position.operation-1.first-player.' + phase;
+    const ownerOpening = {
+      ...opening('axis', stage, 'unused'),
+      visibleCut: {
+        campaignId: 'c1',
+        positionId,
+        ...(typeof choice === 'string' ? { choice } : { choices: choice }),
+      },
+      revision,
+      publicActionRefs: (Array.isArray(choice) ? choice : [choice]).map(
+        (_, i) => 'offered-' + revision + '-' + i,
+      ),
+    };
+    client.positionId = positionId;
+    client.open = { ['axis:' + stage]: ownerOpening };
+  }
+
+  it('auto-submits only the advertised ref, then stops at Reaction', async () => {
+    offer('cycle-control', 'movement-and-combat.reserve-release', ['Finish']);
+    const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, opening, ref) => {
+      offer('reaction', 'movement-and-combat.reaction', ['decline']);
+      return { kind: 'accepted', openingRevision: opening.revision, publicActionRef: ref };
+    });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0][2]).toBe('offered-1-0');
+    expect(session.openings()[0].opening.stage).toBe('reaction');
+    expect(session.advanceNotes()).toEqual(['Cycle control']);
+    session.handoffTo('commonwealth');
+    expect(session.advanceNotes()).toEqual([]);
+  });
+
+  it('keeps a singleton manual if another form is advertised but cannot be fetched', async () => {
+    offer('truck-convoy-pass', 'truck-convoy-movement', 'pass');
+    client.open['unavailable'] = opening('axis', 'combat-selection', 'attack');
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(session.openings()).toHaveLength(1);
+    expect(client.submitted).toEqual([]);
+  });
+
+  it('requires review, then discovers each new pass and submits its own revision and reference', async () => {
+    let index = 0;
+    offer('post-combat-pass', postCombatPhases[index], 'finish-without-activity');
+    const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, opening, ref) => {
+      expect(opening.revision).toBe(index + 1);
+      expect(ref).toBe('offered-' + (index + 1) + '-0');
+      index++;
+      if (index < 4)
+        offer('post-combat-pass', postCombatPhases[index], 'finish-without-activity', index + 1);
+      else offer('combat-selection', 'attack', ['attack']);
+      return { kind: 'accepted', openingRevision: opening.revision, publicActionRef: ref };
+    });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(session.canReviewPhase()).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+    await session.endPhase();
+    expect(submit).toHaveBeenCalledTimes(4);
+    expect(client.queries.map((q) => q.stage)).toEqual([
+      ...Array(4).fill('post-combat-pass'),
+      'combat-selection',
+    ]);
+  });
+
+  it.each([
+    'unexpected position',
+    'multiple choices',
+    'Reaction',
+    'competing attack',
+    'rejection',
+    'new owner',
+  ])('stops phase review on %s', async (interruption) => {
+    offer('post-combat-pass', postCombatPhases[0], 'finish-without-activity');
+    const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, opening, ref) => {
+      if (interruption === 'rejection')
+        return { kind: 'rejected', code: 'unavailable', requestId: undefined };
+      offer(
+        'post-combat-pass',
+        postCombatPhases[interruption === 'unexpected position' ? 2 : 1],
+        interruption === 'multiple choices' ? ['pass', 'act'] : 'finish-without-activity',
+        2,
+      );
+      if (interruption === 'Reaction') offer('reaction', 'reaction', ['decline']);
+      if (interruption === 'competing attack')
+        client.open['axis:combat-selection'] = { ...opening, stage: 'combat-selection' };
+      if (interruption === 'new owner')
+        client.open = { 'commonwealth:post-combat-pass': { ...opening, audience: 'commonwealth' } };
+      return { kind: 'accepted', openingRevision: opening.revision, publicActionRef: ref };
+    });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    await session.endPhase();
+    expect(submit).toHaveBeenCalledTimes(1);
+    if (interruption === 'new owner') expect(session.phase()).toBe('handoff');
+    if (interruption === 'rejection') {
+      expect(session.receipt()?.kind).toBe('rejected');
+      expect(session.openings()).toEqual([]);
+    }
   });
 
   it('finds Commonwealth first without loading either private view before confirmation', async () => {

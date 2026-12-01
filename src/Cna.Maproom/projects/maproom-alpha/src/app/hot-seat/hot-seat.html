@@ -127,6 +127,9 @@
         <fa-status tone="warning">{{ session.observationError() }}</fa-status>
       }
       <div role="status" class="notice">
+        @if (session.advanceNotes().length) {
+          <p>Automatically completed: {{ session.advanceNotes().join(', ') }}.</p>
+        }
         @if (session.receipt(); as receipt) {
           @if (receipt.kind === 'accepted') {
             <fa-status tone="success">Choice accepted.</fa-status>
@@ -198,17 +201,29 @@
           </fa-panel>
         }
         <div class="decision-list" [attr.aria-busy]="session.busy()">
-          @for (
-            found of session.openings();
-            track found.opening.stage + ':' + found.opening.actingElementId
-          ) {
-            <mr-opening-form
-              [opening]="found.opening"
-              [heading]="found.entry.title"
-              [eyebrow]="label(found.opening.audience) + ' seat'"
-              [busy]="session.busy()"
-              (chosen)="choose(found, $event)"
-            />
+          @if (session.canReviewPhase()) {
+            <fa-panel heading="End post-combat phase">
+              <p>
+                Pass rail movement, towing, maintenance and patrol in order. Play pauses if a new
+                choice opens.
+              </p>
+              <button type="button" [disabled]="session.busy()" (click)="session.endPhase()">
+                Review and end phase
+              </button>
+            </fa-panel>
+          } @else {
+            @for (
+              found of session.openings();
+              track found.opening.stage + ':' + found.opening.actingElementId
+            ) {
+              <mr-opening-form
+                [opening]="found.opening"
+                [heading]="found.entry.title"
+                [eyebrow]="label(found.opening.audience) + ' seat'"
+                [busy]="session.busy()"
+                (chosen)="choose(found, $event)"
+              />
+            }
           }
         </div>
       </div>

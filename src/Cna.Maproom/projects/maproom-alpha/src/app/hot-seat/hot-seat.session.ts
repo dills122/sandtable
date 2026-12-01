@@ -8,6 +8,7 @@ import {
   validateLayout,
   validateScenario,
 } from './layout-provider';
+import { forcedStep, postCombatPhases } from './forced-step';
 import { humanize } from '../v2/opening-model';
 import {
   ActionOutcome,
@@ -70,6 +71,21 @@ export class HotSeatSession {
   readonly observationError = signal('');
   /** Action receipt survives automatic rediscovery, not handoff or a new manual lookup. */
   readonly receipt = signal<ActionOutcome | null>(null);
+  readonly advanceNotes = signal<readonly string[]>([]);
+  private readonly singleAdvertised = signal(false);
+  private readonly forced = computed(() => {
+    const [found] = this.openings();
+    if (
+      !this.singleAdvertised() ||
+      this.openings().length !== 1 ||
+      this.unsupported().length ||
+      found.entry.actionStage !== found.opening.stage
+    )
+      return null;
+    const step = forcedStep(found.opening, this.observation());
+    return step ? { ...step, found } : null;
+  });
+  readonly canReviewPhase = computed(() => this.forced()?.passIndex === 0);
   readonly unsupported = signal<readonly string[]>([]);
   readonly error = signal('');
   readonly busy = signal(false);
@@ -126,6 +142,8 @@ export class HotSeatSession {
   private wipe(): void {
     clearTimeout(this.#poll);
     this.#generation++;
+    this.singleAdvertised.set(false);
+    this.advanceNotes.set([]);
     this.openings.set([]);
     this.observation.set(null);
     this.scenario.set(null);
@@ -145,7 +163,60 @@ export class HotSeatSession {
 
   /** Read-only discovery identifies the active seat's candidates; only those openings are fetched. */
   findDecisions(): Promise<void> {
-    return this.scan('refresh');
+    return this.advance('refresh');
+  }
+
+  private async advance(reason: 'refresh' | 'poll' | 'accepted'): Promise<void> {
+    if (this.busy()) return;
+    const generation = this.#generation;
+    await this.scan(reason);
+    const visited = new Set<string>();
+    const first = this.forced();
+    while (generation === this.#generation && first) {
+      const step = this.forced();
+      if (
+        !step ||
+        step.passIndex >= 0 ||
+        step.turn !== first.turn ||
+        step.stage !== first.stage ||
+        step.player !== first.player ||
+        visited.has(step.phase)
+      )
+        return;
+      visited.add(step.phase);
+      if (
+        !(await this.submit(step.found, step.found.opening.publicActionRefs[0])) ||
+        generation !== this.#generation
+      )
+        return;
+      this.advanceNotes.update((notes) => [...notes, step.found.entry.title]);
+      await this.scan('accepted');
+    }
+  }
+
+  async endPhase(): Promise<void> {
+    const first = this.forced();
+    if (this.busy() || !first || first.passIndex !== 0) return;
+    const generation = this.#generation;
+    for (let index = 0; index < postCombatPhases.length; index++) {
+      const step = this.forced();
+      if (
+        !step ||
+        step.passIndex !== index ||
+        step.turn !== first.turn ||
+        step.stage !== first.stage ||
+        step.player !== first.player ||
+        generation !== this.#generation
+      )
+        return;
+      if (
+        !(await this.submit(step.found, step.found.opening.publicActionRefs[0])) ||
+        generation !== this.#generation
+      )
+        return;
+      this.advanceNotes.update((notes) => [...notes, postCombatPhases[index]]);
+      await this.scan('accepted');
+    }
   }
 
   private async scan(reason: 'refresh' | 'poll' | 'accepted'): Promise<void> {
@@ -232,11 +303,16 @@ export class HotSeatSession {
       if (reason !== 'poll' || found.length || unsupported.length)
         await this.refreshObservation(credential, generation);
       if (generation !== this.#generation) return;
+      this.singleAdvertised.set(
+        discovered.length === 1 &&
+          discovered[0].actingElementIds.length === 1 &&
+          !discovered[0].ruleNotImplemented,
+      );
       this.openings.set(found);
       this.unsupported.set([...new Set(unsupported)]);
       this.searched.set(true);
       if (!found.length && !unsupported.length) {
-        this.#poll = setTimeout(() => void this.scan('poll'), 3000);
+        this.#poll = setTimeout(() => void this.advance('poll'), 3000);
       }
     } catch (cause) {
       if (generation !== this.#generation) return;
@@ -250,6 +326,14 @@ export class HotSeatSession {
 
   /** Submits one choice for the active seat. Reply for a prior seat is discarded. */
   async choose(found: FoundOpening, publicActionRef: string): Promise<void> {
+    const generation = this.#generation;
+    if (this.busy()) return;
+    this.advanceNotes.set([]);
+    if ((await this.submit(found, publicActionRef)) && generation === this.#generation)
+      await this.advance('accepted');
+  }
+
+  private async submit(found: FoundOpening, publicActionRef: string): Promise<boolean> {
     const credential = this.credential();
     if (
       !credential ||
@@ -259,7 +343,7 @@ export class HotSeatSession {
       !this.openings().includes(found) ||
       !found.opening.publicActionRefs.includes(publicActionRef)
     )
-      return;
+      return false;
     const generation = this.#generation;
     this.busy.set(true);
     this.error.set('');
@@ -272,20 +356,20 @@ export class HotSeatSession {
         publicActionRef,
         found.entry.actionStage,
       );
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation) return false;
       this.receipt.set(result);
       accepted = result.kind === 'accepted';
       this.openings.set([]);
       this.searched.set(false);
     } catch (cause) {
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation) return false;
       this.openings.set([]);
       this.searched.set(false);
       this.recordError(cause);
     } finally {
       if (generation === this.#generation) this.busy.set(false);
     }
-    if (accepted && generation === this.#generation) await this.scan('accepted');
+    return accepted;
   }
 
   private async refreshObservation(credential: SeatCredential, generation: number): Promise<void> {
@@ -321,6 +405,7 @@ export class HotSeatSession {
   }
   private recordError(cause: unknown): void {
     if (cause instanceof CampaignV2Error && cause.status === 401) {
+      this.advanceNotes.set([]);
       this.openings.set([]);
       this.observation.set(null);
       this.scenario.set(null);

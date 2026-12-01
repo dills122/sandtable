@@ -500,3 +500,102 @@ test('rejected map choice displays Host rejection and invalidates offers', async
   await expect(page.locator('mr-seat-map, mr-hex-map, mr-scenario-panel')).toHaveCount(0);
   expect(await page.content()).not.toContain('not built yet');
 });
+
+test('two automatic choices and one phase review leave combat for the player', async ({ page }) => {
+  const phases = [
+    ['cycle-control', 'movement-and-combat.reserve-release', 'Finish'],
+    ['truck-convoy-pass', 'truck-convoy-movement', 'pass'],
+    ...['commonwealth-rail-movement', 'repair.towing', 'repair.maintenance', 'patrol'].map(
+      (phase) => ['post-combat-pass', phase, 'finish-without-activity'],
+    ),
+    ['combat-selection', 'movement-and-combat.combat.position-determination', 'attack'],
+  ];
+  const campaignId = 'campaign-local-simulator';
+  const submitted: string[] = [];
+  await page.route('**/api/v2/campaigns/**', async (route) => {
+    const body = route.request().postDataJSON();
+    const path = new URL(route.request().url()).pathname;
+    const revision = submitted.length + 1;
+    const [stage, phase, option] = phases[submitted.length];
+    const positionId = 'land.position.operation-1.first-player.' + phase;
+    const envelope = { contractVersion: 2, campaignId, audience: 'axis' };
+    const ref = 'act.' + revision.toString().repeat(64);
+    if (path.endsWith('/openings/open')) {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          open: [
+            {
+              openingStage: stage,
+              actionStage: stage,
+              actingElementIds: ['seat'],
+              ruleNotImplemented: false,
+            },
+          ],
+        },
+      });
+    } else if (path.endsWith('/observation')) {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          observationRevision: 'a'.repeat(64),
+          position: { positionId, gameTurn: 1, operationStage: 1, activeSide: 'axis' },
+          worldAvailable: false,
+          deadline: null,
+          ownElements: [],
+          visibleLocations: [],
+          visibleEdges: [],
+          apparentContacts: [],
+        },
+      });
+    } else if (path.endsWith('/actions')) {
+      expect(body.stage).toBe(stage);
+      expect(body.openingRevision).toBe(revision);
+      expect(body.publicActionRef).toBe(ref);
+      submitted.push(stage);
+      await route.fulfill({
+        json: {
+          contractVersion: 2,
+          accepted: true,
+          openingRevision: revision,
+          publicActionRef: ref,
+        },
+      });
+    } else {
+      const multiple = stage === 'combat-selection';
+      const choices = multiple
+        ? { choices: ['attack', 'finish-without-attack'] }
+        : stage === 'cycle-control'
+          ? { choices: [option] }
+          : { choice: option };
+      await route.fulfill({
+        json: {
+          ...envelope,
+          stage,
+          actingElementId: 'seat',
+          revision,
+          visibleCutBase64: cut({ campaignId, positionId, ...choices }),
+          publicActionRefs: multiple ? [ref, AXIS_REF] : [ref],
+        },
+      });
+    }
+  });
+  await page.addInitScript(() => {
+    let count = 0;
+    document.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('button,input[type=radio]'))
+        document.body.dataset['actions'] = String(++count);
+    });
+  });
+  await startSession(page);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  await expect(
+    page.getByText(/Automatically completed: Cycle control, Truck convoy pass/),
+  ).toBeVisible();
+  expect(submitted).toEqual(['cycle-control', 'truck-convoy-pass']);
+  await page.getByRole('button', { name: 'Review and end phase' }).click();
+  await expect(page.getByRole('radio', { name: 'attack', exact: true })).toBeVisible();
+  expect(submitted).toEqual(phases.slice(0, 6).map((row) => row[0]));
+  await expect(page.locator('body')).toHaveAttribute('data-actions', '3');
+  await expect(page.getByRole('button', { name: 'Submit choice' })).toBeDisabled();
+});
