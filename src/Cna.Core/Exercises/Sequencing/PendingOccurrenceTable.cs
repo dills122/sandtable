@@ -40,6 +40,7 @@ internal static class PendingOccurrenceTable
         // Reaction stamp validation and V47 runtime ownership use this row. Generic cursor lookup
         // excludes it because successor movement/closure require the accepted chronological head.
         [(false, 1, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
+        [(false, 1, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
     };
 
     internal static PendingOccurrence? Find(int operationStage, LandActorRole role, bool isFirstTurn) =>

@@ -2440,7 +2440,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         throw new InvalidOperationException("No owner movement cut was reached.");
     }
 
-    private sealed class JournalFixture : IDisposable
+    private sealed class JournalFixture(bool forceSqlite = false) : IDisposable
     {
         private readonly string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
             "sandtable-authority-journal-" + Guid.NewGuid().ToString("N"));
@@ -2455,27 +2455,52 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         internal static bool UsesMarten =>
             Environment.GetEnvironmentVariable("SANDTABLE_JOURNAL_TEST_BACKEND") == "marten";
 
+        private bool UseMartenBackend => !forceSqlite && UsesMarten;
+
+        internal JournalFixture ForkSqliteOpening()
+        {
+            if (UseMartenBackend) throw new InvalidOperationException("This probe requires a SQLite opening.");
+            var copy = new JournalFixture(forceSqlite: true);
+            try
+            {
+                copy.Create();
+                using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+                { DataSource = Path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+                using var target = new SqliteConnection(new SqliteConnectionStringBuilder
+                { DataSource = copy.Path, Pooling = false }.ToString());
+                source.Open();
+                target.Open();
+                source.BackupDatabase(target);
+                return copy;
+            }
+            catch
+            {
+                copy.Dispose();
+                throw;
+            }
+        }
+
         internal CampaignDurableAuthorityJournal Create(TimeProvider? clock = null)
         {
-            if (!UsesMarten) return CampaignDurableAuthorityJournal.CreateNew(Path, OperatorSecret, clock);
+            if (!UseMartenBackend) return CampaignDurableAuthorityJournal.CreateNew(Path, OperatorSecret, clock);
             marten ??= Persistence.MartenJournalDatabase.Create(OperatorSecret, clock);
             return marten.Journal(OperatorSecret, clock);
         }
 
-        internal CampaignDurableAuthorityJournal Open(TimeProvider? clock = null) => UsesMarten
+        internal CampaignDurableAuthorityJournal Open(TimeProvider? clock = null) => UseMartenBackend
             ? (marten ?? throw new InvalidOperationException("Journal is missing.")).Journal(OperatorSecret, clock)
             : CampaignDurableAuthorityJournal.OpenExisting(Path, clock);
 
         // Read the same persisted action kinds and event bytes on both backends.
-        internal long CountAcceptedStep(string campaignId, string kind) => UsesMarten
+        internal long CountAcceptedStep(string campaignId, string kind) => UseMartenBackend
             ? MartenAcceptedSteps(campaignId).LongCount(step => step.ActionKind == kind)
             : CampaignDurableAuthorityJournalTests.CountAcceptedStep(Path, campaignId, kind);
 
-        internal JsonDocument LastEvent(string campaignId, string kind) => UsesMarten
+        internal JsonDocument LastEvent(string campaignId, string kind) => UseMartenBackend
             ? JsonDocument.Parse(MartenAcceptedSteps(campaignId).Last(step => step.ActionKind == kind).CanonicalEvent)
             : CampaignDurableAuthorityJournalTests.LastEvent(Path, campaignId, kind);
 
-        internal string StepKinds(string campaignId) => UsesMarten
+        internal string StepKinds(string campaignId) => UseMartenBackend
             ? string.Join(",", MartenAcceptedSteps(campaignId).TakeLast(12).Select(step => step.ActionKind))
             : CampaignDurableAuthorityJournalTests.StepKinds(Path, campaignId);
 
@@ -2507,7 +2532,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             byte[][] initialContacts;
             var stepContacts = new List<IReadOnlyList<byte[]>>();
             var steps = new List<CampaignHostAcceptedStep>();
-            if (UsesMarten)
+            if (UseMartenBackend)
             {
                 using var query = (marten ?? throw new InvalidOperationException("Journal is missing.")).Store.QuerySession();
                 var events = await query.Events.FetchStreamAsync(request.CampaignId, token: TestContext.Current.CancellationToken);
@@ -2683,7 +2708,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
         internal async Task<byte[][]> ReadCanonicalCheckpointEvents(string campaignId)
         {
-            if (UsesMarten)
+            if (UseMartenBackend)
             {
                 using var query = (marten ?? throw new InvalidOperationException("Journal is missing.")).Store.QuerySession();
                 var events = await query.Events.FetchStreamAsync(campaignId, token: TestContext.Current.CancellationToken);

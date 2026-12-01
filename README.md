@@ -129,7 +129,7 @@ outside any UI.
 | Area | Status | What that means |
 | --- | --- | --- |
 | Deterministic Umpire | Working | Versioned rules, seeded randomness, canonical commands and events, replay, checkpoints, and side-safe action boundaries are implemented. |
-| Synthetic HTTP rule path | Turn 1 through the start of Turn 2 second-side Reserve | Fresh synthetic campaigns traverse the three Turn 1 Operation Stages, End of Turn and the next prelude. The first side then uses the existing Reserve, Movement, native Reaction, Breakdown, Combat, release, cycle-control and pass events. |
+| Synthetic HTTP rule path | Turn 1 through Turn 2 Stage 2 first-side Reserve | Fresh synthetic campaigns traverse the three Turn 1 Operation Stages, End of Turn and the next prelude. Both sides then use the existing Reserve, Movement, native Reaction, Breakdown, Combat, release, Cycle Control and pass events. The Stage 2 preamble ends at first-side Reserve. |
 | Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction is admitted across both roles in Stages 2 and 3 and at the successor-turn first-side Stage 1 Movement opening; this is not public Combat certification. |
 | Exercise and Maneuver tools | Working | Deterministic single runs, multi-run matrices, paired comparisons, and bounded Combat Runner adoption (020–023); separate from HTTP proof. |
 | Load harness | Working, synthetic only | Standalone in-process and HTTP drivers, SQLite/Postgres stores, policy/coverage reporting and optional operator state verification. |
@@ -146,10 +146,10 @@ What you can do today:
 - launch the Aspire service stack
 - drive a fresh synthetic campaign through all three Operation Stages over Development-only HTTP
 - run bounded native Combat paths and verify deterministic replay, including selected real owner rounds
-- use the standalone load harness to verify the start of Turn 2 second-side Reserve with `--until turn2-first-side-complete`
+- use the standalone load harness to verify the Turn 2 Stage 2 first-side Reserve checkpoint with `--until turn2-stage2-preamble-complete`
 
-**You cannot yet play a public campaign end to end.** The Turn 2 second-side block and subsequent stages,
-Turns 3–6, Reaction coverage beyond the successor-turn first-side opening, full supply/victory, real scenario content, executor migration,
+**You cannot yet play a public campaign end to end.** Turn 2 play from Stage 2 first-side Reserve onward,
+Turns 3–6, full supply/victory, real scenario content, executor migration,
 and end-user lifecycle acceptance remain open. The original Rules9 Exercise Runner profiles stop at
 Combat entry; bounded Combat adoption (Tasks 020–023) is a separate developer path, not proof of
 full HTTP play or a six-turn Runner. The sequence executor now selects checkpoint and
@@ -311,7 +311,7 @@ contract 50 unchanged. Reactor-opened chains remain explicitly unsupported. A1 e
 successor-turn first-side Reserve and Movement paths through the existing stage-entry openings.
 A2-1 retains the triggering event and native Reaction update under separate chronological addresses.
 A2-2 reuses the stage-entry and retained owner paths through the start of the second side.
-The Turn 2 second-side block, subsequent stages and Turns 3–6 remain open,
+A3 carries both acting sides through the Stage 2 preamble. Turn 2 play from Stage 2 first-side Reserve onward and Turns 3–6 remain open,
 as do source-backed campaign admission, supply/victory rulings, executor migration, release
 packaging and Maproom play. The intended distribution excludes source-derived data; the
 [content-pack separation design](docs/work/plans/2026-11-25-content-pack-separation-design.md)

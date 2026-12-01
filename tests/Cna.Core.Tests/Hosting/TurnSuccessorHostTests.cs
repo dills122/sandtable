@@ -196,7 +196,7 @@ public sealed class TurnSuccessorHostTests
         Assert.NotNull(breakdown);
         Assert.Equal(CampaignHostAcceptedStep.NativeStageEntryBreakdownKind, breakdown.Value.Kind);
         session = Accept(breakdown.Value.Result);
-        Assert.IsType<CampaignNativeSecondBreakdownV46>(session.CurrentHistory[^1]);
+        var firstBreakdown = Assert.IsType<CampaignNativeSecondBreakdownV46>(session.CurrentHistory[^1]);
         AssertUnsupportedExerciseQuery(session);
         Assert.Equal(initialTurn + 1, CampaignGameTurn.CurrentGameTurn(session));
         Assert.Equal("combat-selection", Assert.Single(CampaignOpenSeatCatalog.CandidatesFor(session).Stages));
@@ -236,6 +236,25 @@ public sealed class TurnSuccessorHostTests
             AssertUnsupportedExerciseQuery(session);
         }
         Assert.Equal("land.position.operation-1.second-player.reserve-designation", CampaignExercises.QueryCheckpoint(session).PositionId);
+
+        var second = declaration.SecondSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
+        var reserve = CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(session, second);
+        Assert.Contains(new CompleteReserveDesignationAction().ActionId, reserve.PrivateActionIds);
+        Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(session, owner));
+        session = Accept(CampaignHostAdapter.SubmitStageEntryReserve(session,
+            Command(session, second, new CompleteReserveDesignationAction().ActionId)));
+        completion = CampaignHostAdapter.QueryStageEntryMovementCompletionOwnerDraft(session, second);
+        session = Accept(CampaignHostAdapter.SubmitStageEntryMovementCompletion(session,
+            Command(session, second, Assert.Single(completion.PrivateActionIds))));
+        session = Accept(CampaignHostAdapter.TryCompleteStageEntrySystemStep(session)!.Value.Result);
+        var secondBreakdown = Assert.IsType<CampaignNativeSecondBreakdownV46>(session.CurrentHistory[^1]);
+        Assert.Equal(declaration.SecondSide, secondBreakdown.Side);
+        Assert.Equal(CampaignCombatSelectionSlot.SuccessorStageOneSecond, CampaignHostAdapter.QueryCombatSelectionSlot(session));
+        Assert.Same(firstBreakdown, session.RetainedEvents.Find(new OccurrenceEventAddress(CheckpointKey.TurnSuccessorBreakdown,
+            initialTurn + 1, "land.position.operation-1.first-player.reserve-designation"))?.Event);
+        Assert.Same(secondBreakdown, session.RetainedEvents.Find(new OccurrenceEventAddress(CheckpointKey.TurnSuccessorBreakdown,
+            initialTurn + 1, "land.position.operation-1.second-player.reserve-designation"))?.Event);
+        Assert.True(CampaignExercises.Reconstruct(session).IsVerified);
 
         CampaignContactCombatSelectionCut? TryQuery(string element)
         {

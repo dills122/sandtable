@@ -131,6 +131,7 @@ internal sealed record CampaignNativeSecondCombatDecisionStateV47(
     RandomStreamState RandomState,
     CampaignNativeSecondCombatDecisionV47 Decision)
 {
+    internal LandSequencePosition? Occurrence { get; init; }
     internal long StateVersion => checked(Decision.PriorStateVersion + 1);
     internal string CampaignId => Decision.CampaignId;
 
@@ -145,7 +146,8 @@ internal sealed record CampaignNativeSecondCombatDecisionStateV47(
                 selected.Decision.ActionId,
                 selected.Decision.PositionId,
                 selected.Decision.NextPositionId),
-            selected.Decision.SerializeCanonical(), false);
+            selected.Decision.SerializeCanonical(), false)
+        { Occurrence = selected.Occurrence };
 
     internal static CampaignNativeSecondCombatDecisionStateV47 Select(
         CampaignWorldSnapshotV6 world, LandSequencePosition position, CampaignSnapshotV11 turnFacts,
@@ -180,6 +182,6 @@ internal sealed record CampaignNativeSecondCombatDecisionStateV47(
             finish ? "finish-combat-without-attack" : "select-contact-assault",
             side, actingElementId, offer?.ContactHandle, offer?.ApparentLocationId, binding, actionId);
         _ = decision.SerializeCanonical();
-        return new(turnFacts, world, randomState, decision);
+        return new(turnFacts, world, randomState, decision) { Occurrence = position };
     }
 }

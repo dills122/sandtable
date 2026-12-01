@@ -262,6 +262,13 @@ internal static class HarnessRun
                     status = endOfTurnVerified ? config.Until : "boundary-not-verified";
                     break;
                 }
+                if (config.Until == "turn2-stage2-preamble-complete" && declarations == 5)
+                {
+                    status = endOfTurnVerified && await driver.AtBoundaryAsync(id,
+                        "land.position.operation-2.first-player.reserve-designation").ConfigureAwait(false)
+                        ? config.Until : "boundary-not-verified";
+                    break;
+                }
                 var openings = new List<Opening>();
                 var boundaryAdvertised = false;
                 foreach (var seat in seats)
@@ -353,6 +360,7 @@ internal static class HarnessRun
                             1 => "land.position.operation-2.initiative-declaration",
                             2 => "land.position.operation-3.initiative-declaration",
                             3 => "land.position.operation-1.initiative-declaration",
+                            4 => "land.position.operation-2.initiative-declaration",
                             _ => "",
                         };
                         if (worker is not null ? !Position(selected.Cut, position) : !await driver.AtBoundaryAsync(id, position).ConfigureAwait(false))

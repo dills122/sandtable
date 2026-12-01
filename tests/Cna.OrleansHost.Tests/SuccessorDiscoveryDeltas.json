@@ -148,5 +148,125 @@
         "RuleNotImplemented": false
       }
     ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-combat-gt1-a2-runtime",
+    "Seed": 66,
+    "Prefix": 125,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:b5976db714baf5d16420cc2a580a76597acd3a427763655f0681466d89cb5be0",
+    "Baseline": "dc5c6a1aa515940566b2d4d888a5e6fecf9fd1fb9d263720270102c6224b6a31",
+    "Frontier": "942226c1131c7fb3ca4384cc1e0f2dddb88cba56f786cdcf8cdfce1e67f1ff43",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1-a2-first-side",
+    "Seed": 2,
+    "Prefix": 116,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:62c26a2febbd764e39fb89b9fcdbc9afde9315fdba28b1ba58b9ed33dd1ef5f4",
+    "Baseline": "7610570d10515dfb1a1f34b708472a69c7ab5c15a7e97536c614f48dba3904b5",
+    "Frontier": "131d07b1b5af7c5263f7a6443cef23a25aad43a7a5e80886d52a1aad7098b97b",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1-a2-first-side",
+    "Seed": 3,
+    "Prefix": 116,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:ee8b3396b709e6efab8d68569326a406ec4b3f7b4a8800bcdae0e311edcfc55d",
+    "Baseline": "7bdb508585958fde258d7ace7474bad71d1479f239770210fad9fd8db42d75de",
+    "Frontier": "833265648fab23aeec360260ca8ef6764ca6f4bf2d49ef2a163c63d89ee0f214",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt12-a2-first-side",
+    "Seed": 12345,
+    "Prefix": 116,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:fec782538799440b54f25e1a000c5f0af6622f738ffdd1b779a87591631365d4",
+    "Baseline": "ec8c0e0e82ae60211e7f36c0832619ef5f11b3ca630651aff8e8095c716b8f9b",
+    "Frontier": "dbb89680e52231ffe14fed1bf21b1f3ad7a14283b26486e1a5b639f5e4602b9e",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-successor-contact-lab-a2-runtime",
+    "Seed": 100,
+    "Prefix": 133,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:3540c0324279cd9487680dad1c8823352eb644b6da7d8ce83d89d97520b5767d",
+    "Baseline": "98cddf061360f95e27d4e1a77bc512ebd999bbd44590392a3b39ad067ead0344",
+    "Frontier": "6fdf2b4863392cb05b96b58fa8145aae338807e421c4c91fa7e642300b122783",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-successor-wells-v2-a2-first-side",
+    "Seed": 106,
+    "Prefix": 116,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:37628e78725175d27e586305a5a51f8e38711b45b6d3fe976b1abdbedf7f15de",
+    "Baseline": "46925da63deaa5dde5c8d49bab1b39070025fcd76023d13af5bb4d21ee0369d2",
+    "Frontier": "9ef751b230b18b706530989358a88b3a0e765bf21dee00ff8354937da2a7aa65",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
   }
 ]

@@ -157,7 +157,8 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
             return session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.World;
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
         {
-            return session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;
+            return session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.World
+                ?? session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;
         }
         return AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
             ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)?.World

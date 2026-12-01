@@ -3974,8 +3974,7 @@ public static partial class CampaignExercises
             })
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
-            return SubmitTurnStartReserve(session, submission)
-                ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
+            return SubmitSuccessorReserve(session, submission);
         return CampaignCombatExerciseActions.Submit(session, submission) ?? Submit(session, submission);
     }
 
@@ -8219,7 +8218,7 @@ public static partial class CampaignExercises
             try
             {
                 control = CampaignNativeCycleControlV28.Create(release,
-                    session.Context, session.CurrentContacts, choice);
+                    session.Context, session.CurrentContacts, choice, session.CurrentHistory);
             }
             catch (CampaignRuleNotImplementedException)
             {
@@ -8403,7 +8402,7 @@ public static partial class CampaignExercises
         {
             var frame = CampaignCombatSelectionFrame.FromRepeat(
                 session.CurrentSnapshot, selected, world,
-                random);
+                random, session.SuccessorRepeat?.Runtime.Release.Position);
             var completion = CampaignNativeRepeatCombatNoAttackV32.Create(
                 selected, frame, session.Context);
             var contacts = session.CurrentContacts

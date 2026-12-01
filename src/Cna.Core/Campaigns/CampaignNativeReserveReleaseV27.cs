@@ -351,8 +351,7 @@ internal sealed record CampaignNativeReserveReleaseStateV27(
     private static LandSequencePosition SecondSidePosition(
         CampaignCombatSelectionFrame selected, string positionId)
     {
-        var turn = selected.PriorSnapshot.CurrentPosition.SequenceContext;
-        var catalog = Cna1979LandSequenceV4.CreateTurn(turn.GameTurn);
+        var catalog = Cna1979LandSequenceV4.CreateTurn(selected.GameTurn);
         var position = catalog.Single(value => value.PositionId == positionId);
         var decisionPosition = catalog.Single(value => value.PositionId == selected.Decision.PositionId);
         if (position.SegmentId != LandSegmentIds.ReserveRelease
@@ -363,12 +362,25 @@ internal sealed record CampaignNativeReserveReleaseStateV27(
         return position;
     }
 
+    private static LandSequencePosition RepeatReleasePosition(CampaignSnapshotV11 initial,
+        LandSequencePosition? occurrence, string positionId)
+    {
+        var turn = initial.CurrentPosition.SequenceContext;
+        var position = Cna1979LandSequenceV4.CreateTurn(occurrence?.GameTurn ?? turn.GameTurn)
+            .Single(value => value.PositionId == positionId);
+        if (position.SegmentId != LandSegmentIds.ReserveRelease
+            || position.ActorRole != (occurrence?.ActorRole ?? LandActorRole.FirstActingSide)
+            || position.OperationStage != (occurrence?.OperationStage ?? turn.OperationStage))
+            throw new InvalidOperationException("Repeated Combat must reach same-slot Reserve Release.");
+        return position;
+    }
+
     internal static CampaignNativeReserveReleaseStateV27 InitializeAfterRepeatNoAttack(
         CampaignSnapshotV11 initial,
         CampaignNativeRepeatCombatDecisionV31 selection,
         CampaignNativeRepeatCombatNoAttackV32 completion,
         CampaignWorldSnapshotV6 world,
-        CampaignContentContext context)
+        CampaignContentContext context, LandSequencePosition? occurrence = null)
     {
         ArgumentNullException.ThrowIfNull(initial);
         ArgumentNullException.ThrowIfNull(selection);
@@ -391,15 +403,7 @@ internal sealed record CampaignNativeReserveReleaseStateV27(
                 context.Scenario))
             throw new InvalidOperationException(
                 "Later-cycle Reserve Release lacks accepted Combat authority.");
-        var position = Cna1979LandSequenceV4.CreateTurn(
-            initial.CurrentPosition.SequenceContext.GameTurn).Single(value =>
-                value.PositionId == completion.NextPositionId);
-        if (position.SegmentId != LandSegmentIds.ReserveRelease
-            || position.ActorRole != LandActorRole.FirstActingSide
-            || position.OperationStage
-                != initial.CurrentPosition.SequenceContext.OperationStage)
-            throw new InvalidOperationException(
-                "Later-cycle finish must reach same-slot Reserve Release.");
+        var position = RepeatReleasePosition(initial, occurrence, completion.NextPositionId);
         _ = CampaignReserveReleaseRules.Pending(world, context,
             selection.Side, selection.CycleOrdinal);
         return new(completion.CampaignId, completion.StateVersion,
@@ -412,7 +416,7 @@ internal sealed record CampaignNativeReserveReleaseStateV27(
         CampaignNativeRepeatCombatDecisionV31 selection,
         CampaignNativeCombatSuccessorV26 successor,
         CampaignNativeCombatSuccessorV26.Projection projection,
-        CampaignContentContext context)
+        CampaignContentContext context, LandSequencePosition? occurrence = null)
     {
         ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(successor);
@@ -428,7 +432,9 @@ internal sealed record CampaignNativeReserveReleaseStateV27(
                 CampaignNativeCombatCustodyProjectionV25.SerializeStateCanonical(
                     projection.Custody))
             || projection.NextPosition.SegmentId != LandSegmentIds.ReserveRelease
-            || projection.NextPosition.ActorRole != LandActorRole.FirstActingSide)
+            || projection.NextPosition.ActorRole != (occurrence?.ActorRole ?? LandActorRole.FirstActingSide)
+            || occurrence is not null && (occurrence.OperationStage != projection.NextPosition.OperationStage
+                || occurrence.GameTurn != projection.NextPosition.GameTurn))
             throw new InvalidOperationException(
                 "Repeated assault successor lacks accepted Reserve Release authority.");
         _ = CampaignReserveReleaseRules.Pending(projection.World, context,
@@ -459,15 +465,7 @@ internal sealed record CampaignNativeReserveReleaseStateV27(
             || !CampaignWorldV6Validator.IsValid(world, artifact, context.Scenario))
             throw new InvalidOperationException(
                 "Cancelled repeated assault lacks retained World authority.");
-        var position = Cna1979LandSequenceV4.CreateTurn(
-            selected.PriorSnapshot.CurrentPosition.SequenceContext.GameTurn)
-            .Single(value => value.PositionId == completion.NextPositionId);
-        if (position.SegmentId != LandSegmentIds.ReserveRelease
-            || position.ActorRole != LandActorRole.FirstActingSide
-            || position.OperationStage != selected.PriorSnapshot.CurrentPosition
-                .SequenceContext.OperationStage)
-            throw new InvalidOperationException(
-                "Cancelled repeated assault must reach same-slot Reserve Release.");
+        var position = RepeatReleasePosition(selected.PriorSnapshot, selected.Occurrence, completion.NextPositionId);
         _ = CampaignReserveReleaseRules.Pending(world, context,
             repeat.Side, repeat.CycleOrdinal);
         return new(completion.CampaignId, completion.StateVersion,
@@ -495,15 +493,7 @@ internal sealed record CampaignNativeReserveReleaseStateV27(
             || !CampaignWorldV6Validator.IsValid(world, artifact, context.Scenario))
             throw new InvalidOperationException(
                 "Cancelled repeated assault lacks retained World authority.");
-        var position = Cna1979LandSequenceV4.CreateTurn(
-            selected.PriorSnapshot.CurrentPosition.SequenceContext.GameTurn)
-            .Single(value => value.PositionId == completion.NextPositionId);
-        if (position.SegmentId != LandSegmentIds.ReserveRelease
-            || position.ActorRole != LandActorRole.FirstActingSide
-            || position.OperationStage != selected.PriorSnapshot.CurrentPosition
-                .SequenceContext.OperationStage)
-            throw new InvalidOperationException(
-                "Cancelled repeated assault must reach same-slot Reserve Release.");
+        var position = RepeatReleasePosition(selected.PriorSnapshot, selected.Occurrence, completion.NextPositionId);
         _ = CampaignReserveReleaseRules.Pending(world, context,
             repeat.Side, repeat.CycleOrdinal);
         return new(completion.CampaignId, completion.StateVersion,

@@ -95,18 +95,31 @@ public static class PendingOracleAssertions
         // event retained by Repeat. Its V28 anchor still belongs to the first cycle.
         var mechanic = live.CurrentHistory[^1] switch
         {
+            CampaignNativeInitiativeDeclarationV49 or CampaignNativeWeatherDeterminationV50
+                or CampaignNativeNoObligationOrganizationV51 or CampaignNativeNoObligationNavalConvoyArrivalV52
+                or CampaignNativeNoObligationFleetAssignmentV53 or CampaignNativeNoObligationFleetRepairV54 => CheckpointMechanic.TurnBoundary,
+            CampaignNativeSecondMoveV44 { ReactionWindow: not null } or CampaignNativeReactionMoveV59
+                or CampaignNativeReactionClosedV60 { WindowAfter: not null } => CheckpointMechanic.NativeReaction,
+            CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44 or CampaignNativeSecondMovementCompletedV45
+                or CampaignNativeReactionClosedV60 => CheckpointMechanic.TurnSuccessor,
             CampaignNativeSecondBreakdownV46 => CheckpointMechanic.Breakdown,
             CampaignNativeSecondCombatDecisionV47 => CheckpointMechanic.CombatSelection,
-            _ when live.CurrentHistory.Reverse().TakeWhile(e => e is not CampaignNativeEndOfTurnV55)
+            _ when live.CurrentHistory.Reverse().TakeWhile(e => e is not (CampaignNativeEndOfTurnV55 or CampaignNativeSecondReserveV43))
                 .Any(e => e is CampaignNativeRepeatMovementV29) => CheckpointMechanic.Repeat,
             _ => CheckpointMechanic.Assault,
         };
-        var expectedKey = new CheckpointKey(CheckpointOccurrence.TurnSuccessor, mechanic);
+        var expectedKey = mechanic == CheckpointMechanic.TurnBoundary ? CheckpointKey.TurnBoundary
+            : new CheckpointKey(CheckpointOccurrence.TurnSuccessor, mechanic);
         Assert.Equal(expectedKey, liveKey);
         Assert.Equal(expectedKey, coldKey);
         foreach (var session in new[] { live, cold })
         {
-            var pending = Assert.IsType<TurnSuccessorPending>(session.Pending);
+            PendingDecision pending = mechanic switch
+            {
+                CheckpointMechanic.TurnBoundary => Assert.IsType<TurnBoundaryPending>(session.Pending),
+                CheckpointMechanic.NativeReaction => Assert.IsType<NativeReactionPending>(session.Pending),
+                _ => Assert.IsType<TurnSuccessorPending>(session.Pending),
+            };
             Assert.Equal(session.CurrentHistory.Count - 1, pending.Predecessor!.CurrentHistory.Count);
         }
         Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion,

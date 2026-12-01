@@ -58,7 +58,7 @@ internal static class TurnSuccessorViewGoldens
         string EventStreamHash, string Baseline, string Frontier, CampaignOpenSeatEntry[] OldOpen, CampaignOpenSeatEntry[] NewOpen);
 
     private static readonly Dictionary<(string CampaignId, ulong Seed, int Prefix, CampaignActionAudience Owner), DiscoveryDelta>
-        CompletionDiscoveryDeltas = LoadDiscoveryDeltas();
+        DiscoveryDeltas = LoadDiscoveryDeltas();
 
     private static Dictionary<(string, ulong, int, CampaignActionAudience), DiscoveryDelta> LoadDiscoveryDeltas()
     {
@@ -68,12 +68,12 @@ internal static class TurnSuccessorViewGoldens
             .ToDictionary(row => (row.CampaignId, row.Seed, row.Prefix, row.Owner));
     }
 
-    internal static CampaignOpenSeatEntry AssertCompletionDiscovery(ExerciseSession frontier, CampaignCreationRequest request,
-        CampaignActionAudience owner)
+    internal static CampaignOpenSeatEntry AssertDiscoveryDelta(ExerciseSession frontier, CampaignCreationRequest request,
+        CampaignActionAudience owner, int contractVersion)
     {
         var prefix = PendingOracleAssertions.HistoryCount(frontier) - 1;
-        var delta = CompletionDiscoveryDeltas[(request.CampaignId, request.Seed, prefix, owner)];
-        Assert.Equal(45, CampaignExercises.QueryCheckpoint(frontier).ContractVersion);
+        var delta = DiscoveryDeltas[(request.CampaignId, request.Seed, prefix, owner)];
+        Assert.Equal(contractVersion, CampaignExercises.QueryCheckpoint(frontier).ContractVersion);
         Assert.Equal(delta.EventStreamHash, CampaignExercises.Reconstruct(frontier).EventStreamHash);
         var discovery = CampaignDurableAuthorityJournal.DiscoverOpenForSeat(frontier, request.CampaignId, owner);
         Assert.Empty(delta.OldOpen);
@@ -100,7 +100,7 @@ internal static class TurnSuccessorViewGoldens
                 Assert.Equal(audience == CampaignActionAudience.Axis ? expected.AxisObservation : expected.CommonwealthObservation,
                     Hash(JsonSerializer.SerializeToUtf8Bytes(observation)));
                 var expectedDiscovery = audience == CampaignActionAudience.Axis ? expected.AxisDiscovery : expected.CommonwealthDiscovery;
-                if (CompletionDiscoveryDeltas.TryGetValue((discovery.CampaignId, seed, prefix, audience), out var delta))
+                if (DiscoveryDeltas.TryGetValue((discovery.CampaignId, seed, prefix, audience), out var delta))
                 {
                     Assert.Equal(delta.Baseline, expectedDiscovery);
                     expectedDiscovery = delta.Frontier;

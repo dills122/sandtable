@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Cna.Core.Actions;
 using Cna.Core.Content;
 using Cna.Core.Rules;
 using Cna.Core.Visibility;
@@ -29,7 +30,7 @@ internal record CampaignNativeCycleControlV28(
         CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context,
         CampaignContactJournal contacts,
-        CampaignNativeCycleControlChoiceV28 choice)
+        CampaignNativeCycleControlChoiceV28 choice, IReadOnlyList<object>? history = null)
     {
         ArgumentNullException.ThrowIfNull(release);
         ArgumentNullException.ThrowIfNull(context);
@@ -47,20 +48,11 @@ internal record CampaignNativeCycleControlV28(
         string? witnessActionId = null;
         if (choice == CampaignNativeCycleControlChoiceV28.Repeat)
         {
-            // Owner ruling 2026-11-21: the second acting side's Repeat edge is
-            // source-legal but not built this release. Discovery excludes it (#719),
-            // and direct requests remain explicitly refused.
-            if (release.Position.ActorRole == LandActorRole.SecondActingSide)
+            if (!SupportsRepeatRole(release, history))
                 throw new CampaignRuleNotImplementedException(
-                    "The second acting side's Movement and Combat Repeat is not implemented.");
-            if (release.CycleOrdinal < 1
-                || !release.HasRetainedCombatRandomCursor)
-                throw new InvalidOperationException(
-                    "Repeat needs a retained Combat cursor and legal movement witness.");
-            var witness = CampaignCycleContinuationMovementWitnessV28.Find(
-                release, context, contacts)
-                ?? throw new InvalidOperationException(
-                    "Repeat requires a supported source-legal movement witness.");
+                    "This occurrence does not support a second-side Repeat.");
+            var witness = RepeatWitness(release, context, contacts)
+                ?? throw new InvalidOperationException("Repeat requires a supported movement witness and retained Combat cursor.");
             witnessActionId = witness.ActionId;
             var movement = Cna1979LandSequenceV4.CreateTurn(
                 release.Position.GameTurn).Single(value =>
@@ -91,11 +83,21 @@ internal record CampaignNativeCycleControlV28(
             next.PositionId, witnessActionId);
     }
 
+    internal static bool SupportsRepeatRole(CampaignNativeReserveReleaseStateV27 release, IReadOnlyList<object>? history) =>
+        release.Position.ActorRole == LandActorRole.FirstActingSide
+        || release.Position is { ActorRole: LandActorRole.SecondActingSide, OperationStage: 1 }
+            && history?.OfType<CampaignNativeEndOfTurnV55>().LastOrDefault()?.NextGameTurn == release.Position.GameTurn;
+
+    internal static MoveElementAction? RepeatWitness(CampaignNativeReserveReleaseStateV27 release,
+        CampaignContentContext context, CampaignContactJournal contacts) =>
+        release.CycleOrdinal >= 1 && release.HasRetainedCombatRandomCursor
+            ? CampaignCycleContinuationMovementWitnessV28.Find(release, context, contacts) : null;
+
     internal static CampaignNativeCycleControlV28 Replay(
         CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context,
         CampaignContactJournal contacts,
-        ReadOnlyMemory<byte> canonicalEvent)
+        ReadOnlyMemory<byte> canonicalEvent, IReadOnlyList<object>? history = null)
     {
         var parsed = Deserialize(canonicalEvent);
         CampaignNativeCycleControlV28 expected = parsed is CampaignNativeCycleControlTimeoutV34 timeout
@@ -103,7 +105,7 @@ internal record CampaignNativeCycleControlV28(
                 timeout.ConfigurationHash, timeout.OpenedAtUnixMilliseconds,
                 timeout.DeadlineUnixMilliseconds, timeout.HighWaterUnixMilliseconds,
                 timeout.CancelledAtUnixMilliseconds, timeout.Reason)
-            : Create(release, context, contacts, parsed.Choice);
+            : Create(release, context, contacts, parsed.Choice, history);
         if (!canonicalEvent.Span.SequenceEqual(expected.SerializeCanonical()))
             throw new InvalidCampaignHistoryException(
                 "Cycle control differs from completed Reserve Release authority.");

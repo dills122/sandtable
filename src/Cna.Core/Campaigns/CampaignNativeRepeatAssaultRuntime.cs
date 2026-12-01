@@ -1,6 +1,7 @@
 using Cna.Core.Content;
 using Cna.Core.Exercises;
 using Cna.Core.Randomness;
+using Cna.Core.Rules;
 using Cna.Core.Visibility;
 
 namespace Cna.Core.Campaigns;
@@ -106,7 +107,7 @@ internal sealed class CampaignNativeRepeatAssaultRuntime
         CampaignContactJournal contactsAfterSelection,
         IReadOnlyList<object> priorHistory,
         IEnumerable<object> events,
-        CampaignCombatAmmunitionLedgerV1? ammunitionSeed = null)
+        CampaignCombatAmmunitionLedgerV1? ammunitionSeed = null, LandSequencePosition? occurrence = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         var retained = events.ToArray();
@@ -114,7 +115,7 @@ internal sealed class CampaignNativeRepeatAssaultRuntime
             throw new InvalidCampaignHistoryException(
                 "Repeated assault history exceeds its retained event bound.");
         var frame = CampaignCombatSelectionFrame.FromRepeat(initial,
-            selection, world, randomState);
+            selection, world, randomState, occurrence);
         if (selection.Choice != "select-contact-assault"
             || contactsAfterSelection.CampaignId != selection.CampaignId
             || contactsAfterSelection.AuthorityVersion != selection.StateVersion)
@@ -404,7 +405,7 @@ internal sealed class CampaignNativeRepeatAssaultRuntime
                     Selection, Successor, projection, Context)
                 : CampaignNativeReserveReleaseStateV27.InitializeAfterRepeatAssault(
                     CampaignNativeRepeatCombatDecisionV31.Deserialize(
-                        Selection.CanonicalSelection), Successor, projection, Context);
+                        Selection.CanonicalSelection), Successor, projection, Context, Selection.Occurrence);
             return;
         }
         ApplyReleaseOrControl(item);
@@ -430,7 +431,7 @@ internal sealed class CampaignNativeRepeatAssaultRuntime
         if (item is CampaignNativeCycleControlV28 control && Control is null)
         {
             Control = CampaignNativeCycleControlV28.Replay(Release!, Context,
-                Contacts, control.SerializeCanonical());
+                Contacts, control.SerializeCanonical(), PriorHistory);
             Contacts = Contacts.AdvanceNativeCycleControl(Control);
             return;
         }
