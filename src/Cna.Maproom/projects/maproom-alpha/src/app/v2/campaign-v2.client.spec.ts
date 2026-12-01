@@ -61,9 +61,22 @@ describe('CampaignV2Client', () => {
       ],
       visibleLocations: [{ locationId: 'L', label: 'Location' }],
       visibleEdges: [],
-      apparentContacts: [],
+      apparentContacts: [
+        {
+          handle: 'report',
+          apparentLocationId: 'L',
+          identification: 'presence',
+          isCurrent: true,
+          representationId: 'private',
+          strength: 42,
+        },
+      ],
     });
-    expect(await pending).toMatchObject({
+    const observation = await pending;
+    expect(observation.apparentContacts).toEqual([
+      { handle: 'report', apparentLocationId: 'L', identification: 'presence', isCurrent: true },
+    ]);
+    expect(observation).toMatchObject({
       position: { gameTurn: 2 },
       deadline: 12345,
       worldAvailable: true,

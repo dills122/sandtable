@@ -59,17 +59,16 @@ export class FixtureLayoutProvider implements LayoutProvider {
   async load(observation: ObservationView): Promise<LayoutResponse | null> {
     if (!observation.worldAvailable || observation.campaignId !== 'campaign-wells-fixture')
       return null;
-    const { wellsLayout } = await import('../hex-map/wells-fixture');
+    const { default: geography } = await import('../hex-map/wells-v2.development.json');
     const { campaignId, audience, observationRevision } = observation;
     const binding = { version: 1 as const, campaignId, audience, observationRevision };
     const turn = observation.position?.gameTurn;
     const layout: LayoutEnvelope = {
       ...binding,
-      layoutHash: '5301402b1fa8d5dfb14251c4da628fe608b5c16bf06a10fef2b3f98659162fb5',
-      gridOrientation: 'pointy-odd-row-one-based',
-      hexes: wellsLayout.hexes,
-      hexsides: wellsLayout.hexsides,
-      markers: wellsLayout.markers,
+      ...(geography as Pick<
+        LayoutEnvelope,
+        'gridOrientation' | 'layoutHash' | 'hexes' | 'hexsides' | 'markers'
+      >),
     };
     if (!turn || turn < 1 || turn > 3) return { layout };
     // Sample display facts only, not a projection of the current game or opponent.
@@ -223,6 +222,14 @@ export function projectLayout(
             : m.label,
         };
       }),
+    contacts: (observation.apparentContacts ?? [])
+      .filter((contact) => ids.has(contact.apparentLocationId))
+      .map(({ handle, apparentLocationId, identification, isCurrent }) => ({
+        hexId: apparentLocationId,
+        handle,
+        identification,
+        isCurrent,
+      })),
     units: observation.ownElements
       .filter((e) => ids.has(e.currentLocationId))
       .map((e) => ({
@@ -230,6 +237,7 @@ export function projectLayout(
         hexId: e.currentLocationId,
         side: observation.audience,
         label: e.displayLabel,
+        formationId: e.parentFormationId,
       })),
   };
 }

@@ -22,6 +22,7 @@ export interface HexUnit {
   readonly hexId: string;
   readonly side: string;
   readonly label: string;
+  readonly formationId?: string;
   readonly strength?: number;
 }
 
@@ -31,11 +32,18 @@ export interface HexLayout {
   readonly hexsides: readonly HexSide[];
   readonly markers: readonly HexMarker[];
   readonly units: readonly HexUnit[];
+  readonly contacts?: readonly {
+    readonly hexId: string;
+    readonly handle: string;
+    readonly identification: string;
+    readonly isCurrent: boolean;
+  }[];
 }
 
 export interface AllowedDestination {
   readonly hexId: string;
-  readonly cpCost: number | string;
+  readonly target?: boolean;
+  readonly cpCost?: number | string;
   readonly costBreakdown: readonly string[];
 }
 
