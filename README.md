@@ -356,8 +356,8 @@ Python 3 and curl. Ports 5087 (Host) and 4300 (Maproom) must be free. First laun
 builds both .NET projects and installs Maproom dependencies. The script starts a
 private throwaway PostgreSQL container, prepares a fresh synthetic campaign and
 redeems two seats. Open the printed URL, paste the two JSON credentials into
-the corresponding setup fields, and confirm each hand-off. Click **Find my
-decisions** to read the active seat's advertised openings. Keep credentials
+the corresponding setup fields, and confirm the first seat. Maproom finds subsequent decisions automatically
+and prompts for a hand-off when the other player has an opening. Keep credentials
 private; do not capture the terminal in a recording. Ctrl+C stops the processes
 and removes this run's database.
 

@@ -1,8 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
-import { CampaignV2Error, ObservationView, OpeningView, SeatCredential } from '../v2/types';
+import {
+  ActionOutcome,
+  CampaignV2Error,
+  ObservationView,
+  OpeningView,
+  SeatCredential,
+} from '../v2/types';
 import { LAYOUT_PROVIDER, LayoutProvider, FixtureLayoutProvider } from './layout-provider';
+import { postCombatPhases } from './forced-step';
 import { HotSeatSession } from './hot-seat.session';
 
 const cred = (audience: 'axis' | 'commonwealth'): SeatCredential => ({
@@ -24,6 +31,7 @@ const opening = (audience: 'axis' | 'commonwealth', stage: string, label: string
 
 class FakeClient {
   queries: { audience: string; stage: string }[] = [];
+  positionId = 'mock-position';
   gate: Promise<void> | undefined;
   open: Record<string, OpeningView> = {};
   submitted: string[] = [];
@@ -40,7 +48,7 @@ class FakeClient {
       position: {
         gameTurn: 1,
         operationStage: 1,
-        positionId: 'mock-position',
+        positionId: this.positionId,
         activeSide: c.audience,
       },
       worldAvailable: false,
@@ -69,7 +77,7 @@ class FakeClient {
     if (!hit) throw new CampaignV2Error('no', 409, 'unavailable');
     return hit;
   }
-  async submitAction(c: SeatCredential, o: OpeningView, ref: string) {
+  async submitAction(c: SeatCredential, o: OpeningView, ref: string): Promise<ActionOutcome> {
     await this.gate;
     this.submitted.push(`${c.audience}:${ref}`);
     return { kind: 'accepted' as const, openingRevision: o.revision, publicActionRef: ref };
@@ -93,20 +101,173 @@ describe('HotSeatSession', () => {
     session = TestBed.inject(HotSeatSession);
   });
 
+  afterEach(() => {
+    session.reset();
+    vi.useRealTimers();
+  });
+
+  function offer(stage: string, phase: string, choice: string | string[], revision = 1) {
+    const positionId = 'land.position.operation-1.first-player.' + phase;
+    const ownerOpening = {
+      ...opening('axis', stage, 'unused'),
+      visibleCut: {
+        campaignId: 'c1',
+        positionId,
+        ...(typeof choice === 'string' ? { choice } : { choices: choice }),
+      },
+      revision,
+      publicActionRefs: (Array.isArray(choice) ? choice : [choice]).map(
+        (_, i) => 'offered-' + revision + '-' + i,
+      ),
+    };
+    client.positionId = positionId;
+    client.open = { ['axis:' + stage]: ownerOpening };
+  }
+
+  it('auto-submits only the advertised ref, then stops at Reaction', async () => {
+    offer('cycle-control', 'movement-and-combat.reserve-release', ['Finish']);
+    const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, opening, ref) => {
+      offer('reaction', 'movement-and-combat.reaction', ['decline']);
+      return { kind: 'accepted', openingRevision: opening.revision, publicActionRef: ref };
+    });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0][2]).toBe('offered-1-0');
+    expect(session.openings()[0].opening.stage).toBe('reaction');
+    expect(session.advanceNotes()).toEqual(['Cycle control']);
+    session.handoffTo('commonwealth');
+    expect(session.advanceNotes()).toEqual([]);
+  });
+
+  it('keeps a singleton manual if another form is advertised but cannot be fetched', async () => {
+    offer('truck-convoy-pass', 'truck-convoy-movement', 'pass');
+    client.open['unavailable'] = opening('axis', 'combat-selection', 'attack');
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(session.openings()).toHaveLength(1);
+    expect(client.submitted).toEqual([]);
+  });
+
+  it('requires review, then discovers each new pass and submits its own revision and reference', async () => {
+    let index = 0;
+    offer('post-combat-pass', postCombatPhases[index], 'finish-without-activity');
+    const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, opening, ref) => {
+      expect(opening.revision).toBe(index + 1);
+      expect(ref).toBe('offered-' + (index + 1) + '-0');
+      index++;
+      if (index < 4)
+        offer('post-combat-pass', postCombatPhases[index], 'finish-without-activity', index + 1);
+      else offer('combat-selection', 'attack', ['attack']);
+      return { kind: 'accepted', openingRevision: opening.revision, publicActionRef: ref };
+    });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(session.canReviewPhase()).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+    await session.endPhase();
+    expect(submit).toHaveBeenCalledTimes(4);
+    expect(client.queries.map((q) => q.stage)).toEqual([
+      ...Array(4).fill('post-combat-pass'),
+      'combat-selection',
+    ]);
+  });
+
+  it.each([
+    'unexpected position',
+    'multiple choices',
+    'Reaction',
+    'competing attack',
+    'rejection',
+    'new owner',
+  ])('stops phase review on %s', async (interruption) => {
+    offer('post-combat-pass', postCombatPhases[0], 'finish-without-activity');
+    const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, opening, ref) => {
+      if (interruption === 'rejection')
+        return { kind: 'rejected', code: 'unavailable', requestId: undefined };
+      offer(
+        'post-combat-pass',
+        postCombatPhases[interruption === 'unexpected position' ? 2 : 1],
+        interruption === 'multiple choices' ? ['pass', 'act'] : 'finish-without-activity',
+        2,
+      );
+      if (interruption === 'Reaction') offer('reaction', 'reaction', ['decline']);
+      if (interruption === 'competing attack')
+        client.open['axis:combat-selection'] = { ...opening, stage: 'combat-selection' };
+      if (interruption === 'new owner')
+        client.open = { 'commonwealth:post-combat-pass': { ...opening, audience: 'commonwealth' } };
+      return { kind: 'accepted', openingRevision: opening.revision, publicActionRef: ref };
+    });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    await session.endPhase();
+    expect(submit).toHaveBeenCalledTimes(1);
+    if (interruption === 'new owner') expect(session.phase()).toBe('handoff');
+    if (interruption === 'rejection') {
+      expect(session.receipt()?.kind).toBe('rejected');
+      expect(session.openings()).toEqual([]);
+    }
+  });
+
+  it('finds Commonwealth first without loading either private view before confirmation', async () => {
+    client.open['commonwealth:reserve'] = opening('commonwealth', 'reserve', 'private');
+    await session.configure(cred('axis'), cred('commonwealth'));
+    expect(session.phase()).toBe('handoff');
+    expect(session.seat()).toBe('commonwealth');
+    expect(client.queries).toEqual([]);
+    expect(client.observations).toEqual([]);
+    expect(session.openings()).toEqual([]);
+  });
+
+  it('polls only discovery while waiting, then loads a new own opening and stops', async () => {
+    vi.useFakeTimers();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(session.searched()).toBe(true);
+    client.discoveries.length = 0;
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(client.discoveries).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(client.discoveries).toEqual(['axis', 'commonwealth']);
+    expect(client.observations).toEqual(['axis']);
+    client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'pick');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(session.openings()).toHaveLength(1);
+    expect(client.submitted).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(client.discoveries).toEqual(['axis', 'commonwealth', 'axis']);
+  });
+
+  it('clears the waiting view for an opposing opening and stops polling at the hand-off', async () => {
+    vi.useFakeTimers();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    client.open['commonwealth:reserve'] = opening('commonwealth', 'reserve', 'private');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(session.phase()).toBe('handoff');
+    expect(session.observation()).toBeNull();
+    expect(session.seat()).toBe('commonwealth');
+    expect(client.queries).toEqual([]);
+    const calls = client.discoveries.length;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(client.discoveries).toHaveLength(calls);
+    await session.reveal();
+    expect(session.openings()[0].opening.audience).toBe('commonwealth');
+  });
+
   it('starts at a neutral hand-off to Axis and reveals nothing until confirmed', async () => {
-    session.configure(cred('axis'), cred('commonwealth'));
+    await session.configure(cred('axis'), cred('commonwealth'));
     expect(session.phase()).toBe('handoff');
     expect(session.seat()).toBe('axis');
     await session.findDecisions();
     expect(client.queries).toEqual([]);
-    session.reveal();
+    await session.reveal();
     expect(session.phase()).toBe('seat');
   });
 
   it('reads current observation even for empty discovery, and wipes it on hand-off', async () => {
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     expect(session.observation()?.audience).toBe('axis');
     expect(client.observations).toEqual(['axis']);
     session.handoffTo('commonwealth');
@@ -116,12 +277,9 @@ describe('HotSeatSession', () => {
   it('discards a late observation arriving after a hand-off', async () => {
     let release!: () => void;
     client.observationGate = new Promise<void>((resolve) => (release = resolve));
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    const pending = session.findDecisions();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(client.observations).toEqual(['axis']);
+    await session.configure(cred('axis'), cred('commonwealth'));
+    const pending = session.reveal();
+    await vi.waitFor(() => expect(client.observations).toEqual(['axis']));
     session.handoffTo('commonwealth');
     release();
     await pending;
@@ -150,9 +308,8 @@ describe('HotSeatSession', () => {
         ? { ...response, layout: { ...response.layout, campaignId: observation.campaignId } }
         : null;
     };
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    const pending = session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    const pending = session.reveal();
     await loading;
     session.handoffTo('commonwealth');
     release();
@@ -164,9 +321,8 @@ describe('HotSeatSession', () => {
 
   it('refreshes observation after an accepted owner receipt', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     await session.choose(session.openings()[0], 'ref-axis-initiative-order');
     expect(client.observations).toEqual(['axis', 'axis']);
     expect(session.observation()?.audience).toBe('axis');
@@ -174,17 +330,16 @@ describe('HotSeatSession', () => {
 
   it('preserves map acceptance across rediscovery, then clears it on handoff or manual lookup', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order');
+    expect(session.receipt()?.kind).toBe('accepted');
+    expect(client.discoveries).toEqual(['axis', 'axis', 'axis']);
     await session.findDecisions();
-    await session.choose(session.openings()[0], 'ref-axis-initiative-order', true);
-    expect(session.mapReceipt()?.kind).toBe('accepted');
-    expect(client.discoveries).toEqual(['axis', 'axis']);
-    await session.findDecisions();
-    expect(session.mapReceipt()).toBeNull();
-    await session.choose(session.openings()[0], 'ref-axis-initiative-order', true);
+    expect(session.receipt()).toBeNull();
+    await session.choose(session.openings()[0], 'ref-axis-initiative-order');
     session.handoffTo('commonwealth');
-    expect(session.mapReceipt()).toBeNull();
+    expect(session.receipt()).toBeNull();
   });
 
   it('keeps opening-specific facts when the observation contract is unavailable', async () => {
@@ -192,9 +347,8 @@ describe('HotSeatSession', () => {
     client.queryObservation = async () => {
       throw new CampaignV2Error('bad observation');
     };
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     expect(session.observation()).toBeNull();
     expect(session.openings()).toHaveLength(1);
     expect(session.observationError()).toContain('Current observation unavailable');
@@ -211,11 +365,10 @@ describe('HotSeatSession', () => {
   it('uses only advertised elements of the active seat', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'act-first');
     client.open['commonwealth:movement'] = opening('commonwealth', 'movement', 'choice');
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     expect(session.openings().map((f) => f.opening.stage)).toEqual(['initiative-order']);
-    expect(client.discoveries).toEqual(['axis']);
+    expect(client.discoveries).toEqual(['axis', 'axis']);
     expect(client.queries).toEqual([{ audience: 'axis', stage: 'initiative-order' }]);
   });
 
@@ -228,9 +381,8 @@ describe('HotSeatSession', () => {
         ruleNotImplemented: true,
       },
     ];
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     expect(session.unsupported()).toEqual(['Future opening']);
     expect(client.queries).toEqual([]);
     session.handoffTo('commonwealth');
@@ -248,27 +400,24 @@ describe('HotSeatSession', () => {
       },
     ];
     client.open['axis:example'] = seatOpening;
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     expect(session.openings()[0].entry.actionStage).toBe('example-submit');
   });
 
   it('destroys the prior seat decisions, outcome and error on hand-off', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'act-first');
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     await session.choose(session.openings()[0], 'ref-axis-initiative-order');
-    expect(session.outcome()).not.toBeNull();
+    expect(session.receipt()).not.toBeNull();
     session.handoffTo('commonwealth');
     expect(session.phase()).toBe('handoff');
     expect(session.openings()).toEqual([]);
-    expect(session.outcome()).toBeNull();
+    expect(session.receipt()).toBeNull();
     expect(session.error()).toBe('');
     expect(session.searched()).toBe(false);
-    session.reveal();
-    await session.findDecisions();
+    await session.reveal();
     expect(session.openings()).toEqual([]);
     expect(client.discoveries).toContain('commonwealth');
   });
@@ -276,10 +425,9 @@ describe('HotSeatSession', () => {
   it('discards a lookup reply that lands after the hand-off', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'act-first');
     let release!: () => void;
+    await session.configure(cred('axis'), cred('commonwealth'));
     client.gate = new Promise<void>((r) => (release = r));
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    const pending = session.findDecisions();
+    const pending = session.reveal();
     session.handoffTo('commonwealth');
     release();
     await pending;
@@ -290,31 +438,50 @@ describe('HotSeatSession', () => {
 
   it('discards a submit reply that lands after the hand-off', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'act-first');
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     let release!: () => void;
     client.gate = new Promise<void>((r) => (release = r));
     const pending = session.choose(session.openings()[0], 'ref-axis-initiative-order');
     session.handoffTo('commonwealth');
     release();
     await pending;
-    expect(session.outcome()).toBeNull();
+    expect(session.receipt()).toBeNull();
   });
 
   it('cannot act while on the hand-off screen, and never as the other seat', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'act-first');
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
     const found = session.openings()[0];
     session.handoffTo('commonwealth');
     await session.choose(found, 'ref-axis-initiative-order');
     expect(client.submitted).toEqual([]);
   });
 
-  it('keeps credentials out of every public property and forgets them on reset', () => {
-    session.configure(cred('axis'), cred('commonwealth'));
+  it('stops discovery after Host rejection until manual retry', async () => {
+    vi.useFakeTimers();
+    client.open['axis:movement'] = opening('axis', 'movement', 'move');
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    client.submitAction = async () => ({
+      kind: 'rejected',
+      code: 'unavailable',
+      requestId: undefined,
+    });
+    const found = session.openings()[0];
+    await session.choose(found, found.opening.publicActionRefs[0]);
+    expect(session.receipt()).toMatchObject({ kind: 'rejected', code: 'unavailable' });
+    expect(session.openings()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(client.discoveries).toEqual(['axis', 'axis']);
+    await session.findDecisions();
+    expect(session.openings()).toHaveLength(1);
+    expect(session.receipt()).toBeNull();
+  });
+
+  it('keeps credentials out of every public property and forgets them on reset', async () => {
+    await session.configure(cred('axis'), cred('commonwealth'));
     expect(JSON.stringify(session)).not.toContain('SECRET');
     expect(Object.keys(session).join()).not.toMatch(/credential|secret/i);
     session.reset();
@@ -325,24 +492,41 @@ describe('HotSeatSession', () => {
 
   it('shows expiry only for the confirmed seat and clears state on unauthorized submission', async () => {
     client.open['axis:initiative-order'] = opening('axis', 'initiative-order', 'choice');
-    session.configure(cred('axis'), cred('commonwealth'));
+    await session.configure(cred('axis'), cred('commonwealth'));
     expect(session.seatExpiresAt()).toBeNull();
-    session.reveal();
+    await session.reveal();
     expect(session.seatExpiresAt()).toBe(1);
-    await session.findDecisions();
     client.submitAction = async () => {
       throw new CampaignV2Error('unauthorized', 401);
     };
     await session.choose(session.openings()[0], 'ref-axis-initiative-order');
     expect(session.openings()).toEqual([]);
-    expect(session.outcome()).toBeNull();
+    expect(session.receipt()).toBeNull();
     expect(session.error()).toContain('re-issue credentials');
     expect(session.observation()).toBeNull();
     session.handoffTo('commonwealth');
     expect(session.seatExpiresAt()).toBeNull();
   });
 
+  it('keeps the opposite discovery failure private and stops polling', async () => {
+    vi.useFakeTimers();
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    client.discoverOpenings = async (credential) => {
+      client.discoveries.push(credential.audience);
+      if (credential.audience === 'commonwealth') throw new CampaignV2Error('private detail');
+      return [];
+    };
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(session.error()).toContain('Could not check the other seat');
+    expect(session.error()).not.toContain('private detail');
+    const calls = client.discoveries.length;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(client.discoveries).toHaveLength(calls);
+  });
+
   it('turns a host failure into a short audience-safe error', async () => {
+    await session.configure(cred('axis'), cred('commonwealth'));
     client.discoverOpenings = async () => {
       throw new CampaignV2Error(
         'Host rejected the request (401 unauthorized).',
@@ -350,9 +534,7 @@ describe('HotSeatSession', () => {
         'unauthorized',
       );
     };
-    session.configure(cred('axis'), cred('commonwealth'));
-    session.reveal();
-    await session.findDecisions();
+    await session.reveal();
     expect(session.error()).toContain('401');
     expect(session.error()).not.toContain('SECRET');
   });

@@ -48,6 +48,14 @@
         }
       </div>
     }
+    @case ('locating') {
+      <h1 #heading tabindex="-1">Finding the first seat</h1>
+      @if (session.error()) {
+        <p role="alert">{{ session.error() }}</p>
+        <button type="button" (click)="session.findDecisions()">Retry discovery</button>
+      }
+      <button type="button" class="quiet" (click)="session.reset()">End session</button>
+    }
     @case ('handoff') {
       <section class="handoff" aria-labelledby="hs-handoff">
         <p class="fa-eyebrow">Hand-off</p>
@@ -80,26 +88,31 @@
           </p>
         }
       </header>
-      <form
-        class="find"
-        (submit)="$event.preventDefault(); session.findDecisions()"
-        [attr.aria-busy]="session.busy()"
-      >
-        <div class="actions">
-          <button type="submit" [disabled]="session.busy()">Find my decisions</button>
-        </div>
-      </form>
+      @if (
+        session.error() || session.receipt()?.kind === 'rejected' || session.unsupported().length
+      ) {
+        <button type="button" [disabled]="session.busy()" (click)="session.findDecisions()">
+          Retry discovery
+        </button>
+      }
       <div role="status" class="notice">
         @if (
           session.searched() &&
-          session.openings().length === 0 &&
-          session.unsupported().length === 0 &&
+          !session.openings().length &&
+          !session.unsupported().length &&
           !session.error()
         ) {
-          <fa-status
-            >No decision is open for the {{ label(session.seat()!) }} seat right now.</fa-status
-          >
-          <p class="fa-muted">Wait and find again, or pass the device to the other seat.</p>
+          <fa-status>
+            @if (session.observation()?.position; as position) {
+              @if (position.activeSide; as side) {
+                Waiting for {{ label(side) }}: operation stage {{ position.operationStage }}
+              } @else {
+                Waiting for next decision: operation stage {{ position.operationStage }}
+              }
+            } @else {
+              Waiting for next decision
+            }
+          </fa-status>
         }
       </div>
       <div role="alert" class="notice">
@@ -114,14 +127,17 @@
         <fa-status tone="warning">{{ session.observationError() }}</fa-status>
       }
       <div role="status" class="notice">
-        @if (session.mapReceipt(); as receipt) {
+        @if (session.advanceNotes().length) {
+          <p>Automatically completed: {{ session.advanceNotes().join(', ') }}.</p>
+        }
+        @if (session.receipt(); as receipt) {
           @if (receipt.kind === 'accepted') {
             <fa-status tone="success">Choice accepted.</fa-status>
           } @else {
             <fa-status tone="warning">
               @if (receipt.code === 'rule-not-implemented') {
-                This choice is legal under the source rules but is not built yet. Find your
-                decisions again.
+                This choice is legal under the source rules but is not built yet. Retry discovery to
+                see current choices.
               } @else {
                 This opening is no longer current. Refresh to see the current choices.
               }
@@ -184,19 +200,30 @@
             </p>
           </fa-panel>
         }
-        <div class="decision-list">
-          @for (
-            found of session.openings();
-            track found.opening.stage + ':' + found.opening.actingElementId
-          ) {
-            <mr-opening-form
-              [opening]="found.opening"
-              [heading]="found.entry.title"
-              [eyebrow]="label(found.opening.audience) + ' seat'"
-              [busy]="session.busy()"
-              [outcome]="outcomeFor(found)"
-              (chosen)="choose(found, $event)"
-            />
+        <div class="decision-list" [attr.aria-busy]="session.busy()">
+          @if (session.canReviewPhase()) {
+            <fa-panel heading="End post-combat phase">
+              <p>
+                Pass rail movement, towing, maintenance and patrol in order. Play pauses if a new
+                choice opens.
+              </p>
+              <button type="button" [disabled]="session.busy()" (click)="session.endPhase()">
+                Review and end phase
+              </button>
+            </fa-panel>
+          } @else {
+            @for (
+              found of session.openings();
+              track found.opening.stage + ':' + found.opening.actingElementId
+            ) {
+              <mr-opening-form
+                [opening]="found.opening"
+                [heading]="found.entry.title"
+                [eyebrow]="label(found.opening.audience) + ' seat'"
+                [busy]="session.busy()"
+                (chosen)="choose(found, $event)"
+              />
+            }
           }
         </div>
       </div>

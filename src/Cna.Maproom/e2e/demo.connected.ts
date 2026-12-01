@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async ({ page }) => {
+  page.setDefaultTimeout(15000);
   const path = process.env['MAPROOM_DEMO_CREDENTIAL_FILE'];
   if (!path) throw new Error('Set MAPROOM_DEMO_CREDENTIAL_FILE to fresh launcher credentials.');
   // Credentials stay in memory and never appear in a test title, trace, or video.
@@ -10,6 +11,14 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
     .split('\n')
     .map((line) => JSON.parse(line));
   expect(seats.map((seat) => seat.audience).sort()).toEqual(['axis', 'commonwealth']);
+  let accepted = 0;
+  let rejected = 0;
+  page.on('response', (response) => {
+    if (response.url().endsWith('/actions')) {
+      if (response.status() === 200) accepted++;
+      else rejected++;
+    }
+  });
   await page.goto('/hot-seat');
   const mask = await page.addStyleTag({
     content:
@@ -30,52 +39,73 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
   await page.getByRole('button', { name: 'Start session' }).click();
   await expect(page.getByRole('heading', { name: /Pass the device/ })).toBeVisible();
   await mask.evaluate((element) => element.parentNode?.removeChild(element));
-  let empty = 0,
-    accepted = 0;
+  let decisions = 0;
+  let reviews = 0;
+  let reveals = 0;
+  const first = process.env['MAPROOM_DEMO_CHOICE'] === 'first';
   const stages = new Set<number>();
   const owners = new Set<string>();
-  let turned = false;
-  await page.getByRole('button', { name: /I am the .* player/ }).click();
+  const handoff = page.getByRole('button', { name: /I am the .* player/ });
+  const ready = page.locator('.decision-list[aria-busy="false"]');
+  const forms = ready.locator('mr-opening-form');
+  const review = ready.getByRole('button', { name: 'Review and end phase' });
   for (let step = 0; step < 150; step++) {
-    const response = page.waitForResponse((r) => r.url().endsWith('/openings/open'));
-    await page.getByRole('button', { name: 'Find my decisions' }).click();
-    expect((await response).status()).toBe(200);
-    await expect(page.locator('form.find')).toHaveAttribute('aria-busy', 'false');
-    const forms = page.locator('mr-opening-form');
-    if (!(await forms.count())) {
-      expect(++empty, 'Both seats must not be empty before the checkpoint').toBeLessThan(2);
-      await expect(page.getByRole('alert')).not.toContainText(/Host rejected|Unsupported v2/);
-      await page.getByRole('button', { name: /Done: hand the device/ }).click();
-      await expect(forms).toHaveCount(0);
-      await page.getByRole('button', { name: /I am the .* player/ }).click();
+    await expect(handoff.or(review).or(forms.first()).first()).toBeVisible();
+    expect(rejected).toBe(0);
+    if (await handoff.isVisible()) {
+      const departing = page.getByRole('button', { name: await handoff.innerText(), exact: true });
+      await departing.click();
+      await expect(departing).toHaveCount(0);
+      reveals++;
       continue;
     }
-    empty = 0;
-    const opening = forms.last();
-    const text = await opening.innerText();
-    const stage = /land\.position\.operation-(\d)/.exec(text);
+    const position = await page
+      .locator('.state-summary dt')
+      .filter({ hasText: /^Position ID$/ })
+      .evaluate((term) => term.nextElementSibling?.textContent?.trim() ?? '');
+    const stage = /land\.position\.operation-(\d)/.exec(position);
     if (stage) stages.add(Number(stage[1]));
-    if (stages.has(3) && text.includes('operation-1.initiative-declaration')) turned = true;
-    if (turned && text.includes('operation-1.first-player.reserve-designation')) {
+    if (
+      (await page.getByTestId('state-turn').innerText()) === '2' &&
+      position.endsWith('operation-1.first-player.reserve-designation')
+    ) {
       expect([...stages].sort()).toEqual([1, 2, 3]);
       expect([...owners].sort()).toEqual(['Axis seat', 'Commonwealth seat']);
-      expect(accepted).toBeGreaterThan(0);
-      await expect(page.getByTestId('state-turn')).toHaveText('2');
-      await expect(opening.getByRole('radio').first()).toBeVisible();
-      console.log('Open next-turn Reserve after', accepted, 'accepted UI submissions');
-      // Hold the final open boundary on the masked demonstration video.
+      expect(accepted).toBe(first ? 68 : 60);
+      expect(reviews).toBe(6);
+      await expect(forms.last().getByRole('radio').first()).toBeVisible();
+      console.log(
+        JSON.stringify({
+          policy: first ? 'first' : 'last',
+          accepted,
+          manualDecisions: decisions,
+          phaseReviews: reviews,
+          automaticOutsideBatches: accepted - decisions - 4 * reviews,
+          seatChanges: reveals - 1,
+          manualFinds: 0,
+          playerClicksIncludingSetup: 1 + reveals + 2 * decisions + reviews,
+        }),
+      );
       await page.waitForTimeout(3000);
       return;
     }
     owners.add(await page.getByRole('heading', { name: /^(Axis|Commonwealth) seat$/ }).innerText());
-    await opening.getByRole('radio').last().check();
     const action = page.waitForResponse((r) => r.url().endsWith('/actions'));
-    await opening.getByRole('button', { name: 'Submit choice' }).click();
+    if (await review.isVisible()) {
+      await review.click();
+      reviews++;
+    } else {
+      const opening = forms.last();
+      const radios = opening.getByRole('radio');
+      await (first ? radios.first() : radios.last()).check();
+      await opening.getByRole('button', { name: 'Submit choice' }).click();
+      decisions++;
+    }
     expect((await action).status()).toBe(200);
-    await expect(opening.getByRole('status').filter({ hasText: 'Choice accepted.' })).toBeVisible();
-    accepted++;
-    // A short presentation pause lets the recorded receipt remain readable.
-    await page.waitForTimeout(350);
+    await expect(
+      handoff.or(page.getByRole('status').filter({ hasText: 'Choice accepted.' })).first(),
+    ).toBeVisible();
+    await expect(page.locator('.decision-list[aria-busy="true"]')).toHaveCount(0);
   }
   throw new Error('The synthetic checkpoint did not open within the bounded UI run.');
 });
