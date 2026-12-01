@@ -50,17 +50,34 @@ Host with disposable PostgreSQL, prepares a fresh synthetic campaign, redeems bo
 seats, and serves this route at `http://127.0.0.1:4300/hot-seat`. Paste the two
 seat credentials privately; alternatively enter a campaign ID and operator secret
 for an existing host. No credentials appear in URLs or browser storage.
-**Find my decisions** calls the read-only owner discovery endpoint, then queries
-only the advertised openings and acting elements. No unit ID guessing is required.
-An unsupported discovery is shown as a warning, not mistaken for an empty seat.
-Recheck discovery after a choice or pass the device if there is no opening for
-this seat. The generic forms are not a complete custom game interface, and
-A continuous connected Playwright run against the actual Development
-Host reached the open Turn 2 Reserve checkpoint after 60 owner submissions.
-Automatic system positions are resolved by the Host, not by the browser.
-This checks one supported synthetic path; other legal branches may still
-be unsupported. The fixture
-workspace and the v1 connected read mode remain separate from this lane.
+Maproom automatically discovers the first seat and prompts its player to take the device.
+After confirmation or acceptance, it fetches that seat's advertised openings. Consecutive
+decisions stay on screen for the same player. When only the other seat has an opening,
+the screen clears before asking that player to take the device. While waiting, Maproom
+checks read-only discovery every three seconds. Host rejection pauses advancement and
+offers a manual retry. Unsupported openings show a warning.
+
+For the Technical Preview, Maproom automatically submits a traced forced choice only when
+discovery advertises one form and its owner cut contains one matching option. Cycle Finish,
+truck convoy pass, and eligible reserve and movement completions use the ordinary owner
+submission path. Initiative, reserve release, combat selection, Reaction and competing
+forms remain player decisions. At rail movement, **Review and end phase** confirms a sequence
+of up to four post-combat passes. Maproom requests each new opening and stops on a rejection,
+seat change, or change in expected position or options. The seat sees a completion note.
+
+Two fresh connected runs reached the open Turn 2 Reserve checkpoint. Both picked the last
+open form. The first-option run kept the singleton Second reserve confirmation manual.
+Each phase review authorized four individually accepted submissions.
+
+| Selected option | Accepted submissions | Manual choices | Phase reviews | Seat changes | Find clicks | Total clicks before → after |
+| --------------- | -------------------- | -------------- | ------------- | ------------ | ----------- | --------------------------- |
+| Last            | 60                   | 19             | 6             | 8            | 0           | 210 → 54                    |
+| First           | 68                   | 23             | 6             | 5            | 0           | 225 → 59                    |
+
+Click totals include starting the session, revealing each seat, and selecting and submitting
+each manual choice. They exclude credential entry. Baseline clicks also include manual
+discovery and the outgoing player's hand-off control. Counts describe these two synthetic
+paths. Other legal branches may still be unsupported.
 
 ### Real demo verification (opt-in)
 
@@ -77,6 +94,8 @@ cd src/Cna.Maproom
 npx playwright install chromium
 MAPROOM_DEMO_CREDENTIAL_FILE=/tmp/maproom-demo-seat-credentials.jsonl npm run test:e2e:demo
 ```
+
+Set `MAPROOM_DEMO_CHOICE=first` to exercise the first-option policy on a fresh campaign.
 
 Use a new absolute path per launch. The private file is mode 0600, contains both
 fresh seat credentials, and is removed when the launcher stops. The connected

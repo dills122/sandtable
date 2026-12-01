@@ -69,3 +69,16 @@ review and confirm one alternative, submitting through existing v2 owner action
 path unchanged. Movement completion uses an offered completion ref only. Refresh
 after acceptance and invalidate obsolete selection and refs. No route finding or
 cost computation in the client.
+
+Hot-seat routing uses read-only discovery to select a player. Fetch opening details,
+observations and layouts only for the confirmed seat. After acceptance, discover again
+for the current player first. Clear the screen before changing players. While neither
+seat has an opening, poll discovery three seconds after the last lookup finishes.
+A rejected submission pauses discovery until the player retries.
+
+Automatic completion requires exactly one advertised acting element, one loaded form,
+one offered ref, and an explicitly supported stage and choice in the seat's visible cut.
+Bind the choice to the current observation position. Never infer a pass from a form title
+or a missing competitor. Post-combat phase review authorizes only rail movement, towing,
+maintenance and patrol in order for that seat, turn, operation stage and acting-player slot.
+Rediscover after each accepted owner submission and leave unexpected successors for review.
