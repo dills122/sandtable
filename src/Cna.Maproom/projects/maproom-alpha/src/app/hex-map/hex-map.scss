@@ -25,30 +25,52 @@ button:focus-visible,
   outline: 3px solid var(--color-focus, #155c81);
   outline-offset: 2px;
 }
+.legend {
+  margin-block: var(--space-sm);
+  font-size: var(--text-sm);
+}
 .legend span {
-  border-bottom: 3px solid #85734f;
-  padding-inline: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
 }
-.clear-key {
+.legend [class]::before {
+  content: '';
+  width: 1rem;
+  display: inline-block;
+  border-bottom: 3px solid;
+}
+.legend .clear-key::before,
+.legend .desert-key::before,
+.legend .destination-key::before {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1px solid #85734f;
   background: #ddd5b9;
-  color: #17272c;
 }
-.desert-key {
+.legend .desert-key::before {
   background: #f2dfb4;
-  color: #17272c;
 }
-.legend .ridge-key {
+.legend .ridge-key::before {
   border-color: #754127;
 }
-.legend .track-key {
+.legend .track-key::before {
   border-color: #476a38;
   border-bottom-style: dashed;
 }
-.legend .road-key {
+.legend .road-key::before {
   border-color: #536579;
 }
-.legend .destination-key {
-  border-color: #17684c;
+.legend .destination-key::before {
+  border: 2px solid #17684c;
+  background: #c9dfb6;
+}
+.help {
+  margin-block: var(--space-xs);
+  font-size: var(--text-sm);
+}
+.help summary {
+  cursor: pointer;
 }
 .board {
   overflow: clip;
@@ -117,6 +139,9 @@ fa-unit-counter,
 }
 .marker {
   color: #144d67;
+  background: var(--color-panel);
+  padding-inline: 0.2em;
+  border-radius: var(--radius-control);
   font-size: clamp(0.5rem, 1.2vw, 0.8rem);
   font-weight: 700;
   white-space: nowrap;
@@ -148,4 +173,24 @@ fa-unit-counter {
     padding: 0.15rem;
     font-size: 0.65rem;
   }
+}
+
+.coordinate {
+  font: 10px var(--font-body);
+  font-variant-numeric: tabular-nums;
+  fill: #3f4339;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.contact {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border: 2px dashed currentColor;
+  border-radius: 50%;
+  background: var(--color-panel);
+  color: var(--color-ink);
+  width: 1.5em;
+  text-align: center;
+  font-weight: bold;
+  pointer-events: none;
 }

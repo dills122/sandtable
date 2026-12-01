@@ -11,6 +11,17 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
     .split('\n')
     .map((line) => JSON.parse(line));
   expect(seats.map((seat) => seat.audience).sort()).toEqual(['axis', 'commonwealth']);
+  let externalRequests = 0;
+  const embeddedOrigin = process.env['MAPROOM_DEMO_BASE_URL'];
+  if (embeddedOrigin) {
+    await page.route(/^https?:/, async (route) => {
+      if (new URL(route.request().url()).origin === embeddedOrigin) await route.continue();
+      else {
+        externalRequests++;
+        await route.abort();
+      }
+    });
+  }
   let accepted = 0;
   let rejected = 0;
   page.on('response', (response) => {
@@ -24,21 +35,37 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
     content:
       'html::after { content: "Maproom · preparing private local session"; position:fixed; inset:0; background:#161d23; color:white; display:grid; place-items:center; font:24px system-ui; z-index:2147483647; pointer-events:none; } textarea,input { -webkit-text-security:disc !important; }',
   });
-  for (const seat of seats) {
-    // Browser-local assignment keeps credentials out of Playwright fill failure messages.
-    await page
-      .getByLabel(
-        seat.audience === 'axis'
-          ? 'Axis seat credential (JSON)'
-          : 'Commonwealth seat credential (JSON)',
-      )
-      .evaluate((element: HTMLTextAreaElement, value: string) => {
-        element.value = value;
-      }, JSON.stringify(seat));
+  if (process.env['MAPROOM_DEMO_BASE_URL']) {
+    await page.getByLabel('Open local seat file').setInputFiles(path);
+  } else {
+    for (const seat of seats) {
+      // Browser-local assignment keeps credentials out of Playwright fill failure messages.
+      await page
+        .getByLabel(
+          seat.audience === 'axis'
+            ? 'Axis seat credential (JSON)'
+            : 'Commonwealth seat credential (JSON)',
+        )
+        .evaluate((element: HTMLTextAreaElement, value: string) => {
+          element.value = value;
+        }, JSON.stringify(seat));
+    }
+    await page.getByRole('button', { name: 'Start session' }).click();
   }
-  await page.getByRole('button', { name: 'Start session' }).click();
   await expect(page.getByRole('heading', { name: /Pass the device/ })).toBeVisible();
   await mask.evaluate((element) => element.parentNode?.removeChild(element));
+  if (process.env['MAPROOM_DEMO_RESUME'] === '1') {
+    await page.getByRole('button', { name: /I am the .* player/ }).click();
+    await expect(page.getByTestId('state-turn')).toHaveText('2');
+    await expect(page.locator('.state-summary')).toContainText(
+      'operation-1.first-player.reserve-designation',
+    );
+    await expect(page.locator('mr-opening-form').last().getByRole('radio').first()).toBeVisible();
+    expect(externalRequests).toBe(0);
+    expect(accepted).toBe(0);
+    expect(rejected).toBe(0);
+    return;
+  }
   let decisions = 0;
   let reviews = 0;
   let reveals = 0;
@@ -71,6 +98,7 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
     ) {
       expect([...stages].sort()).toEqual([1, 2, 3]);
       expect([...owners].sort()).toEqual(['Axis seat', 'Commonwealth seat']);
+      expect(externalRequests).toBe(0);
       expect(accepted).toBe(first ? 68 : 60);
       expect(reviews).toBe(6);
       await expect(forms.last().getByRole('radio').first()).toBeVisible();

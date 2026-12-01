@@ -70,6 +70,35 @@ describe('SeatMap', () => {
     click('Confirm choice');
     expect(refs).toEqual(['two']);
   });
+  it('maps only visible explicit combat targets and confirms their original ref', () => {
+    const { fixture, element, click } = mount();
+    const opening = {
+      ...found.opening,
+      stage: 'combat-selection',
+      publicActionRefs: ['hidden', 'contact', 'wrong', 'finish'],
+      visibleCut: {
+        assaultOffers: ['C', 'B', 'B'].map((apparentLocationId, i) => ({
+          kind: 'select-contact-assault',
+          actingElementId: i === 2 ? 'other' : 'own',
+          contactHandle: 'report-' + i,
+          apparentLocationId,
+        })),
+        finishOffer: { kind: 'finish-combat-without-attack', actingElementId: 'own' },
+      },
+    };
+    fixture.componentRef.setInput('openings', [{ ...found, opening }]);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('fa-unit-counter button')!.click();
+    fixture.detectChanges();
+    const refs: string[] = [];
+    fixture.componentInstance.confirmed.subscribe(({ ref }) => refs.push(ref));
+    expect(element.querySelectorAll('.destination')).toHaveLength(1);
+    click('Target');
+    expect(element.textContent).toContain('Select contact report-1 at B');
+    expect(refs).toEqual([]);
+    click('Confirm choice');
+    expect(refs).toEqual(['contact']);
+  });
   it('clears review on a replacement opening revision', () => {
     const { fixture, element } = mount();
     element.querySelector<HTMLButtonElement>('.destination')!.click();

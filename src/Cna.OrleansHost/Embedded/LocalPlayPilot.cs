@@ -11,17 +11,21 @@ internal sealed class LocalPlayPilot : IDisposable
 {
     private readonly FileStream directoryLock;
 
-    private LocalPlayPilot(FileStream directoryLock, int siloPort)
+    private LocalPlayPilot(FileStream directoryLock, int siloPort, string directory, string secret)
     {
         this.directoryLock = directoryLock;
         SiloPort = siloPort;
+        DirectoryPath = directory;
+        OperatorSecret = secret;
     }
 
     internal int SiloPort { get; }
+    internal string DirectoryPath { get; }
+    internal string OperatorSecret { get; }
 
-    internal static LocalPlayPilot? Configure(WebApplicationBuilder builder)
+    internal static LocalPlayPilot? Configure(WebApplicationBuilder builder, bool playMaproom = false)
     {
-        if (builder.Configuration["SANDTABLE_LOCAL_PLAY"] != "1") return null;
+        if (!playMaproom && builder.Configuration["SANDTABLE_LOCAL_PLAY"] != "1") return null;
         if (!builder.Environment.IsDevelopment())
             throw new InvalidOperationException("SANDTABLE_LOCAL_PLAY requires Development hosting; v2 gates are unchanged.");
         if (!string.IsNullOrWhiteSpace(builder.Configuration["SANDTABLE_POSTGRES_HOT_CONNECTION_STRING"])
@@ -31,6 +35,7 @@ internal sealed class LocalPlayPilot : IDisposable
         if (builder.Configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
             throw new InvalidOperationException("Local play cannot be combined with configured Kestrel endpoints.");
         var directory = builder.Configuration["SANDTABLE_LOCAL_PLAY_DATA"];
+        if (playMaproom) directory = EmbeddedMaproom.PrepareDirectory(directory);
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
             throw new InvalidOperationException("Local play save directory does not exist. Create a private directory explicitly and set SANDTABLE_LOCAL_PLAY_DATA.");
         directory = Path.GetFullPath(directory);
@@ -39,7 +44,7 @@ internal sealed class LocalPlayPilot : IDisposable
                | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
             throw new InvalidOperationException("Local play save directory must be private (chmod 700).");
         var secret = builder.Configuration["CampaignJournal:OperatorSecret"];
-        if (string.IsNullOrWhiteSpace(secret))
+        if (!playMaproom && string.IsNullOrWhiteSpace(secret))
             throw new InvalidOperationException("Local play requires CampaignJournal:OperatorSecret; retain it separately for restart.");
 
         FileStream directoryLock;
@@ -56,14 +61,15 @@ internal sealed class LocalPlayPilot : IDisposable
         }
         try
         {
+            if (playMaproom) secret = EmbeddedMaproom.ReadOperatorSecret(directory);
             var journals = Directory.GetFiles(directory, "*" + CampaignDurableAuthorityJournal.CampaignFileExtension);
             if (journals.Length != 0 && !File.Exists(CampaignDurableAuthorityJournal.HostIdentityPathForDirectory(directory)))
                 throw new InvalidOperationException("Local play host identity is missing; restore the full save directory before restarting.");
             // Fail startup for unrecognized/truncated saves rather than silently skipping them in re-arm.
             foreach (var journal in journals)
                 _ = CampaignDurableAuthorityJournal.OpenExisting(journal, contentResolver: Cna1979SyntheticContentResolver.Instance);
-            builder.Services.AddEmbeddedCampaignJournal(directory, secret, TimeProvider.System, Cna1979SyntheticContentResolver.Instance);
-            if (!CampaignDurableAuthorityJournal.AuthenticateOperatorAt(directory, secret))
+            builder.Services.AddEmbeddedCampaignJournal(directory, secret!, TimeProvider.System, Cna1979SyntheticContentResolver.Instance);
+            if (!CampaignDurableAuthorityJournal.AuthenticateOperatorAt(directory, secret!))
                 throw new InvalidOperationException("Local play operator secret does not match the saved host identity.");
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.WebHost.UseSetting(WebHostDefaults.PreferHostingUrlsKey, "false");
@@ -77,7 +83,7 @@ internal sealed class LocalPlayPilot : IDisposable
             // release/bind race fails startup normally if a competing process takes the port.
             using var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
-            return new LocalPlayPilot(directoryLock, ((IPEndPoint)listener.LocalEndpoint).Port);
+            return new LocalPlayPilot(directoryLock, ((IPEndPoint)listener.LocalEndpoint).Port, directory, secret!);
         }
         catch
         {

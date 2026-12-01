@@ -79,6 +79,14 @@ each manual choice. They exclude credential entry. Baseline clicks also include 
 discovery and the outgoing player's hand-off control. Counts describe these two synthetic
 paths. Other legal branches may still be unsupported.
 
+### Embedded local play
+
+From the repository root, run `scripts/build-play.sh` once and `scripts/play.sh` to play.
+Open the printed URL, select **Open local seat file**, and choose the file named by the launcher.
+The browser reads the two credentials into the hot-seat session. The Host serves the production
+bundle and existing v2 API from the same loopback port. See [save recovery, verification and
+packaging](../../docs/work/embedded-local-play.md).
+
 ### Real demo verification (opt-in)
 
 In terminal 1, from the repository root:
@@ -124,21 +132,49 @@ as such. Missing data is never inferred from proposed choices.
 
 The T6 observation is coordinate-free: it includes visible location IDs,
 labels, topology, own-element locations and audience-safe contact summaries,
-but no stable tile coordinates. Maproom retains only the panel fields. A map
+but no stable tile coordinates. Maproom retains the display fields for the active seat. A map
 requires an audience-safe layout resource; no decorative or guessed positions
 are substituted. Regular `/hot-seat` uses the unavailable provider and remains
 read-only for geography. No Host route or hidden-state projection is changed.
 
 ### Mock Wells hot-seat (development only)
 
-`/hot-seat-wells` uses the invented fixture layout for fake campaign ID
-`campaign-wells-fixture`. It is intended for the fake Host in `e2e/hot-seat.spec.ts`,
-not for arbitrary connected campaigns. Only observed locations and own counters
-are placed. Select a counter, choose an offered destination, review its exact
-CP cost and confirm a specific ref. End my moves appears only for an offered
-completion. The mock tally/card and well holders are labelled sample data. See
-[scenario UI contract](../../docs/design/maproom-scenario-ui-contract.md) for
-the future Host exposure boundary.
+`/hot-seat-wells` uses a development fixture for the fake campaign ID
+`campaign-wells-fixture` in `e2e/hot-seat.spec.ts`. The scenario card, well
+holders and running tally are labelled sample data. End my moves appears only
+for an offered completion.
+
+The development Wells hot-seat route uses the 12-column, 13-row v2 board. Its
+committed fixture contains public terrain, ridge, track and road edges, and
+three well markers. The separate 180-cell v1 lab remains available at
+`/hex-lab`. Regenerate both from the invented packs with
+`python3 scripts/generate-wells-layout.py` from this directory.
+
+The seat observation supplies every own counter and apparent contact. A dashed
+question mark identifies contact reports, and its label distinguishes current
+from last-known information. The decision form remains available alongside the
+map. Selecting an own counter highlights explicitly offered movement, retreat
+or contact-target hexes. Reviewing a hex preserves each alternative's action ref.
+
+#### Contract gaps
+
+The Host follow-up is tracked in [issue #748](https://github.com/dills122/sandtable/issues/748).
+A seat-authorized reader can replace the `LAYOUT_PROVIDER` binding once these facts are available.
+
+- **Layout identity.** Bind `layoutVersion` and `layoutHash` to the observation's
+  `campaignId`, `audience` and `observationRevision`. The layout envelope uses
+  `version: 1` and `gridOrientation: "pointy-odd-row-one-based"`.
+- **Authorized geography.** Supply `hexes[] {id, col, row, terrain}`,
+  `hexsides[] {from, to, kind}` and `markers[] {hexId, kind, label}` for the seat.
+  The Ledge's escarpment uses `kind: "ridge"` along shared boundaries. The v2
+  pack has no distinct escarpment enum or cliff direction.
+- **Wells.** Expose authorized `tally.wells[] {hexId, holder}`, `current`,
+  completed `history[]` and nullable `endSummary` under the same binding.
+  Each row contains `turn` and both sides' `wellsHeld` and `cumulativeLosses`.
+  Core supplies the derived tally.
+- **Own strength.** The map accepts optional numeric `HexUnit.strength`.
+  The Host still needs to define the source and unit for an optional
+  `ownElements[].strength` wire field. An absent value means unknown.
 
 ## Hex map lab (development only)
 

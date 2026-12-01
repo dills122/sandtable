@@ -230,6 +230,21 @@ export function describeOpening(opening: OpeningView): OpeningDescription {
   };
 }
 
+function exactCost(entry: Record<string, JsonValue>): string | undefined {
+  const num = entry['totalCostNumerator'];
+  const den = entry['totalCostDenominator'];
+  if (
+    typeof num !== 'number' ||
+    !Number.isSafeInteger(num) ||
+    num < 0 ||
+    typeof den !== 'number' ||
+    !Number.isSafeInteger(den) ||
+    den <= 0
+  )
+    return undefined;
+  return den === 1 ? String(num) : `${num}/${den}`;
+}
+
 /** Explicit movement shape only. Generic array heuristics are not sufficient for map intent. */
 export interface MapMovementChoice extends ChoiceView {
   readonly hexId: string;
@@ -257,17 +272,8 @@ export function mapMovementChoices(opening: OpeningView): readonly MapMovementCh
       typeof entry['originLocationId'] !== 'string'
     )
       return [];
-    const num = entry['totalCostNumerator'];
-    const den = entry['totalCostDenominator'];
-    if (
-      typeof num !== 'number' ||
-      !Number.isSafeInteger(num) ||
-      num < 0 ||
-      typeof den !== 'number' ||
-      !Number.isSafeInteger(den) ||
-      den <= 0
-    )
-      return [];
+    const cost = exactCost(entry);
+    if (cost === undefined) return [];
     const choice = description.choices[index];
     const displayFacts = (facts: readonly Fact[]): string[] =>
       facts.flatMap((f) => [
@@ -280,8 +286,61 @@ export function mapMovementChoices(opening: OpeningView): readonly MapMovementCh
         ...choice,
         hexId: entry['destinationLocationId'],
         originHexId: entry['originLocationId'],
-        cost: den === 1 ? String(num) : `${num}/${den}`,
+        cost,
         costBreakdown: displayFacts(choice.details),
+      },
+    ];
+  });
+}
+
+const spatialOffers = new Map<string, readonly [string, string, string]>([
+  ['combat-selection', ['assaultOffers', 'finishOffer', 'select-contact-assault']],
+  ['repeat-combat-selection', ['assaultOffers', 'finishOffer', 'select-contact-assault']],
+  ['retreat-before-assault', ['moveOffers', 'declineOffer', 'retreat-before-assault-move']],
+  ['post-assault-retreat', ['moveOffers', 'refuseOffer', 'retreat-after-assault-move']],
+]);
+
+/** Only named spatial entries are mappable. The separate finish/decline/refuse ref stays in the form. */
+export function mapDecisionLocations(opening: OpeningView) {
+  const cut = opening.visibleCut;
+  if (!isRecord(cut)) return [];
+  const shape = spatialOffers.get(opening.stage);
+  if (!shape) return mapMovementChoices(opening).map((choice) => ({ ...choice, target: false }));
+  const [list, tail, kind] = shape;
+  const offers = cut[list];
+  const final = cut[tail];
+  if (
+    !Array.isArray(offers) ||
+    !(final === null || isRecord(final)) ||
+    new Set(opening.publicActionRefs).size !== opening.publicActionRefs.length ||
+    offers.length + Number(final !== null) !== opening.publicActionRefs.length
+  )
+    return [];
+  const target = list === 'assaultOffers';
+  return offers.flatMap((offer, i) => {
+    if (!isRecord(offer) || offer['kind'] !== kind) return [];
+    const element = offer[target ? 'actingElementId' : 'elementId'];
+    const hexId = offer[target ? 'apparentLocationId' : 'destinationLocationId'];
+    const origin = offer['originLocationId'];
+    if (
+      element !== opening.actingElementId ||
+      typeof hexId !== 'string' ||
+      (!target && typeof origin !== 'string')
+    )
+      return [];
+    const handle = offer['contactHandle'];
+    if (target && (typeof handle !== 'string' || !handle)) return [];
+    const cost = exactCost(offer);
+    if (opening.stage === 'retreat-before-assault' && cost === undefined) return [];
+    return [
+      {
+        hexId,
+        target,
+        cost,
+        originHexId: typeof origin === 'string' ? origin : undefined,
+        ref: opening.publicActionRefs[i],
+        costBreakdown: [] as string[],
+        label: target ? `Select contact ${handle} at ${hexId}` : `Retreat to ${hexId}`,
       },
     ];
   });

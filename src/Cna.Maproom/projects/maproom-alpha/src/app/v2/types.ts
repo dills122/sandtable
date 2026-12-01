@@ -96,6 +96,13 @@ export interface ObservationView {
     readonly elementId: string;
     readonly currentLocationId: string;
     readonly displayLabel: string;
+    readonly parentFormationId?: string;
+  }[];
+  readonly apparentContacts?: readonly {
+    readonly handle: string;
+    readonly apparentLocationId: string;
+    readonly identification: string;
+    readonly isCurrent: boolean;
   }[];
   readonly visibleLocations: readonly { readonly locationId: string; readonly label: string }[];
 }

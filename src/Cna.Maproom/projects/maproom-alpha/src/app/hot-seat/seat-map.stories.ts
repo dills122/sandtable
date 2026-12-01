@@ -1,13 +1,19 @@
 import { type Meta, type StoryObj } from '@storybook/angular-vite';
 import { SeatMap } from './seat-map';
-import { wellsLayout } from '../hex-map/wells-fixture';
-const unit = wellsLayout.units[0];
+import geography from '../hex-map/wells-v2.development.json';
+import { HexLayout } from '../hex-map/hex-layout';
+const unit = { id: 'foot-01', hexId: 'c02-r03', side: 'axis', label: 'Foot-01' };
+const layout: HexLayout = {
+  version: 1,
+  ...(geography as Pick<HexLayout, 'hexes' | 'hexsides' | 'markers'>),
+  units: [unit],
+};
 const meta: Meta<SeatMap> = {
   title: 'Workspace/Seat map',
   component: SeatMap,
   tags: ['autodocs'],
   args: {
-    layout: { ...wellsLayout, units: [unit] },
+    layout,
     audience: 'axis',
     openings: [
       {
