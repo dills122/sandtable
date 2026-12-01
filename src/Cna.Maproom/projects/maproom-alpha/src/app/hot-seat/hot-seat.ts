@@ -39,8 +39,7 @@ import { FoundOpening, HotSeatSession, seatLabel } from './hot-seat.session';
   styleUrl: './hot-seat.scss',
 })
 export class HotSeat {
-  protected readonly fixtureTitle: string | undefined =
-    inject(ActivatedRoute).snapshot.data['fixtureTitle'];
+  protected readonly wellsPreview = inject(ActivatedRoute).snapshot.data['wellsPreview'] === true;
   protected readonly session = inject(HotSeatSession);
   private readonly client = inject(CampaignV2Client);
   private readonly injector = inject(Injector);

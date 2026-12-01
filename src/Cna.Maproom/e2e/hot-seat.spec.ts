@@ -468,6 +468,7 @@ test('technical preview draws the full v2 board from mocked seat facts', async (
   await page.getByRole('button', { name: /I am the Axis player/ }).click();
   const map = page.getByRole('region', { name: 'Seat map', exact: true });
   await expect(map.locator('.coordinate')).toHaveCount(156);
+  await expect(map.getByText('The Ledge (escarpment as ridge)', { exact: true })).toBeVisible();
   await expect(map.locator('.ridge')).toHaveCount(40);
   await expect(map.locator('.marker')).toHaveCount(3);
   await expect(map.locator('fa-unit-counter')).toHaveCount(14);

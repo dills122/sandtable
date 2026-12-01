@@ -30,6 +30,7 @@ import {
 })
 export class HexMap {
   readonly layout = input.required<HexLayout>();
+  readonly ridgeLabel = input('Ridge');
   readonly ownSide = input.required<string>();
   readonly selectedUnitId = input<string | null>(null);
   readonly allowedDestinations = input<readonly AllowedDestination[]>([]);

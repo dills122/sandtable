@@ -150,11 +150,23 @@ or contact-target hexes. Reviewing a hex preserves each alternative's action ref
 
 #### Contract gaps
 
-The connected Host still needs a seat-authorized layout identity, feature cut,
-well holders and derived tally. Own strength is absent from the seat observation.
-The v2 pack marks the Ledge with ridge sides and supplies no separate
-escarpment feature or cliff direction. The client draws those sides on the shared hex boundary.
-Replace the `LAYOUT_PROVIDER` binding to connect a Host layout reader.
+The Host follow-up is tracked in [issue #748](https://github.com/dills122/sandtable/issues/748).
+A seat-authorized reader can replace the `LAYOUT_PROVIDER` binding once these facts are available.
+
+- **Layout identity.** Bind `layoutVersion` and `layoutHash` to the observation's
+  `campaignId`, `audience` and `observationRevision`. The layout envelope uses
+  `version: 1` and `gridOrientation: "pointy-odd-row-one-based"`.
+- **Authorized geography.** Supply `hexes[] {id, col, row, terrain}`,
+  `hexsides[] {from, to, kind}` and `markers[] {hexId, kind, label}` for the seat.
+  The Ledge's escarpment uses `kind: "ridge"` along shared boundaries. The v2
+  pack has no distinct escarpment enum or cliff direction.
+- **Wells.** Expose authorized `tally.wells[] {hexId, holder}`, `current`,
+  completed `history[]` and nullable `endSummary` under the same binding.
+  Each row contains `turn` and both sides' `wellsHeld` and `cumulativeLosses`.
+  Core supplies the derived tally.
+- **Own strength.** The map accepts optional numeric `HexUnit.strength`.
+  The Host still needs to define the source and unit for an optional
+  `ownElements[].strength` wire field. An absent value means unknown.
 
 ## Hex map lab (development only)
 

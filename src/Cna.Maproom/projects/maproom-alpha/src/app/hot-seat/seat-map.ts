@@ -30,13 +30,14 @@ interface Intent {
   template: `
     <section aria-label="Seat map">
       <header class="map-heading">
-        @if (fixtureTitle()) {
+        @if (wellsPreview()) {
           <p class="fa-eyebrow">Technical preview · Development fixture</p>
         }
-        <h2>{{ fixtureTitle() ?? 'Hex map' }}</h2>
+        <h2>{{ wellsPreview() ? 'Race to the Wells' : 'Hex map' }}</h2>
       </header>
       <mr-hex-map
         [layout]="layout()"
+        [ridgeLabel]="wellsPreview() ? 'The Ledge (escarpment as ridge)' : 'Ridge'"
         [ownSide]="audience()"
         [selectedUnitId]="selected()"
         [allowedDestinations]="destinations()"
@@ -112,7 +113,7 @@ interface Intent {
   ],
 })
 export class SeatMap {
-  readonly fixtureTitle = input<string>();
+  readonly wellsPreview = input(false);
   readonly layout = input.required<HexLayout>();
   readonly audience = input.required<Audience>();
   readonly openings = input.required<readonly FoundOpening[]>();
