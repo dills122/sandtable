@@ -1,0 +1,152 @@
+[
+  {
+    "CampaignId": "campaign-turn-boundary-gt1",
+    "Seed": 2,
+    "Prefix": 106,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:388537d05676ac8d4bca3c5969c962dc651b46e0f37bc6a7957f831e4be8ff5d",
+    "Baseline": "35ab24b54b3b7ba83d85e248515d537b761fc6ad607d9ed261279f1e086eb576",
+    "Frontier": "02df09e8805d4b049ad51be5b2137c2ee413a346775999b37a14dd6802c08a69",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "combat-selection",
+        "ActionStage": "combat-selection",
+        "ActingElementIds": [
+          "commonwealth-infantry",
+          "commonwealth-truck"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1",
+    "Seed": 3,
+    "Prefix": 106,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:4753124fd94c55a23a7790ff045e0ce6c8a26884b0620f0d4e7ccda3df955685",
+    "Baseline": "40d058ea7f0053077ed663cfd5bcd27c2f37d59c1c39f24c90e909bf0a5a8331",
+    "Frontier": "8d0a0aa1707d2db6a44cd7ef904d076f468b1f8dc08b959cbc53f8ca75e63ac4",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "combat-selection",
+        "ActionStage": "combat-selection",
+        "ActingElementIds": [
+          "axis-infantry",
+          "axis-truck"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1-reaction",
+    "Seed": 2,
+    "Prefix": 132,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:fe9ea3e7b9fc052ee23512093fe8704fe41882db13a23b21c9af0562197bccb3",
+    "Baseline": "71e1551c250642da1ff98528964bfa1676a7448f38092b35de509539368482b0",
+    "Frontier": "19b68ec1962dc7f72e6171360e38f407d4baf427ffbcfe7a6f3001edff01acd1",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "combat-selection",
+        "ActionStage": "combat-selection",
+        "ActingElementIds": [
+          "commonwealth-infantry",
+          "commonwealth-truck"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt12",
+    "Seed": 12345,
+    "Prefix": 106,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:2a571db052ce02b2c31b4ca2ad3dd95fc1efdd4f0eac45d60234ae740ada2e57",
+    "Baseline": "e675ca8fadfbc6b3e2afe2be3e10030ab2ce977ec8fa812972ff6c9bd67b3f3f",
+    "Frontier": "9e053ec11c7cef8b54eff7fd2907c789e72bf9371a8fe0aa754a7ee038b51a80",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "combat-selection",
+        "ActionStage": "combat-selection",
+        "ActingElementIds": [
+          "commonwealth-infantry",
+          "commonwealth-truck"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-successor-wells",
+    "Seed": 106,
+    "Prefix": 106,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:6b79ff6567c7ee927f1dfe9e15be0b55536bf69f5dafe94b7867b5c0a2d5c27d",
+    "Baseline": "5555a997493a5e5ef1f322245466e5e4965f39dadc852c1643152582114d8ee8",
+    "Frontier": "973203813d419583096cf14cfaa03ad95f920ab1c0a4b01b9f8c4a6a65ad5b06",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "combat-selection",
+        "ActionStage": "combat-selection",
+        "ActingElementIds": [
+          "north-rifle-01",
+          "north-rifle-02",
+          "north-rifle-03",
+          "north-rifle-04",
+          "north-rifle-05",
+          "north-rifle-06",
+          "north-rifle-07",
+          "north-rifle-08",
+          "north-rifle-09",
+          "north-rifle-10",
+          "north-rifle-11",
+          "north-rifle-12",
+          "north-rifle-13",
+          "north-rifle-14"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-successor-wells-v2",
+    "Seed": 106,
+    "Prefix": 106,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:676b79a4c531fb82f802a04b434cd2f59750aa82b60e334a32099728a4a68fa9",
+    "Baseline": "3ecb6118314ffad6e727bb67139d08a34309d307fc1fb9a2d08b311288bb6f71",
+    "Frontier": "4395a445cbae9f7e3e004f11b830e8cd3701735f3c921bc56c89a1f8871a7872",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "combat-selection",
+        "ActionStage": "combat-selection",
+        "ActingElementIds": [
+          "north-rifle-01",
+          "north-rifle-02",
+          "north-rifle-03",
+          "north-rifle-04",
+          "north-rifle-05",
+          "north-rifle-06",
+          "north-rifle-07",
+          "north-rifle-08",
+          "north-rifle-09",
+          "north-rifle-10",
+          "north-rifle-11",
+          "north-rifle-12",
+          "north-rifle-13",
+          "north-rifle-14"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  }
+]

@@ -290,12 +290,45 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                             truncateToTerminal: true);
                         TurnSuccessorViewGoldens.AssertComplete(seed, pinnedPrefixes);
                     }
+                    await AssertCompletionSelectionAccepted(session, selected.Seat);
                     TestContext.Current.TestOutputHelper?.WriteLine($"GT{initialTurn}, seed {seed}: movement accepted={moved}");
                     return;
                 }
             }
         }
         throw new InvalidOperationException("Successor movement completion not reached.");
+
+        async Task AssertCompletionSelectionAccepted(ExerciseSession frontier, CampaignSeatCredential owner)
+        {
+            var expected = TurnSuccessorViewGoldens.AssertCompletionDiscovery(frontier, request, owner.Audience);
+            var (status, discovery) = await outward.OpenForSeatResponse(owner);
+            Assert.Equal(HttpStatusCode.OK, status);
+            var offer = Assert.Single(ParseOpen(discovery));
+            Assert.Equal("combat-selection", offer.OpeningStage);
+            Assert.Equal(expected.ActionStage, offer.ActionStage);
+            Assert.Equal(expected.ActingElementIds, offer.Elements);
+            Assert.False(offer.RuleNotImplemented);
+
+            var actor = offer.Elements[0];
+            var opening = await QueryOpeningForOpenSeatTest(outward, owner, actor, offer.OpeningStage);
+            var submitted = await outward.SubmitResponse(owner, actor, offer.ActionStage, opening.Revision, opening.Refs[^1]);
+            Assert.True(submitted.Status == HttpStatusCode.OK, submitted.ToString());
+
+            // The V45 preview drains V46 before accepting the owner's V47 choice.
+            var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+            var next = PendingOracleAssertions.HistoryCount(frontier);
+            using var breakdown = JsonDocument.Parse(records[next]);
+            using var selection = JsonDocument.Parse(records[next + 1]);
+            Assert.Equal(46, breakdown.RootElement.GetProperty("contractVersion").GetInt32());
+            Assert.Equal(47, selection.RootElement.GetProperty("contractVersion").GetInt32());
+            Assert.Equal(actor, selection.RootElement.GetProperty("actingElementId").GetString());
+            var live = CampaignExercises.Reconstruct(journal.ReadVerified(request.CampaignId));
+            var cold = CampaignExercises.Reconstruct(fixture.Open(clock).ReadVerified(request.CampaignId));
+            Assert.True(live.IsVerified);
+            Assert.True(cold.IsVerified);
+            Assert.Equal(live.EventStreamHash, cold.EventStreamHash);
+            Assert.Equal(live.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
+        }
 
         ExerciseSession VerifyReplay()
         {
