@@ -87,6 +87,18 @@ internal sealed record CampaignNativeSecondBreakdownV46(
         cursor => cursor.RetainedPredecessor(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move),
         cursor => cursor.RetainedWorld(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Move));
 
+    private static readonly Slot TurnSuccessorSlot = new(
+        "Successor Turn ",
+        session => session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Event as CampaignNativeSecondMovementCompletedV45,
+        session => session.RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Breakdown) is not null,
+        session => session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Predecessor,
+        CampaignExercises.TurnStartOrders,
+        CampaignExercises.QueryTurnSuccessorSource,
+        cursor => cursor.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Predecessor,
+        cursor => cursor.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.World);
+
+    internal static CampaignNativeSecondBreakdownV46 CreateForTurnSuccessor(ExerciseSession session) => CreateCore(session, TurnSuccessorSlot);
+
     internal static CampaignNativeSecondBreakdownV46 Create(ExerciseSession session) => CreateCore(session, SecondSlot);
 
     // MTS-TASK-005/006 (2026-11-23): entered from this stage's own completed

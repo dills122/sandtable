@@ -1135,6 +1135,7 @@ public static class CampaignHostAdapter
     public static ExerciseStepResult CompleteNativeCombatNoAttack(ExerciseSession session) =>
         session.PendingCheckpoint?.Key switch
         {
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteTurnSuccessorCombatNoAttack(session),
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteStageEntryCombatNoAttack(session),
             { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.CombatSelection } => CampaignExercises.CompleteThirdStageCombatNoAttack(session),
             _ => CampaignExercises.CompleteNativeCombatNoAttack(session),
@@ -1317,6 +1318,7 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(session);
         return session.PendingCheckpoint?.Key switch
         {
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Repeat } => CampaignCombatSelectionSlot.SuccessorStageOneFirst,
             { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageOneSecond,
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoFirst,
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoSecond,
@@ -1356,14 +1358,14 @@ public static class CampaignHostAdapter
     // unrelated Combat's initial Selection timeout is never misrouted to
     // CompleteNativeRepeatCombatNoAttack.
     public static bool IsNativeRepeatCombatNoAttackPending(ExerciseSession session) =>
-        session.PendingCheckpoint is null
+        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
         && (session.CurrentPostRepeat?.Selection
             ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "finish-combat-without-attack"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
 
     public static bool IsNativeRepeatCombatSelectedAssault(ExerciseSession session) =>
-        session.PendingCheckpoint is null
+        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
         && (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "select-contact-assault"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
@@ -1933,6 +1935,9 @@ public static class CampaignHostAdapter
                 "land.position.operation-1.commonwealth-fleet.repair" => (CampaignHostAcceptedStep.NativeTurnStartFleetRepairKind, CampaignExercises.CompleteTurnStartFleetRepair(session)),
                 _ => null,
             };
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor
+            && session.CurrentHistory[^1] is CampaignNativeSecondMovementCompletedV45)
+            return (CampaignHostAcceptedStep.NativeStageEntryBreakdownKind, CampaignExercises.CompleteTurnSuccessorBreakdown(session));
         return session.PendingCheckpoint?.Key switch
         {
             { Occurrence: CheckpointOccurrence.Stage2Preamble, Mechanic: CheckpointMechanic.InitiativeDeclaration } => (CampaignHostAcceptedStep.NativeStageEntryWeatherKind, CampaignExercises.CompleteStageEntryWeather(session)),
@@ -2933,8 +2938,8 @@ public static class CampaignHostAdapter
             _ => throw new InvalidOperationException("Repeated Movement needs an owner side."),
         };
         var release = CampaignExercises.QueryNativeReserveReleaseState(session);
-        // Repeat movement is only wired for the legacy first-side occurrence.
-        if (session.PendingCheckpoint is not null)
+        // Legacy repeat or the current chronological successor repeat runtime.
+        if (session.PendingCheckpoint is not null && session.SuccessorRepeat is null)
             throw new InvalidOperationException("Repeated Movement is unavailable.");
         if ((session.CurrentPostRepeat?.Movement is not null
                 || session.CurrentPostRepeat is null
@@ -3074,8 +3079,11 @@ public static class CampaignHostAdapter
         ExerciseSession predecessor, ExerciseStepResult accepted)
     {
         ArgumentNullException.ThrowIfNull(predecessor);
-        if (!accepted.IsAccepted
-            || accepted.SuccessorSession?.CurrentRepeatBreakdown is null)
+        var successor = accepted.SuccessorSession;
+        if (!accepted.IsAccepted || (predecessor.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorRepeat
+            ? successor?.RetainedRoleEntry(CheckpointKey.TurnSuccessorRepeat) is not { Event: CampaignNativeRepeatBreakdownV30 } entry
+                || !ReferenceEquals(entry.Predecessor, predecessor)
+            : successor?.CurrentRepeatBreakdown is null))
             throw new ArgumentException("Accepted repeated Breakdown required.",
                 nameof(accepted));
         var checkpoint = CampaignExercises.QueryCheckpoint(predecessor);
@@ -4527,7 +4535,7 @@ public enum CampaignHostQueryRejectionReason { None, InvalidAudience, InvalidSta
 /// <summary>The (stage, side) occurrence a native Combat Selection belongs to.</summary>
 public enum CampaignCombatSelectionSlot
 {
-    StageOneFirst, StageOneSecond, StageTwoFirst, StageTwoSecond, StageThreeFirst, StageThreeSecond,
+    StageOneFirst, StageOneSecond, StageTwoFirst, StageTwoSecond, StageThreeFirst, StageThreeSecond, SuccessorStageOneFirst,
 }
 
 // Host-private source data. These records must never be returned from an HTTP endpoint.

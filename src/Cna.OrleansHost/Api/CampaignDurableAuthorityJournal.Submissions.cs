@@ -691,7 +691,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // without this, this first-side-only check could alias onto a
         // genuinely second-side submission and run the wrong continuation.
         if (selectionSlot is CampaignCombatSelectionSlot.StageOneFirst
-                or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst
+                or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst or CampaignCombatSelectionSlot.SuccessorStageOneFirst
             && CampaignHostAdapter.IsNativeCombatVoluntaryFinish(result.SuccessorSession!))
         {
             var noAttack = CampaignHostAdapter.CompleteNativeCombatNoAttack(result.SuccessorSession!);
@@ -750,7 +750,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // Guarded so a stale first-side "select-contact-assault" pick can
         // never alias onto a second-side submission.
         else if (selectionSlot is CampaignCombatSelectionSlot.StageOneFirst
-                or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst
+                or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst or CampaignCombatSelectionSlot.SuccessorStageOneFirst
             && CampaignHostAdapter.IsNativeCombatSelectedAssault(result.SuccessorSession!))
         {
             var barrage = CampaignHostAdapter.CompleteNativeCombatBarrage(result.SuccessorSession!);

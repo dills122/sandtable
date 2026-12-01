@@ -37,15 +37,18 @@ public sealed partial class ExerciseSession
         _ => RetainedPredecessor(key.Occurrence, key.Mechanic),
     };
 
+    internal RetainedOccurrenceEvent? RetainedRoleEntry(CheckpointKey key) =>
+        RetainedEvents.Find(OccurrenceEventAddress.ForKey(this, key));
+
     internal T? RetainedEvent<T>(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) where T : class =>
-        RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.Event as T;
+        RetainedRoleEntry(new CheckpointKey(occurrence, mechanic))?.Event as T;
 
     internal T? RetainedState<T>(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) where T : class =>
-        RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.State as T;
+        RetainedRoleEntry(new CheckpointKey(occurrence, mechanic))?.State as T;
 
     internal CampaignWorldSnapshotV6? RetainedWorld(CheckpointOccurrence occurrence, CheckpointMechanic mechanic)
     {
-        var retained = RetainedEvents.Find(new CheckpointKey(occurrence, mechanic));
+        var retained = RetainedRoleEntry(new CheckpointKey(occurrence, mechanic));
         if (mechanic == CheckpointMechanic.Move && retained?.Predecessor is { } movePredecessor)
         {
             var reaction = RetainedEvents.Find(new CheckpointKey(occurrence, CheckpointMechanic.NativeReaction));
@@ -59,26 +62,17 @@ public sealed partial class ExerciseSession
     }
 
     internal ExerciseSession? RetainedPredecessor(CheckpointOccurrence occurrence, CheckpointMechanic mechanic) =>
-        RetainedEvents.Find(new CheckpointKey(occurrence, mechanic))?.Predecessor;
+        RetainedRoleEntry(new CheckpointKey(occurrence, mechanic))?.Predecessor;
 
     internal RetainedOccurrenceEvent? RetainedTurnEvent(CheckpointKey key)
     {
         if (CurrentHistory is not { Count: > 0 }) return null;
-        var head = CurrentHistory[^1];
-        var turn = CampaignGameTurn.CurrentGameTurn(this);
-        // The stage binding remains the triggering event while the overlay advances.
-        if (key == CheckpointKey.TurnSuccessor && head is CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
-            return RetainedEvents.Find(OccurrenceEventAddress.ForTurn(CheckpointKey.TurnSuccessorReaction, head, turn)
-                with
-            {
-                Family = CheckpointKey.TurnSuccessor
-            });
-        return RetainedEvents.Find(OccurrenceEventAddress.ForTurn(key, head, turn));
+        return RetainedRoleEntry(key);
     }
 
     private ExerciseSession WithRetainedEvent(CheckpointKey key, object campaignEvent,
         CampaignContactJournal contacts, CampaignWorldSnapshotV6? world = null, object? state = null) =>
-        WithRetainedEvent(new OccurrenceEventAddress(key), campaignEvent, contacts, world, state);
+        WithRetainedEvent(OccurrenceEventAddress.ForKey(this, key, campaignEvent), campaignEvent, contacts, world, state);
 
     private ExerciseSession WithRetainedEvent(OccurrenceEventAddress address, object campaignEvent,
         CampaignContactJournal contacts, CampaignWorldSnapshotV6? world, object? state = null)

@@ -737,7 +737,34 @@ public sealed class ExerciseCheckpoint
             || runtime.Selection.Decision.ActionId != decision.Decision.ActionId)
             throw new ArgumentException("Second-side checkpoint needs an advanced second-side assault.",
                 nameof(runtime));
-        var ruleset = decision.TurnFacts.RulesetHash;
+        return ForRetainedAssault(runtime, decision.TurnFacts.RulesetHash);
+    }
+
+    internal static ExerciseCheckpoint ForSuccessorRepeat(CampaignNativePostRepeatRuntime runtime, string ruleset) =>
+        runtime.Events[^1] switch
+        {
+            CampaignNativeReserveReleaseEventV27 => new(runtime.Release.EventContractVersion, runtime.Release.CampaignId,
+                runtime.Release.StateVersion, ruleset, runtime.Release.Position.PositionId),
+            CampaignNativeCycleControlV28 control => new(control.ContractVersion, control.CampaignId,
+                control.StateVersion, ruleset, control.NextPositionId),
+            CampaignNativeRepeatMovementV29 movement => new(movement.ContractVersion, movement.CampaignId,
+                movement.StateVersion, ruleset, movement.PositionId),
+            CampaignNativeRepeatBreakdownV30 breakdown => new(breakdown.ContractVersion, breakdown.CampaignId,
+                breakdown.StateVersion, ruleset, breakdown.NextPositionId),
+            CampaignNativeRepeatCombatDecisionV31 selection => new(selection.ContractVersion, selection.CampaignId,
+                selection.StateVersion, ruleset, selection.NextPositionId),
+            CampaignNativeRepeatCombatNoAttackV32 completion => new(completion.ContractVersion, completion.CampaignId,
+                completion.StateVersion, ruleset, completion.NextPositionId),
+            CampaignNativeTruckConvoyPassV41 pass => new(pass.ContractVersion, pass.CampaignId,
+                pass.StateVersion, ruleset, pass.NextPositionId),
+            CampaignNativePostCombatPassV42 pass => new(pass.ContractVersion, pass.CampaignId,
+                pass.StateVersion, ruleset, pass.NextPositionId),
+            _ => ForRetainedAssault(runtime.ActiveAssault ?? throw new InvalidCampaignHistoryException(
+                "Successor Repeat lacks an active retained runtime."), ruleset),
+        };
+
+    private static ExerciseCheckpoint ForRetainedAssault(CampaignNativeRepeatAssaultRuntime runtime, string ruleset)
+    {
         return runtime.Events[^1] switch
         {
             CampaignNativeReserveReleaseEventV27 => new(runtime.Release!.EventContractVersion,

@@ -111,8 +111,7 @@ public sealed class TurnContinuationSentinelTests
         SessionTamper.Set(candidate, nameof(ExerciseSession.CurrentHistory), opened.CurrentHistory.Add(record));
         SessionTamper.Set(candidate, nameof(ExerciseSession.CurrentContacts), opened.CurrentContacts.AdvanceSecondReserve(record));
         SessionTamper.Set(candidate, nameof(ExerciseSession.RetainedEvents),
-            candidate.RetainedEvents.Set(OccurrenceEventAddress.ForTurn(CheckpointKey.TurnSuccessor, record,
-                CampaignGameTurn.CurrentGameTurn(candidate)), new(record, opened)));
+            candidate.RetainedEvents.Set(OccurrenceEventAddress.ForKey(candidate, CheckpointKey.TurnSuccessor, record), new(record, opened)));
         Assert.Equal(record.StateVersion, candidate.CurrentContacts.AuthorityVersion);
         var actual = CampaignExercises.QueryCheckpoint(candidate);
         Assert.True(actual.StateVersion == record.StateVersion && actual.PositionId == record.NextPositionId,

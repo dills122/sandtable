@@ -1,8 +1,11 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Cna.Core.Actions;
+using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Hosting;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.OrleansHost.Api;
 
 namespace Cna.OrleansHost.Tests;
@@ -50,6 +53,36 @@ internal static class TurnSuccessorViewGoldens
             "fe1888b82ffab100f2180badb937685dc8d3797403d7538cd0cd8e265477d7f3", "e675ca8fadfbc6b3e2afe2be3e10030ab2ce977ec8fa812972ff6c9bd67b3f3f"),
         };
 
+    private sealed record DiscoveryDelta(string CampaignId, ulong Seed, int Prefix,
+        [property: JsonConverter(typeof(JsonStringEnumConverter<CampaignActionAudience>))] CampaignActionAudience Owner,
+        string EventStreamHash, string Baseline, string Frontier, CampaignOpenSeatEntry[] OldOpen, CampaignOpenSeatEntry[] NewOpen);
+
+    private static readonly Dictionary<(string CampaignId, ulong Seed, int Prefix, CampaignActionAudience Owner), DiscoveryDelta>
+        CompletionDiscoveryDeltas = LoadDiscoveryDeltas();
+
+    private static Dictionary<(string, ulong, int, CampaignActionAudience), DiscoveryDelta> LoadDiscoveryDeltas()
+    {
+        using var data = typeof(TurnSuccessorViewGoldens).Assembly.GetManifestResourceStream(
+            typeof(TurnSuccessorViewGoldens), "SuccessorDiscoveryDeltas.json");
+        return JsonSerializer.Deserialize<DiscoveryDelta[]>(data!)!
+            .ToDictionary(row => (row.CampaignId, row.Seed, row.Prefix, row.Owner));
+    }
+
+    internal static CampaignOpenSeatEntry AssertCompletionDiscovery(ExerciseSession frontier, CampaignCreationRequest request,
+        CampaignActionAudience owner)
+    {
+        var prefix = PendingOracleAssertions.HistoryCount(frontier) - 1;
+        var delta = CompletionDiscoveryDeltas[(request.CampaignId, request.Seed, prefix, owner)];
+        Assert.Equal(45, CampaignExercises.QueryCheckpoint(frontier).ContractVersion);
+        Assert.Equal(delta.EventStreamHash, CampaignExercises.Reconstruct(frontier).EventStreamHash);
+        var discovery = CampaignDurableAuthorityJournal.DiscoverOpenForSeat(frontier, request.CampaignId, owner);
+        Assert.Empty(delta.OldOpen);
+        Assert.Equal(delta.Baseline, Hash(JsonSerializer.SerializeToUtf8Bytes(discovery with { Open = delta.OldOpen })));
+        Assert.Equal(delta.Frontier, Hash(JsonSerializer.SerializeToUtf8Bytes(discovery)));
+        Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(delta.NewOpen), JsonSerializer.SerializeToUtf8Bytes(discovery.Open));
+        return Assert.Single(delta.NewOpen);
+    }
+
     internal static void AssertPrefix(ulong seed, int prefix, ExerciseSession live, ExerciseSession cold,
         HashSet<int> seen)
     {
@@ -66,8 +99,39 @@ internal static class TurnSuccessorViewGoldens
                     CampaignExercises.QueryCheckpoint(session).CampaignId, audience);
                 Assert.Equal(audience == CampaignActionAudience.Axis ? expected.AxisObservation : expected.CommonwealthObservation,
                     Hash(JsonSerializer.SerializeToUtf8Bytes(observation)));
-                Assert.Equal(audience == CampaignActionAudience.Axis ? expected.AxisDiscovery : expected.CommonwealthDiscovery,
-                    Hash(JsonSerializer.SerializeToUtf8Bytes(discovery)));
+                var expectedDiscovery = audience == CampaignActionAudience.Axis ? expected.AxisDiscovery : expected.CommonwealthDiscovery;
+                if (CompletionDiscoveryDeltas.TryGetValue((discovery.CampaignId, seed, prefix, audience), out var delta))
+                {
+                    Assert.Equal(delta.Baseline, expectedDiscovery);
+                    expectedDiscovery = delta.Frontier;
+                }
+                Assert.Equal(expectedDiscovery, Hash(JsonSerializer.SerializeToUtf8Bytes(discovery)));
+            }
+        }
+    }
+
+    // Observation and discovery digests of archived A2-1 HTTP seed 2, prefixes 120–131.
+    internal static void AssertReactionPrefix(int prefix, ExerciseSession live, ExerciseSession cold, HashSet<int> seen)
+    {
+        if (prefix is < 120 or > 131) return;
+        Assert.True(seen.Add(prefix));
+        foreach (var session in new[] { live, cold })
+        {
+            PendingOracleAssertions.AssertArchivedReactionCut(session, prefix);
+            Check(CampaignActionAudience.Axis, prefix switch
+            {
+                120 => "591bf2cba4a1fd1e36e0b29ef032b2f136cd13f62c622333c95a0f092386edce",
+                _ when prefix % 2 == 1 && prefix < 131 => "aedfe30b5bf02b17a1c84c58e29152b80258e0ef6eb556736355a731582ceb7c",
+                _ => "029568e26ce702ec6ae4177b0cb2899db8f0e39c13cd35e21a55ce1da8437b73",
+            }, prefix == 131 ? "6bde34bbf4c9db9f0352531517edc7877a0de70a6bf65ce5bc80bea11e74be7d" : "bda98c0f7d9cfbabad063e16f11ae713cea69dae38e857a84614717436063c03");
+            Check(CampaignActionAudience.Commonwealth, prefix == 120 ? "a7a3a2612e36cec76ccc197033ce7ba8101022b3ac6aadd0db66dfdebd11d4da" : "429ad2325d890df9cebbddc1e9431414d342c2ce72704cdcb2310a66c1b548b0",
+                prefix == 131 ? "ea86e96412850518901c96b856bb07f1c9d15821d9ece2caf963aeb5b74c80a8" : "71e1551c250642da1ff98528964bfa1676a7448f38092b35de509539368482b0");
+
+            void Check(CampaignActionAudience seat, string observation, string discovery)
+            {
+                Assert.Equal(observation, Hash(JsonSerializer.SerializeToUtf8Bytes(CampaignHostObservation.Query(session, seat))));
+                Assert.Equal(discovery, Hash(JsonSerializer.SerializeToUtf8Bytes(CampaignDurableAuthorityJournal.DiscoverOpenForSeat(
+                    session, "campaign-turn-boundary-gt1-reaction", seat))));
             }
         }
     }

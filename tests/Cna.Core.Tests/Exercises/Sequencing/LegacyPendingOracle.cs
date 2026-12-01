@@ -25,9 +25,13 @@ internal static class LegacyPendingOracle
             && history[^1] is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
                 or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
         {
-            if (includeReaction && session.NativeReaction is { IsOpen: true } successorReaction)
-                return new NativeReactionPending(successorReaction.OpenPredecessor);
-            return new TurnSuccessorPending(session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.Predecessor);
+            var trigger = history.OfType<CampaignNativeSecondMoveV44>().Last();
+            var turn = trigger.ReactionWindow!.ReactingPosition.SuspendedMovementPosition.GameTurn;
+            var open = history[^1] is not CampaignNativeReactionClosedV60 { WindowAfter: null };
+            var family = includeReaction && open && history[^1] is not CampaignNativeSecondMoveV44
+                ? CheckpointKey.TurnSuccessorReaction : CheckpointKey.TurnSuccessor;
+            var predecessor = session.RetainedEvents.Find(new OccurrenceEventAddress(family, turn, trigger.PositionId))?.Predecessor;
+            return includeReaction && open ? new NativeReactionPending(predecessor) : new TurnSuccessorPending(predecessor);
         }
         // Successor-turn play: derived from the latest event, so earlier-turn retained fields cannot shadow it.
         if (session.IsTurnSuccessorHead)

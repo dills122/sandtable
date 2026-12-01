@@ -122,13 +122,22 @@ public sealed class CampaignOpenSeatCatalogTests
     [InlineData(13)]
     public void LaterTurnCatalogExposesOnlyTheSupportedOwnerPositions(int gameTurn)
     {
+        const string first = "land.position.operation-1.first-player.";
         foreach (var position in Cna1979LandSequence.CreateTurn(gameTurn))
         {
             var expected = position.PositionId switch
             {
                 "land.position.operation-1.initiative-declaration" => new[] { "stage-entry-initiative-declaration" },
-                "land.position.operation-1.first-player.reserve-designation" => new[] { "stage-entry-reserve" },
-                "land.position.operation-1.first-player.movement-and-combat.movement" => new[] { "stage-entry-movement", "stage-entry-movement-completion" },
+                first + "reserve-designation" => new[] { "stage-entry-reserve" },
+                first + "movement-and-combat.movement" => new[] { "stage-entry-movement", "stage-entry-movement-completion" },
+                first + "movement-and-combat.combat.position-determination" => new[] { "combat-selection" },
+                first + "movement-and-combat.combat.retreat-before-assault" => new[] { "retreat-before-assault" },
+                first + "movement-and-combat.combat.force-assignment" => new[] { "force-assignment" },
+                first + "movement-and-combat.combat.close-assault" => new[] { "post-assault-retreat", "custody" },
+                first + "movement-and-combat.reserve-release" => new[] { "reserve-release", "cycle-control" },
+                first + "truck-convoy-movement" => new[] { "truck-convoy-pass" },
+                first + "commonwealth-rail-movement" or first + "repair.towing" or first + "repair.maintenance" or first + "patrol"
+                    => new[] { "post-combat-pass" },
                 _ => Array.Empty<string>(),
             };
             Assert.Equal(expected, CampaignOpenSeatCatalog.StagesAt(position, false));
@@ -142,7 +151,7 @@ public sealed class CampaignOpenSeatCatalogTests
         var overlay = CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.Legacy, CheckpointMechanic.NativeReaction)];
         Assert.Equal(["reaction"], overlay.StageNames);
         foreach (var occurrence in new[] { CheckpointOccurrence.Second, CheckpointOccurrence.StageEntry,
-            CheckpointOccurrence.StageEntrySecond, CheckpointOccurrence.ThirdStage, CheckpointOccurrence.ThirdStageSecond })
+            CheckpointOccurrence.StageEntrySecond, CheckpointOccurrence.ThirdStage, CheckpointOccurrence.ThirdStageSecond, CheckpointOccurrence.TurnSuccessor })
             Assert.Same(overlay, CampaignOpenSeatCatalog.RowFor(new(occurrence, CheckpointMechanic.NativeReaction)));
         Assert.Equal(["second-movement", "second-movement-completion", "reaction"],
             CampaignOpenSeatCatalog.Rows[new CheckpointKey(CheckpointOccurrence.Second, CheckpointMechanic.Move)].StageNames);
