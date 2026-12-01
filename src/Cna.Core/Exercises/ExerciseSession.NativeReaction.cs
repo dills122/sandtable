@@ -55,18 +55,10 @@ public sealed partial class ExerciseSession
                     return null;
             }
             var occurrence = PendingFromCursor.DeriveKey(this).Occurrence;
-            var triggerAddress = occurrence == CheckpointOccurrence.TurnSuccessor
-                ? OccurrenceEventAddress.ForTurn(direct ? CheckpointKey.TurnSuccessor : CheckpointKey.TurnSuccessorReaction,
-                    last, CampaignGameTurn.CurrentGameTurn(this)) with
-                {
-                    Family = CheckpointKey.TurnSuccessor
-                }
-                : new OccurrenceEventAddress(new CheckpointKey(occurrence, CheckpointMechanic.Move));
-            var trigger = RetainedEvents.Find(triggerAddress);
-            var retained = direct ? trigger : RetainedEvents.Find(triggerAddress with
-            {
-                Family = new CheckpointKey(occurrence, CheckpointMechanic.NativeReaction),
-            });
+            var triggerKey = occurrence == CheckpointOccurrence.TurnSuccessor
+                ? CheckpointKey.TurnSuccessor : new(occurrence, CheckpointMechanic.Move);
+            var trigger = RetainedRoleEntry(triggerKey);
+            var retained = direct ? trigger : RetainedRoleEntry(new(occurrence, CheckpointMechanic.NativeReaction));
             if (trigger?.Event is not CampaignNativeSecondMoveV44 { ReactionWindow: { } openedWindow } move
                 || openedWindow.WindowId != id || retained?.World is not { } world || !Equals(retained.Event, last))
                 return null;
@@ -99,8 +91,7 @@ public sealed partial class ExerciseSession
         CampaignWorldSnapshotV6 world, CampaignContactJournal contacts)
     {
         if (slot == CheckpointOccurrence.TurnSuccessor)
-            return WithRetainedEvent(OccurrenceEventAddress.ForTurn(CheckpointKey.TurnSuccessorReaction,
-                campaignEvent, CampaignGameTurn.CurrentGameTurn(this)), campaignEvent, contacts, world);
+            return WithRetainedEvent(CheckpointKey.TurnSuccessorReaction, campaignEvent, contacts, world);
         var successor = WithRetainedEvent(new CheckpointKey(slot, CheckpointMechanic.NativeReaction), campaignEvent, contacts, world);
         switch (slot)
         {

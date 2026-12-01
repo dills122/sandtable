@@ -30,6 +30,7 @@ import {
 })
 export class HexMap {
   readonly layout = input.required<HexLayout>();
+  readonly ridgeLabel = input('Ridge');
   readonly ownSide = input.required<string>();
   readonly selectedUnitId = input<string | null>(null);
   readonly allowedDestinations = input<readonly AllowedDestination[]>([]);
@@ -51,6 +52,21 @@ export class HexMap {
       return cell ? [{ marker, cell }] : [];
     }),
   );
+  protected readonly contacts = computed(() => {
+    const groups = new Map<string, Set<string>>();
+    for (const contact of this.layout().contacts ?? []) {
+      if (!this.geometry().byId.has(contact.hexId)) continue;
+      const labels = groups.get(contact.hexId) ?? new Set<string>();
+      labels.add(
+        `${contact.isCurrent ? 'Apparent' : 'Last known'} contact ${contact.handle}, ${contact.identification}`,
+      );
+      groups.set(contact.hexId, labels);
+    }
+    return [...groups].map(([hexId, labels]) => ({
+      cell: this.geometry().byId.get(hexId)!,
+      label: [...labels].join(' · '),
+    }));
+  });
   protected readonly selection = computed(() =>
     this.units().find(
       ({ unit }) => unit.id === this.selectedUnitId() && unit.side === this.ownSide(),
@@ -71,20 +87,28 @@ export class HexMap {
   protected readonly hovered = computed(() => this.geometry().byId.get(this.hoveredId() ?? ''));
   protected readonly status = computed(() => {
     const cell = this.active();
-    if (!cell) return 'No visible hexes.';
+    return cell ? this.cellSummary(cell) : 'No visible hexes.';
+  });
+
+  protected cellSummary(cell: PlacedHex): string {
     const unit = this.units().find((entry) => entry.cell.id === cell.id)?.unit;
     const marker = this.markers().find((entry) => entry.cell.id === cell.id)?.marker;
     const destination = this.destinations().find((entry) => entry.cell.id === cell.id)?.offer;
     return [
       cell.id,
+      `column ${cell.col}, row ${cell.row}`,
       cell.terrain,
+      ...this.geometry()
+        .edges.filter((e) => e.from === cell.id || e.to === cell.id)
+        .map((e) => `${e.kind} to ${e.from === cell.id ? e.to : e.from}`),
+      this.contacts().find((entry) => entry.cell.id === cell.id)?.label,
       marker?.label,
       unit && this.unitLabel(unit),
       destination && this.destinationLabel(destination),
     ]
       .filter(Boolean)
       .join(' · ');
-  });
+  }
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('terrainCanvas');
   private readonly scene = viewChild.required<ElementRef<HTMLElement>>('scene');
   private drag: { x: number; y: number; id: number; moved: boolean } | null = null;
@@ -137,11 +161,25 @@ export class HexMap {
   }
 
   protected unitLabel(unit: HexUnit): string {
-    return `${unit.label}, ${unit.side === this.ownSide() ? 'own' : 'other visible'} unit, ${unit.hexId}${unit.strength === undefined ? '' : `, strength ${unit.strength}`}`;
+    return [
+      unit.label,
+      unit.side === this.ownSide() ? 'own unit' : 'other visible unit',
+      unit.hexId,
+      unit.label !== unit.id ? unit.id : undefined,
+      unit.formationId && `formation ${unit.formationId}`,
+      unit.strength === undefined ? undefined : `strength ${unit.strength}`,
+    ]
+      .filter(Boolean)
+      .join(', ');
   }
 
   protected destinationLabel(offer: AllowedDestination): string {
-    return `${offer.hexId}, ${offer.cpCost} CP: ${offer.costBreakdown.join('; ')}`;
+    return [offer.hexId, this.offerText(offer), ...offer.costBreakdown].join(', ');
+  }
+
+  protected offerText(offer: AllowedDestination): string {
+    if (offer.cpCost !== undefined) return `${offer.cpCost} CP`;
+    return offer.target ? 'Target' : 'Destination';
   }
 
   protected select(unit: HexUnit): void {

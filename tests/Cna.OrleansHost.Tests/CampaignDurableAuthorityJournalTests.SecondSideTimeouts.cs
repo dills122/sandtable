@@ -25,9 +25,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-selection-timeout"));
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-second-combat-no-attack"));
-        using (var timeout = LastEvent(fixture.Path, request.CampaignId, "native-combat-selection-timeout"))
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-selection-timeout"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-second-combat-no-attack"));
+        using (var timeout = fixture.LastEvent(request.CampaignId, "native-combat-selection-timeout"))
         {
             Assert.Equal(48, timeout.RootElement.GetProperty("contractVersion").GetInt32());
             Assert.Equal("second-combat-selection-timeout", timeout.RootElement.GetProperty("eventType").GetString());
@@ -49,7 +49,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         clock.Advance(TimeSpan.FromSeconds(30));
         Assert.False(fixture.Open(clock).SubmitOwnerCombatSelection(commonwealth, "commonwealth-infantry",
             opening.Revision, opening.PublicActionRefs[0]).IsAccepted);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-selection-timeout"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-selection-timeout"));
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
         Assert.Equal(SecondCombatPrefix + "reserve-release", CampaignExercises.QueryCheckpoint(cold).PositionId);
@@ -68,7 +68,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.True(fixture.Open(clock).TickRbaRound(request.CampaignId));
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-rba-cancellation"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-rba-cancellation"));
         Assert.Equal(SecondCombatPrefix + "reserve-release", CampaignExercises.QueryCheckpoint(cold).PositionId);
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
         await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "s7c-second-rba-timeout", buildersOnly: true);
@@ -88,8 +88,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.True(fixture.Open(clock).TickForceRound(request.CampaignId));
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-force-cancellation"));
-        Assert.Equal(0, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-assault-result"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-force-cancellation"));
+        Assert.Equal(0, fixture.CountAcceptedStep(request.CampaignId, "native-combat-assault-result"));
         Assert.Equal(SecondCombatPrefix + "reserve-release", CampaignExercises.QueryCheckpoint(cold).PositionId);
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
         await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "s7c-second-force-timeout", buildersOnly: true);
@@ -116,7 +116,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
         Assert.Equal(35, CampaignExercises.QueryCheckpoint(cold).ContractVersion);
-        using (var reserve = LastEvent(fixture.Path, request.CampaignId, "native-reserve-release-timeout"))
+        using (var reserve = fixture.LastEvent(request.CampaignId, "native-reserve-release-timeout"))
             Assert.Equal("commonwealth-infantry-far-north-west",
                 Assert.Single(reserve.RootElement.GetProperty("convertedElementIds").EnumerateArray()).GetString());
         // Cycle Control's timeout takes the source-backed Finish edge.
@@ -172,7 +172,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             {
                 clock.Advance(TimeSpan.FromSeconds(30));
                 Assert.True(fixture.Open(clock).TickRetreatRound(request.CampaignId));
-                Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-retreat-timeout"));
+                Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-retreat-timeout"));
             }
             else
             {
@@ -183,12 +183,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         }
         else
         {
-            Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-world-settlement"));
+            Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-world-settlement"));
             if (timeout)
             {
                 clock.Advance(TimeSpan.FromSeconds(30));
                 Assert.True(fixture.Open(clock).TickCustodyRound(request.CampaignId));
-                Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-custody-timeout"));
+                Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-custody-timeout"));
             }
             else
             {
@@ -199,7 +199,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         }
         cold = fixture.Open(clock).ReadVerified(request.CampaignId);
         Assert.True(CampaignExercises.Reconstruct(cold).IsVerified,
-            StepKinds(fixture.Path, request.CampaignId));
+            fixture.StepKinds(request.CampaignId));
         // Whatever followed, the second side reaches its own Reserve Release.
         if (CampaignExercises.QueryCheckpoint(cold).PositionId != SecondCombatPrefix + "reserve-release")
         {
@@ -210,7 +210,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.True(CampaignExercises.Reconstruct(cold).IsVerified);
         }
         Assert.Equal(SecondCombatPrefix + "reserve-release", CampaignExercises.QueryCheckpoint(cold).PositionId);
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, request.CampaignId, "native-combat-successor"));
+        Assert.Equal(1, fixture.CountAcceptedStep(request.CampaignId, "native-combat-successor"));
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
         await fixture.AssertEveryPersistedPendingPrefix(request, fixture.Open(clock).ReadVerified(request.CampaignId), "s7c-second-retreat-custody", buildersOnly: true);
     }

@@ -15,6 +15,13 @@ public sealed class PendingFromCursorShadowTests
     private static string[] Subtypes() => typeof(PendingDecision).Assembly.GetTypes()
         .Where(t => t.BaseType == typeof(PendingDecision)).Select(t => t.Name).Order(StringComparer.Ordinal).ToArray();
 
+    private static readonly string[] SuccessorOwnerStages =
+    [
+        "combat-selection", "custody", "cycle-control", "force-assignment", "post-assault-retreat",
+        "post-combat-pass", "reserve-release", "retreat-before-assault", "stage-entry-initiative-declaration",
+        "stage-entry-movement", "stage-entry-movement-completion", "stage-entry-reserve", "truck-convoy-pass",
+    ];
+
     [Fact]
     public void ShadowDerivationEqualsTheSpikeReferenceAtEveryCatalogPositionForBothSpikeLastEvents()
     {
@@ -46,13 +53,25 @@ public sealed class PendingFromCursorShadowTests
     }
 
     [Fact]
-    public void LaterTurnOwnerPositionsHaveBoundaryPendingDerivations()
+    public void LaterTurnFirstSideOpeningsRequireTheirAcceptedHeadAfterThePrelude()
     {
         var turn = Cna1979LandSequenceV4.CreateTurn(2);
         var openings = turn.Where(position => CampaignOpenSeatCatalog.StagesAt(position, false)!.Count > 0).ToArray();
-        Assert.Equal(3, openings.Length);
-        Assert.All(openings.Where(position => position.SegmentId != LandSegmentIds.Movement), position => Assert.Equal(nameof(TurnBoundaryPending),
-            PendingFromCursor.Derive(turn, position.PositionId, PendingLastEvent.CompletedPosition, false)));
+        Assert.Equal(13, openings.Length);
+        Assert.All(openings, position =>
+        {
+            Assert.Equal(1, position.OperationStage);
+            var pending = PendingFromCursor.Derive(turn, position.PositionId, PendingLastEvent.CompletedPosition, false);
+            if (position.PhaseId is LandPhaseIds.InitiativeDeclaration or LandPhaseIds.ReserveDesignation)
+                Assert.Equal(nameof(TurnBoundaryPending), pending);
+            else
+            {
+                Assert.Equal(LandActorRole.FirstActingSide, position.ActorRole);
+                Assert.Null(pending);
+            }
+        });
+        Assert.Equal(SuccessorOwnerStages,
+            openings.SelectMany(position => CampaignOpenSeatCatalog.StagesAt(position, false)!).Distinct().Order(StringComparer.Ordinal));
     }
 
     [Fact]

@@ -42,6 +42,8 @@ The successor-turn native Reaction overlay shares that chronological address wit
 uses a distinct mechanic key. The trigger retains its own World; the closing event supplies the
 resumed cut. Runner queries that cannot enumerate a valid successor opening return `UnsupportedOpening`
 instead of a generic initial-snapshot fallback.
+The successor first-side Breakdown, Selection, Assault and Repeat entries use turn-scoped mechanic keys.
+`OccurrenceEventAddress.ForKey` selects the address for both retention and lookup.
 The shared occurrence-ownership selector also supplies the Host system-command builders.
 It resolves the exact current retained role even when its runtime is finished, and retains
 the unfinished Repeat selection and constructor-owned legacy fallback only for null pending
@@ -63,6 +65,8 @@ implemented the storage and scheduling parts:
   each unit of work flushes to Postgres in one transaction. The SQLite file store remains a
   Development/test equivalence baseline and load-harness option, and is wired by the explicit
   Development-only [embedded local-play pilot](docs/work/2026-11-embedded-local-play-pilot.md).
+  The [local play launcher](docs/work/embedded-local-play.md) uses that store and one HTTP origin
+  for production Maproom assets and v2 owner requests. Seat setup runs under the save lock.
   PostgreSQL is the production journal backend.
 - Outside Development, Orleans clustering and reminders run against Postgres through AdoNet
   (PR #444), so the Host is no longer limited to a single dev machine for clustering. Development
@@ -123,8 +127,8 @@ The standalone [Cna.LoadHarness](tools/Cna.LoadHarness/README.md) exercises actu
 grains or the Development loopback HTTP surface with SQLite or Postgres. Its open-seat discovery
 uses the current Pending occurrence without changing state; optional HTTP verification reads and
 reconstructs the persisted history without grain activation or writes (#660). The current
-synthetic checkpoint spans all three stages and the next-turn prelude. A1 extends the in-process
-stop point through the successor first-side Movement completion; stage/turn identity comes from accepted history and stage CP accounting rolls
+synthetic checkpoint spans all three stages and the next-turn prelude. The in-process harness can stop at successor first-side Movement completion or at the start
+of second-side Reserve after all first-side passes. Stage and turn identity come from accepted history and stage CP accounting rolls
 forward through native Reserve V58. The [roadmap](docs/roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates)
 owns current coverage and open Reaction/executor/real-content gates. The separate
 [content-pack design](docs/work/plans/2026-11-25-content-pack-separation-design.md) describes

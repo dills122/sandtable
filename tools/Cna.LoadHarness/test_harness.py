@@ -25,6 +25,13 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn('campaigns', result.stderr)
 
+    def test_turn2_first_side_complete_requires_inprocess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_harness(pathlib.Path(tmp) / 'run', '--until', 'turn2-first-side-complete',
+                                      '--driver', 'http', '--policy', 'random-legal-full')
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('--until turn2-first-side-complete requires inproc', result.stderr)
+
     def test_race_to_the_wells_requires_full_inprocess_checkpoint_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

@@ -32,7 +32,7 @@ internal static class OccurrenceAssaultOwnership
     private static OccurrenceAssaultOwner? At(ExerciseSession session, CheckpointOccurrence occurrence)
     {
         var key = new CheckpointKey(occurrence, CheckpointMechanic.Assault);
-        return session.RetainedEvents.Find(key)?.State is CampaignNativeRepeatAssaultRuntime runtime
+        return session.RetainedRoleEntry(key)?.State is CampaignNativeRepeatAssaultRuntime runtime
             ? new(key, runtime) : null;
     }
 
@@ -42,6 +42,9 @@ internal static class OccurrenceAssaultOwnership
     {
         if (session is null)
             return null;
+        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorRepeat)
+            return session.SuccessorRepeat?.Runtime.ActiveAssault is { } active
+                ? new(CheckpointKey.TurnSuccessorRepeat, active) : null;
         if (session.PendingCheckpoint?.Key is { } key)
             return key.IsRetainedRole && key.Mechanic is CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
                 ? At(session, key.Occurrence) : null;
@@ -62,6 +65,24 @@ internal static class OccurrenceAssaultOwnership
 
     internal static OccurrenceAssaultOwner? Select(ExerciseSession session, OccurrenceAssaultSelection selection)
     {
+        if (session.PendingCheckpoint?.Key is
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor,
+                Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault or CheckpointMechanic.NoAttack or CheckpointMechanic.Repeat
+            } key)
+        {
+            var owner = key == CheckpointKey.TurnSuccessorRepeat
+                ? SelectCurrent(session) : At(session, CheckpointOccurrence.TurnSuccessor);
+            if (selection == OccurrenceAssaultSelection.ThirdStageRole || owner is not { } current)
+                return null;
+            return selection switch
+            {
+                OccurrenceAssaultSelection.ReleaseRead when current.Runtime.Release is null => null,
+                OccurrenceAssaultSelection.PostCombatRead when current.Runtime.TruckConvoyPass is null => null,
+                OccurrenceAssaultSelection.UnfinishedRepeat when current.Runtime.IsSecondSideFinish => null,
+                _ => current,
+            };
+        }
         var secondOpened = ThirdStageSecondOpened(session);
         var declared = ThirdStageDeclared(session);
         var third = At(session, secondOpened ? CheckpointOccurrence.ThirdStageSecond : CheckpointOccurrence.ThirdStage);

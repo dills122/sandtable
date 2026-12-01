@@ -17,8 +17,9 @@ internal sealed class CampaignNativePostRepeatRuntime
         CampaignNativeCycleControlV28? control,
         CampaignContactJournal contacts,
         IReadOnlyList<object> priorHistory,
-        IReadOnlyList<object> events)
+        IReadOnlyList<object> events, bool retainTail = false)
     {
+        this.retainTail = retainTail;
         Initial = initial;
         Context = context;
         RandomState = randomState;
@@ -30,6 +31,8 @@ internal sealed class CampaignNativePostRepeatRuntime
         Release = release;
         Control = control;
     }
+
+    private readonly bool retainTail;
 
     internal CampaignSnapshotV11 Initial { get; }
     internal CampaignContentContext Context { get; }
@@ -85,7 +88,7 @@ internal sealed class CampaignNativePostRepeatRuntime
         CampaignNativeCycleControlV28 control,
         CampaignContactJournal contactsAfterControl,
         IReadOnlyList<object> priorHistory,
-        IEnumerable<object> events)
+        IEnumerable<object> events, bool retainTail = false)
     {
         ArgumentNullException.ThrowIfNull(events);
         var retained = events.ToArray();
@@ -97,7 +100,7 @@ internal sealed class CampaignNativePostRepeatRuntime
                 "Later cycle lacks a completed repeated-assault control cut.");
         var runtime = new CampaignNativePostRepeatRuntime(initial, context,
             randomState, release, control, contactsAfterControl,
-            priorHistory, retained);
+            priorHistory, retained, retainTail);
         for (var index = 0; index < retained.Length; index++)
             runtime.Apply(retained[index], index);
         return runtime;
@@ -147,8 +150,30 @@ internal sealed class CampaignNativePostRepeatRuntime
             return;
         }
         if (Control.Choice == CampaignNativeCycleControlChoiceV28.Finish)
-            throw new InvalidCampaignHistoryException(
-                "Finished later cycle cannot accept another Combat event.");
+        {
+            // The chronological successor occurrence retains its own tail. Legacy later
+            // cycles still use their historical standalone tail contract.
+            if (retainTail && eventIndex > 0 && item is CampaignNativeTruckConvoyPassV41 convoy
+                && Events[eventIndex - 1] is CampaignNativeCycleControlV28)
+            {
+                var replayed = CampaignNativeTruckConvoyPassV41.Create(Release, Control, convoy.Side, Contacts.AuthorityVersion);
+                if (!replayed.SerializeCanonical().AsSpan().SequenceEqual(convoy.SerializeCanonical()))
+                    throw new InvalidCampaignHistoryException("Successor convoy differs from retained replay.");
+                Contacts = Contacts.AdvanceTruckConvoyPass(replayed);
+                return;
+            }
+            if (retainTail && eventIndex > 0 && item is CampaignNativePostCombatPassV42 pass
+                && Events[eventIndex - 1] is CampaignNativeTruckConvoyPassV41 or CampaignNativePostCombatPassV42)
+            {
+                var replayed = CampaignNativePostCombatPassV42.Create(Events[eventIndex - 1], pass.Side,
+                    Release.Position.GameTurn, Contacts.AuthorityVersion);
+                if (!replayed.SerializeCanonical().AsSpan().SequenceEqual(pass.SerializeCanonical()))
+                    throw new InvalidCampaignHistoryException("Successor post-combat pass differs from retained replay.");
+                Contacts = Contacts.AdvancePostCombatPass(replayed);
+                return;
+            }
+            throw new InvalidCampaignHistoryException("Finished later cycle cannot accept another Combat event.");
+        }
         if (Movement is null)
         {
             if (item is not CampaignNativeRepeatMovementV29 movement)

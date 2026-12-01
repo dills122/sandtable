@@ -21,8 +21,8 @@ internal static class CheckpointDispatch
                 return CheckpointKey.Invalid;
             if (!Equals(head, retainedHead) || !NativeStampBinds(session, predecessor, head))
                 return CheckpointKey.Invalid;
-            if (PayloadKey(session, key).Mechanic is CheckpointMechanic.TurnBoundary or CheckpointMechanic.TurnSuccessor
-                && !HistoryOnlyCursorBinds(predecessor, head)) return CheckpointKey.Invalid;
+            if ((PayloadKey(session, key).Mechanic is CheckpointMechanic.TurnBoundary or CheckpointMechanic.TurnSuccessor
+                || key == CheckpointKey.TurnSuccessorBreakdown) && !HistoryOnlyCursorBinds(predecessor, head)) return CheckpointKey.Invalid;
             if (head is CampaignNativeSecondMoveV44 { ReactionWindow: not null }
                 or CampaignNativeReactionMoveV59 or CampaignNativeReactionClosedV60)
             {
@@ -48,21 +48,19 @@ internal static class CheckpointDispatch
     private static (ExerciseSession? Predecessor, object? Head) RetainedBinding(ExerciseSession session, CheckpointKey key)
     {
         key = PayloadKey(session, key);
-        if (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor || key == CheckpointKey.TurnSuccessorReaction)
+        if (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor || key == CheckpointKey.TurnSuccessorReaction
+            || key == CheckpointKey.TurnSuccessorBreakdown)
         {
             var retained = session.RetainedTurnEvent(key);
             return (retained?.Predecessor, retained?.Event);
         }
-        if (key.Occurrence is CheckpointOccurrence.Second or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
-            or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond
-            or CheckpointOccurrence.Stage2Preamble or CheckpointOccurrence.Stage3Preamble
+        if (key.IsRetainedRole || key.Occurrence is CheckpointOccurrence.Stage2Preamble or CheckpointOccurrence.Stage3Preamble
             || key.Mechanic == CheckpointMechanic.NativeReaction
             || key.Mechanic == CheckpointMechanic.Move && session.CurrentHistory[^1] is CampaignNativeSecondMoveV44 { ReactionWindow: not null })
         {
-            var retained = session.RetainedEvents.Find(key);
+            var retained = session.RetainedRoleEntry(key);
             // The runtime payload and its independently retained wire head must agree.
-            if (key.Occurrence is CheckpointOccurrence.Second or CheckpointOccurrence.StageEntry or CheckpointOccurrence.StageEntrySecond
-                or CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond)
+            if (key.IsRetainedRole)
             {
                 if (key.Mechanic == CheckpointMechanic.CombatSelection
                     && (retained?.State is not CampaignNativeSecondCombatDecisionStateV47 selection
@@ -71,6 +69,10 @@ internal static class CheckpointDispatch
                 if (key.Mechanic == CheckpointMechanic.Assault
                     && (retained?.State is not CampaignNativeRepeatAssaultRuntime { Events.Count: > 0 } runtime
                         || !Equals(runtime.Events[^1], retained.Event)))
+                    return (null, null);
+                if (key.Mechanic == CheckpointMechanic.Repeat
+                    && (retained?.State is not SuccessorRepeatState { Runtime.Events.Count: > 0 } repeated
+                        || !Equals(repeated.Runtime.Events[^1], retained.Event)))
                     return (null, null);
             }
             return (retained?.Predecessor, retained?.Event);
@@ -162,6 +164,7 @@ internal static class CheckpointDispatch
             CampaignNativeSecondReserveV43 value => (value.PositionId, value.NextPositionId, !value.Completed),
             CampaignNativeSecondMoveV44 value => (value.PositionId, value.PositionId, true),
             CampaignNativeSecondMovementCompletedV45 value => (value.PositionId, value.NextPositionId, false),
+            CampaignNativeSecondBreakdownV46 value => (value.PositionId, value.NextPositionId, false),
             CampaignNativeInitiativeDeclarationV49 value => (value.PositionId, value.NextPositionId, false),
             CampaignNativeWeatherDeterminationV50 value => (value.PositionId, value.NextPositionId, false),
             CampaignNativeNoObligationOrganizationV51 value => (value.PositionId, value.NextPositionId, false),

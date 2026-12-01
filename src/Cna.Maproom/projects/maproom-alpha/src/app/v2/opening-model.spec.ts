@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeOpening, humanize } from './opening-model';
+import { describeOpening, humanize, mapDecisionLocations } from './opening-model';
 import { JsonValue, OpeningView } from './types';
 
 const view = (visibleCut: JsonValue, refs: string[]): OpeningView => ({
@@ -182,5 +182,27 @@ describe('describeOpening', () => {
   it('humanizes keys', () => {
     expect(humanize('originLocationId')).toBe('Origin location id');
     expect(humanize('act_first-now')).toBe('Act first now');
+  });
+});
+
+describe('mapDecisionLocations', () => {
+  it('keeps retreat destinations aligned to their refs and leaves the final choice in the list', () => {
+    const cut = {
+      moveOffers: [
+        {
+          kind: 'retreat-after-assault-move',
+          elementId: 'x',
+          originLocationId: 'A',
+          destinationLocationId: 'B',
+        },
+      ],
+      refuseOffer: { kind: 'refuse' },
+    };
+    const opening = { ...view(cut, ['move', 'refuse']), stage: 'post-assault-retreat' };
+    expect(mapDecisionLocations(opening)).toMatchObject([
+      { hexId: 'B', originHexId: 'A', ref: 'move', target: false, cost: undefined },
+    ]);
+    expect(mapDecisionLocations({ ...opening, publicActionRefs: ['refuse'] })).toEqual([]);
+    expect(mapDecisionLocations({ ...opening, stage: 'unknown' })).toEqual([]);
   });
 });

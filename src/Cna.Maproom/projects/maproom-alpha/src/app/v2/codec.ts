@@ -151,12 +151,27 @@ export function parseObservation(raw: unknown, credential: SeatCredential): Obse
   )
     return fail('observation world');
   if (!worldAvailable && (own.length || locations.length)) return fail('unavailable world');
+  const contacts = o['apparentContacts'] === undefined ? [] : o['apparentContacts'];
+  if (!Array.isArray(contacts) || contacts.length > 4096 || (!worldAvailable && contacts.length))
+    return fail('apparentContacts');
+  const apparentContacts = contacts.map((rawContact) => {
+    const contact = obj(rawContact, 'apparent contact');
+    if (typeof contact['isCurrent'] !== 'boolean') return fail('contact currency');
+    return {
+      handle: str(contact, 'handle'),
+      apparentLocationId: str(contact, 'apparentLocationId'),
+      identification: str(contact, 'identification'),
+      isCurrent: contact['isCurrent'],
+    };
+  });
   const ownElements = own.map((rawElement) => {
     const element = obj(rawElement, 'own element');
     return {
       elementId: str(element, 'elementId'),
       currentLocationId: str(element, 'currentLocationId'),
       displayLabel: str(element, 'displayLabel'),
+      parentFormationId:
+        element['parentFormationId'] === undefined ? undefined : str(element, 'parentFormationId'),
     };
   });
   const visibleLocations = locations.map((rawLocation) => {
@@ -176,6 +191,7 @@ export function parseObservation(raw: unknown, credential: SeatCredential): Obse
     deadline,
     worldAvailable,
     ownElements,
+    apparentContacts,
     visibleLocations,
   };
 }

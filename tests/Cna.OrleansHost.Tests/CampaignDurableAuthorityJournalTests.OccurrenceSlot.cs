@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
@@ -132,8 +133,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     public async Task StageTwoBreakdownWithoutTrustedClockClosesSelectionAndDrainsFromTheReloadedHead()
     {
         using var fixture = new JournalFixture();
-        var clock = new TrustedNowFailingClock();
-        var stage = await AdvanceToStageTwoFirstSideSelection(fixture, clock, () => clock.FailTrustedNow = true);
+        var clock = new ManualClock();
+        // A negative Unix timestamp fails the trusted round-clock check. Seat credentials
+        // issued before the switch still have a valid expiry for the HTTP submission.
+        var stage = await AdvanceToStageTwoFirstSideSelection(fixture, clock, () =>
+            clock.Advance(DateTimeOffset.FromUnixTimeMilliseconds(-1) - clock.GetUtcNow()));
         // No trusted clock at entry: the round closes as selection-unavailable inside the drain, which
         // persists the timeout, no-attack and empty Reserve Release in one call. The drain must continue
         // from the reloaded head, so nothing is left at Combat Selection and no round is armed.
@@ -142,19 +146,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.NotEqual("land.position.operation-2.first-player.movement-and-combat.combat.position-determination",
             CampaignExercises.QueryCheckpoint(session).PositionId);
         Assert.Null(stage.Journal.GetSelectionRoundDeadlineMs(stage.Request.CampaignId));
-        Assert.Equal(1, CountAcceptedStep(fixture.Path, stage.Request.CampaignId, "native-combat-selection-timeout"));
+        var events = await fixture.ReadCanonicalCheckpointEvents(stage.Request.CampaignId);
+        var timeout = Assert.Single(events.Select(bytes => JsonSerializer.Deserialize<JsonElement>(bytes)),
+            entry => entry.TryGetProperty("eventType", out var type)
+                && type.GetString() is "combat-selection-timeout" or "second-combat-selection-timeout");
+        Assert.Equal("selection-unavailable", timeout.GetProperty("reason").GetString());
         Assert.False(stage.Journal.TickSelectionRound(stage.Request.CampaignId));
-    }
-
-    // Fails only the journal's TryTrustedNow read (seat authentication still sees a clock), which is
-    // the "no trusted clock at round entry" case.
-    private sealed class TrustedNowFailingClock : TimeProvider
-    {
-        private readonly DateTimeOffset now = DateTimeOffset.Parse("2026-01-01T00:00:00Z",
-            global::System.Globalization.CultureInfo.InvariantCulture);
-        internal bool FailTrustedNow { get; set; }
-        public override DateTimeOffset GetUtcNow() =>
-            FailTrustedNow && new global::System.Diagnostics.StackTrace().ToString().Contains("TryTrustedNow")
-                ? throw new InvalidOperationException("Trusted clock unavailable.") : now;
     }
 }

@@ -1,4 +1,4 @@
-<div class="shell">
+<div class="shell" [class.with-map]="session.map()">
   @switch (session.phase()) {
     @case ('setup') {
       <header>
@@ -11,6 +11,14 @@
       </header>
       <div class="panels">
         <fa-panel heading="Paste seat credentials" eyebrow="Operator setup">
+          <label for="hs-file">Open local seat file</label>
+          <input
+            id="hs-file"
+            #seatFile
+            type="file"
+            accept=".jsonl"
+            (change)="setupFromFile(seatFile)"
+          />
           <form
             #credentialForm
             (submit)="
@@ -145,85 +153,92 @@
           }
         }
       </div>
-      @if (session.map(); as layout) {
-        <mr-seat-map
-          [layout]="layout"
-          [audience]="session.seat()!"
-          [openings]="session.openings()"
-          [busy]="session.busy()"
-          (confirmed)="confirmMap($event)"
-        />
-        @if (session.scenario(); as scenario) {
-          <mr-scenario-panel [tally]="scenario.tally" [card]="scenario.turnCard" />
-        }
-      }
-      <div class="decision-with-state">
-        @if (state(); as state) {
-          <fa-panel heading="State of play" eyebrow="Read only">
-            <dl class="state-summary">
-              <dt>Game turn</dt>
-              <dd data-testid="state-turn">{{ state.turn ?? 'Not exposed' }}</dd>
-              <dt>Operation stage</dt>
-              <dd>{{ state.operationStage ?? 'Not exposed' }}</dd>
-              <dt>Acting side</dt>
-              <dd>{{ state.actingSide ?? 'Not exposed' }}</dd>
-              <dt>Owner seat</dt>
-              <dd>{{ label(session.seat()!) }}</dd>
-              <dt>Position ID</dt>
-              <dd>{{ state.positionId ?? 'Not exposed' }}</dd>
-              @if (state.element) {
-                <dt>Opening element</dt>
-                <dd>{{ state.element }}</dd>
-              }
-              <dt>Own element locations</dt>
-              <dd>
-                @for (item of state.locations; track $index) {
-                  <div>{{ item.element }} — {{ item.location }}</div>
-                } @empty {
-                  Not exposed
-                }
-              </dd>
-              <dt>Decision deadline</dt>
-              <dd>
-                {{ state.deadlineUnixMs ? (state.deadlineUnixMs | date: 'medium') : 'Not exposed' }}
-              </dd>
-            </dl>
-            <p class="fa-muted">
-              @if (session.observation()) {
-                Current seat-filtered Host observation.
-                @if (!session.map()) {
-                  Layout unavailable; no map is shown.
-                }
-              } @else {
-                Opening-specific facts. Refresh to read current state.
-              }
-            </p>
-          </fa-panel>
-        }
-        <div class="decision-list" [attr.aria-busy]="session.busy()">
-          @if (session.canReviewPhase()) {
-            <fa-panel heading="End post-combat phase">
-              <p>
-                Pass rail movement, towing, maintenance and patrol in order. Play pauses if a new
-                choice opens.
-              </p>
-              <button type="button" [disabled]="session.busy()" (click)="session.endPhase()">
-                Review and end phase
-              </button>
-            </fa-panel>
-          } @else {
-            @for (
-              found of session.openings();
-              track found.opening.stage + ':' + found.opening.actingElementId
-            ) {
-              <mr-opening-form
-                [opening]="found.opening"
-                [heading]="found.entry.title"
-                [eyebrow]="label(found.opening.audience) + ' seat'"
-                [busy]="session.busy()"
-                (chosen)="choose(found, $event)"
-              />
+      <div class="play-area">
+        @if (session.map(); as layout) {
+          <div class="map-column">
+            <mr-seat-map
+              [layout]="layout"
+              [wellsPreview]="wellsPreview"
+              [audience]="session.seat()!"
+              [openings]="session.openings()"
+              [busy]="session.busy()"
+              (confirmed)="confirmMap($event)"
+            />
+            @if (session.scenario(); as scenario) {
+              <mr-scenario-panel [tally]="scenario.tally" [card]="scenario.turnCard" />
             }
+          </div>
+        }
+        <div class="decision-with-state">
+          <div class="decision-list" [attr.aria-busy]="session.busy()">
+            @if (session.canReviewPhase()) {
+              <fa-panel heading="End post-combat phase">
+                <p>
+                  Pass rail movement, towing, maintenance and patrol in order. Play pauses if a new
+                  choice opens.
+                </p>
+                <button type="button" [disabled]="session.busy()" (click)="session.endPhase()">
+                  Review and end phase
+                </button>
+              </fa-panel>
+            } @else {
+              @for (
+                found of session.openings();
+                track found.opening.stage + ':' + found.opening.actingElementId
+              ) {
+                <mr-opening-form
+                  [opening]="found.opening"
+                  [heading]="found.entry.title"
+                  [eyebrow]="label(found.opening.audience) + ' seat'"
+                  [busy]="session.busy()"
+                  (chosen)="choose(found, $event)"
+                />
+              }
+            }
+          </div>
+          @if (state(); as state) {
+            <fa-panel heading="State of play" eyebrow="Read only">
+              <dl class="state-summary">
+                <dt>Game turn</dt>
+                <dd data-testid="state-turn">{{ state.turn ?? 'Not exposed' }}</dd>
+                <dt>Operation stage</dt>
+                <dd>{{ state.operationStage ?? 'Not exposed' }}</dd>
+                <dt>Acting side</dt>
+                <dd>{{ state.actingSide ?? 'Not exposed' }}</dd>
+                <dt>Owner seat</dt>
+                <dd>{{ label(session.seat()!) }}</dd>
+                <dt>Position ID</dt>
+                <dd>{{ state.positionId ?? 'Not exposed' }}</dd>
+                @if (state.element) {
+                  <dt>Opening element</dt>
+                  <dd>{{ state.element }}</dd>
+                }
+                <dt>Own element locations</dt>
+                <dd>
+                  @for (item of state.locations; track $index) {
+                    <div>{{ item.element }} — {{ item.location }}</div>
+                  } @empty {
+                    Not exposed
+                  }
+                </dd>
+                <dt>Decision deadline</dt>
+                <dd>
+                  {{
+                    state.deadlineUnixMs ? (state.deadlineUnixMs | date: 'medium') : 'Not exposed'
+                  }}
+                </dd>
+              </dl>
+              <p class="fa-muted">
+                @if (session.observation()) {
+                  Current seat-filtered Host observation.
+                  @if (!session.map()) {
+                    Layout unavailable; no map is shown.
+                  }
+                } @else {
+                  Opening-specific facts. Refresh to read current state.
+                }
+              </p>
+            </fa-panel>
           }
         </div>
       </div>

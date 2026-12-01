@@ -16,6 +16,20 @@ const observation: ObservationView = {
   position: null,
   deadline: null,
   visibleLocations: [{ locationId: 'c01-r01', label: 'One' }],
+  apparentContacts: [
+    {
+      handle: 'visible-report',
+      identification: 'presence',
+      apparentLocationId: 'c01-r01',
+      isCurrent: false,
+    },
+    {
+      handle: 'outside-cut',
+      identification: 'presence',
+      apparentLocationId: 'c02-r01',
+      isCurrent: true,
+    },
+  ],
   ownElements: [
     { elementId: 'own', displayLabel: 'Own counter', currentLocationId: 'c01-r01' },
     { elementId: 'hidden', displayLabel: 'Hidden counter', currentLocationId: 'c02-r01' },
@@ -27,9 +41,17 @@ describe('seat layout', () => {
     const fixture = await new FixtureLayoutProvider().load(observation);
     const layout = validateLayout(fixture?.layout, observation);
     expect(layout).not.toBeNull();
+    expect(layout!.hexes).toHaveLength(156);
+    expect(Math.max(...layout!.hexes.map((h) => h.col))).toBe(12);
+    expect(Math.max(...layout!.hexes.map((h) => h.row))).toBe(13);
+    expect(layout!.markers.map((m) => m.hexId)).toEqual(['c02-r07', 'c06-r07', 'c10-r07']);
+    expect(layout!.hexsides.filter((e) => e.kind === 'ridge')).toHaveLength(40);
     const projected = projectLayout(layout!, observation);
     expect(projected.hexes.map((h) => h.id)).toEqual(['c01-r01']);
     expect(projected.units.map((u) => u.id)).toEqual(['own']);
+    expect(projected.contacts).toEqual([
+      { hexId: 'c01-r01', handle: 'visible-report', identification: 'presence', isCurrent: false },
+    ]);
     expect(projected.hexsides).toEqual([]);
   });
   it('rejects wrong audience, revision, campaign, enum, version, duplicate and out-of-bounds cells', async () => {

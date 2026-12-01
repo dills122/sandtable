@@ -85,7 +85,7 @@ input[type='password'] {
 }
 @media (min-width: 52rem) {
   .decision-with-state {
-    grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 2fr) minmax(13rem, 1fr);
   }
 }
 
@@ -93,4 +93,24 @@ input[type='password'] {
   min-width: 0;
   display: grid;
   gap: var(--space-md);
+}
+
+.with-map {
+  max-width: 90rem;
+}
+.map-column,
+.play-area {
+  display: grid;
+  align-content: start;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.with-map .decision-with-state {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 65rem) {
+  .with-map .play-area {
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    align-items: start;
+  }
 }

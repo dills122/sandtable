@@ -35,7 +35,7 @@ public sealed partial class ExerciseSession
         CurrentCombatForceSeals = [];
         CurrentReserveReleaseEvents = [];
         CurrentRepeatAssaultEvents = [];
-        CurrentPostRepeatEvents = [];
+        legacyPostRepeatEvents = [];
     }
 
     internal ExerciseSession(CampaignSnapshotV11 snapshot, CampaignContentContext context,
@@ -421,7 +421,7 @@ public sealed partial class ExerciseSession
                 throw new ArgumentException(
                     "Later-cycle contacts differ from retained replay.",
                     nameof(contacts));
-            CurrentPostRepeat = runtime;
+            legacyPostRepeat = runtime;
         }
         else if (CurrentRepeatAssault is
         {
@@ -444,10 +444,10 @@ public sealed partial class ExerciseSession
                 throw new ArgumentException(
                     "Later-cycle contacts differ from retained replay.",
                     nameof(contacts));
-            CurrentPostRepeat = runtime;
+            legacyPostRepeat = runtime;
         }
         CurrentPostRepeatBaseContacts = postRepeatBaseContacts;
-        CurrentPostRepeatEvents = Array.AsReadOnly(laterEvents);
+        legacyPostRepeatEvents = Array.AsReadOnly(laterEvents);
         CurrentCombatDecision = combatSelection;
         CurrentNoAttackCompletion = noAttackCompletion;
         CurrentCombatBarrage = combatBarrage;
@@ -682,7 +682,8 @@ public sealed partial class ExerciseSession
     // stale by however many later-cycle Combat results this round still
     // has ahead of it.
     internal ExerciseSession WithPostRepeatEvent(object campaignEvent,
-        CampaignContactJournal contacts) => new(CurrentSnapshot, Context,
+        CampaignContactJournal contacts) => SuccessorRepeat is not null ? WithSuccessorRepeatEvent(campaignEvent, contacts)
+        : new(CurrentSnapshot, Context,
             CurrentHistory.Add(campaignEvent), contacts, CurrentCombatDecision,
             noAttackCompletion: CurrentNoAttackCompletion,
             combatBarrage: CurrentCombatBarrage,
@@ -724,6 +725,8 @@ public sealed partial class ExerciseSession
             { Occurrence: CheckpointOccurrence.ThirdStageSecond, Mechanic: CheckpointMechanic.Assault } => WithThirdStageSecondAssaultEvent(campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.ThirdStage, Mechanic: CheckpointMechanic.Assault } => WithThirdStageAssaultEvent(campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Assault } => WithStageEntrySecondAssaultEvent(campaignEvent, contacts),
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Repeat } => WithSuccessorRepeatEvent(campaignEvent, contacts),
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Assault } => WithOccurrenceRoleAssaultEvent(CheckpointOccurrence.TurnSuccessor, campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Assault } => WithStageEntryAssaultEvent(campaignEvent, contacts),
             { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Assault } => WithSecondAssaultEvent(campaignEvent, contacts),
             _ => throw new InvalidOperationException("Unsupported assault occurrence."),
@@ -1022,8 +1025,10 @@ public sealed partial class ExerciseSession
         OccurrenceAssaultOwnership.Select(this, OccurrenceAssaultSelection.ThirdStageRole)?.Runtime;
     internal CampaignNativeRepeatAssaultRuntime? CurrentFirstRepeatAssault { get; }
     internal CampaignContactJournal? CurrentPostRepeatBaseContacts { get; }
-    internal IReadOnlyList<object> CurrentPostRepeatEvents { get; }
-    internal CampaignNativePostRepeatRuntime? CurrentPostRepeat { get; }
+    private readonly IReadOnlyList<object> legacyPostRepeatEvents = [];
+    private readonly CampaignNativePostRepeatRuntime? legacyPostRepeat;
+    internal IReadOnlyList<object> CurrentPostRepeatEvents => SuccessorRepeat?.Runtime.Events ?? legacyPostRepeatEvents;
+    internal CampaignNativePostRepeatRuntime? CurrentPostRepeat => SuccessorRepeat?.Runtime ?? legacyPostRepeat;
 
     // The six preamble mechanics share the same retained-cut successor. Their occurrence
     // remains explicit: completing a later preamble never overwrites an earlier one.
@@ -1296,64 +1301,79 @@ public sealed partial class ExerciseSession
 
     // Keep runtime-owned successors and routing separate from the event-only storage.
     internal ExerciseSession WithStageEntryCombatSelection(CampaignNativeSecondCombatDecisionStateV47 selected,
-        CampaignContactJournal contacts)
+        CampaignContactJournal contacts) => WithOccurrenceCombatSelection(CheckpointOccurrence.StageEntry, selected, contacts);
+
+    internal ExerciseSession WithTurnSuccessorCombatSelection(CampaignNativeSecondCombatDecisionStateV47 selected,
+        CampaignContactJournal contacts) => WithOccurrenceCombatSelection(CheckpointOccurrence.TurnSuccessor, selected, contacts);
+
+    private ExerciseSession WithOccurrenceCombatSelection(CheckpointOccurrence occurrence,
+        CampaignNativeSecondCombatDecisionStateV47 selected, CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (RetainedEvent<CampaignNativeSecondBreakdownV46>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Breakdown) is null
-            || RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not null
+        if (RetainedEvent<CampaignNativeSecondBreakdownV46>(occurrence, CheckpointMechanic.Breakdown) is null
+            || RetainedState<CampaignNativeSecondCombatDecisionStateV47>(occurrence, CheckpointMechanic.CombatSelection) is not null
             || selected.Decision.PriorStateVersion != CurrentContacts.AuthorityVersion
             || contacts.AuthorityVersion != selected.StateVersion)
             throw new InvalidOperationException("Stage Entry Combat selection must advance its retained cut once.");
-        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection),
+        var successor = WithRetainedEvent(new CheckpointKey(occurrence, CheckpointMechanic.CombatSelection),
             selected.Decision, contacts, state: selected);
         var runtime = CampaignNativeRepeatAssaultRuntime.ReplaySecond(
             SecondAssaultFrame(selected, CurrentSnapshot, CurrentHistory), Context, contacts,
             successor.CurrentHistory, []);
-        successor.RetainedEvents = successor.RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
+        successor.RetainedEvents = successor.RetainedEvents.Set(OccurrenceEventAddress.ForKey(this, new(occurrence, CheckpointMechanic.Assault)),
             new(null, null, State: runtime));
         return successor;
     }
 
     internal ExerciseSession WithStageEntryAssaultEvent(object campaignEvent,
+        CampaignContactJournal contacts) => WithOccurrenceRoleAssaultEvent(CheckpointOccurrence.StageEntry, campaignEvent, contacts);
+
+    private ExerciseSession WithOccurrenceRoleAssaultEvent(CheckpointOccurrence occurrence, object campaignEvent,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(campaignEvent);
         ArgumentNullException.ThrowIfNull(contacts);
-        var runtime = RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)!.Advance(campaignEvent);
+        var runtime = RetainedState<CampaignNativeRepeatAssaultRuntime>(occurrence, CheckpointMechanic.Assault)!.Advance(campaignEvent);
         if (runtime.Contacts.AuthorityVersion != contacts.AuthorityVersion
             || runtime.Contacts.Records.Count != contacts.Records.Count
             || runtime.Contacts.Records.Zip(contacts.Records)
                 .Any(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)))
             throw new InvalidOperationException(
                 "Stage Entry assault step differs from its retained replay.");
-        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
+        var successor = WithRetainedEvent(new CheckpointKey(occurrence, CheckpointMechanic.Assault),
             campaignEvent, contacts, state: runtime);
         if (campaignEvent is CampaignNativeCombatSettlementV24)
             successor.CurrentAmmunitionLedger = CurrentAmmunitionLedger is { } seed
                 ? CampaignCombatAmmunitionLedgerV1.FromAcceptedEvents(seed, new object[] { runtime.Result! })
                 : CampaignCombatAmmunitionLedgerV1.FromAcceptedEvents(Context, CurrentHistory);
+        if (occurrence == CheckpointOccurrence.TurnSuccessor
+            && campaignEvent is CampaignNativeCycleControlV28 { Choice: CampaignNativeCycleControlChoiceV28.Repeat } control)
+            successor.InitializeSuccessorRepeat(runtime.Release!, control);
         return successor;
     }
 
     internal ExerciseSession WithStageEntryNoAttack(CampaignNativeCombatNoAttackCompletionV13 completion,
+        CampaignContactJournal contacts) => WithOccurrenceNoAttack(CheckpointOccurrence.StageEntry, completion, contacts);
+
+    internal ExerciseSession WithOccurrenceNoAttack(CheckpointOccurrence occurrence, CampaignNativeCombatNoAttackCompletionV13 completion,
         CampaignContactJournal contacts)
     {
         ArgumentNullException.ThrowIfNull(completion);
         ArgumentNullException.ThrowIfNull(contacts);
-        if (RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.StageEntry, CheckpointMechanic.CombatSelection) is not { } selected
-            || RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack) is not null
+        if (RetainedState<CampaignNativeSecondCombatDecisionStateV47>(occurrence, CheckpointMechanic.CombatSelection) is not { } selected
+            || RetainedEvent<CampaignNativeCombatNoAttackCompletionV13>(occurrence, CheckpointMechanic.NoAttack) is not null
             || completion.PriorStateVersion != selected.StateVersion
             || contacts.AuthorityVersion != completion.StateVersion)
             throw new InvalidOperationException("Stage Entry no-attack completion must advance its retained cut once.");
-        var runtime = (RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault)
+        var runtime = (RetainedState<CampaignNativeRepeatAssaultRuntime>(occurrence, CheckpointMechanic.Assault)
             ?? throw new InvalidOperationException("Stage Entry no-attack completion lacks its stage chain."))
             .Advance(completion);
         if (runtime.Contacts.AuthorityVersion != contacts.AuthorityVersion)
             throw new InvalidOperationException("Stage Entry no-attack completion differs from its retained replay.");
-        var successor = WithRetainedEvent(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.NoAttack),
+        var successor = WithRetainedEvent(new CheckpointKey(occurrence, CheckpointMechanic.NoAttack),
             completion, contacts);
-        successor.RetainedEvents = successor.RetainedEvents.Set(new CheckpointKey(CheckpointOccurrence.StageEntry, CheckpointMechanic.Assault),
+        successor.RetainedEvents = successor.RetainedEvents.Set(OccurrenceEventAddress.ForKey(this, new(occurrence, CheckpointMechanic.Assault)),
             new(completion, this, State: runtime));
         return successor;
     }
@@ -1445,6 +1465,13 @@ public sealed partial class ExerciseSession
                 || campaignEvent is not (CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44 or CampaignNativeSecondMovementCompletedV45))
                 throw new InvalidOperationException("Successor-turn event must advance the current cut after a rollover.");
         }
+        else if (key == CheckpointKey.TurnSuccessorBreakdown)
+        {
+            if (!IsTurnSuccessorHead || CurrentHistory[^1] is not CampaignNativeSecondMovementCompletedV45
+                || campaignEvent is not CampaignNativeSecondBreakdownV46
+                || contacts.AuthorityVersion != CurrentContacts.AuthorityVersion + 1)
+                throw new InvalidOperationException("Successor Breakdown must advance its movement completion.");
+        }
         else if (key == CheckpointKey.TurnBoundary)
         {
             var info = CampaignGameTurn.BoundaryInfo(campaignEvent);
@@ -1453,8 +1480,7 @@ public sealed partial class ExerciseSession
                 throw new InvalidOperationException("Turn boundary event must bind the current cut.");
         }
         else throw new ArgumentException("Unsupported turn event key.", nameof(key));
-        return WithRetainedEvent(OccurrenceEventAddress.ForTurn(key, campaignEvent, CampaignGameTurn.CurrentGameTurn(this)),
-            campaignEvent, contacts, world);
+        return WithRetainedEvent(key, campaignEvent, contacts, world);
     }
 
     private static PendingDecision? ComputePending(CheckpointBinding? pending)

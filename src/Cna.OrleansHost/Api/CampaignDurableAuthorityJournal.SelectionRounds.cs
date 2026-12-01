@@ -246,7 +246,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // a bare "is CurrentRepeatCombatSelection non-null somewhere in
         // session history" read -- see IsNativeRepeatCombatNoAttackPending.
         // Only the Stage 1 first side can be a repeat cycle.
-        var repeated = slot == CampaignCombatSelectionSlot.StageOneFirst
+        var repeated = slot is CampaignCombatSelectionSlot.StageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneFirst
             && CampaignHostAdapter.IsNativeRepeatCombatNoAttackPending(authority.Session);
         var accepted = repeated
             ? CampaignHostAdapter.CompleteNativeRepeatCombatNoAttack(authority.Session)

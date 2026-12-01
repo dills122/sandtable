@@ -11,7 +11,8 @@ of retained events, predecessors, and associated in-memory state or World. Stage
 both role families in Stages 2 and 3 use their own `CheckpointOccurrence` keys; the standalone
 Stage 1 first-side tails use the existing `Legacy` occurrence with distinct mechanic keys. `OccurrenceEventAddress`
 distinguishes shared turn families by turn and position. Successor-turn native Reaction retains
-its trigger and overlay at distinct mechanic keys within that chronological occurrence. `CheckpointBinding` names the typed
+its trigger and overlay at distinct mechanic keys within that chronological occurrence. The successor first-side
+Breakdown, Selection, Assault and Repeat use mechanic keys scoped to the accepted turn. `CheckpointBinding` names the typed
 pending cut and its immediate retained predecessor. `PendingDecision` is the temporary
 compatibility projection, not a new Chronicle event or transport contract.
 
@@ -373,6 +374,8 @@ a separate trusted CLI. Browser creation is limited to one admitted temporary fi
 The **embedded local-play pilot** is an opt-in configuration of the existing Host, not a new
 service. It uses the durable v2 API and private journal directory, not the temporary MAP-08 seat
 sessions; see the [pilot results](docs/work/2026-11-embedded-local-play-pilot.md).
+The [local play launcher](docs/work/embedded-local-play.md) serves the prebuilt Maproom from
+that Host and opens the same synthetic campaign on each launch.
 
 ## Domain modules and reserved names
 

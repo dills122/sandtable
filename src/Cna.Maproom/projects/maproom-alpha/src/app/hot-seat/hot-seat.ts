@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { observedStateOfPlay, stateOfPlay } from './state-of-play';
 import { AtlasPanel, AtlasStatus } from '@sandtable/field-atlas';
@@ -38,6 +39,7 @@ import { FoundOpening, HotSeatSession, seatLabel } from './hot-seat.session';
   styleUrl: './hot-seat.scss',
 })
 export class HotSeat {
+  protected readonly wellsPreview = inject(ActivatedRoute).snapshot.data['wellsPreview'] === true;
   protected readonly session = inject(HotSeatSession);
   private readonly client = inject(CampaignV2Client);
   private readonly injector = inject(Injector);
@@ -72,6 +74,25 @@ export class HotSeat {
       this.session.reset();
       document.title = originalTitle;
     });
+  }
+
+  protected async setupFromFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.setupError.set('');
+    try {
+      if (file.size > 8192) throw new Error();
+      const lines = (await file.text()).trim().split(/\r?\n/);
+      if (lines.length !== 2) throw new Error();
+      if (this.session.phase() === 'setup')
+        await this.session.configure(
+          parseSeatCredentialJson(lines[0]),
+          parseSeatCredentialJson(lines[1]),
+        );
+    } catch {
+      this.setupError.set('Choose the seats.jsonl file from your local save directory.');
+    }
   }
 
   protected setupFromCredentials(
