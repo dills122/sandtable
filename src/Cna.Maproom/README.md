@@ -79,6 +79,14 @@ each manual choice. They exclude credential entry. Baseline clicks also include 
 discovery and the outgoing player's hand-off control. Counts describe these two synthetic
 paths. Other legal branches may still be unsupported.
 
+### Embedded local play
+
+From the repository root, run `scripts/build-play.sh` once and `scripts/play.sh` to play.
+Open the printed URL, select **Open local seat file**, and choose the file named by the launcher.
+The browser reads the two credentials into the hot-seat session. The Host serves the production
+bundle and existing v2 API from the same loopback port. See [save recovery, verification and
+packaging](../../docs/work/embedded-local-play.md).
+
 ### Real demo verification (opt-in)
 
 In terminal 1, from the repository root:

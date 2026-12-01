@@ -373,6 +373,8 @@ a separate trusted CLI. Browser creation is limited to one admitted temporary fi
 The **embedded local-play pilot** is an opt-in configuration of the existing Host, not a new
 service. It uses the durable v2 API and private journal directory, not the temporary MAP-08 seat
 sessions; see the [pilot results](docs/work/2026-11-embedded-local-play-pilot.md).
+The [local play launcher](docs/work/embedded-local-play.md) serves the prebuilt Maproom from
+that Host and opens the same synthetic campaign on each launch.
 
 ## Domain modules and reserved names
 

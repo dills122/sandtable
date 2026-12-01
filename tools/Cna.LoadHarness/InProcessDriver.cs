@@ -8,6 +8,7 @@ using Cna.Core.Exercises;
 using Cna.Core.Rules;
 using Cna.OrleansHost.Api;
 using Cna.OrleansHost.Campaigns;
+using Cna.OrleansHost.Embedded;
 using Cna.OrleansHost.Timeouts;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.Data.Sqlite;
@@ -29,7 +30,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     internal const string ContactLabSetupId = "tp.race-to-the-wells.contact-lab.v1";
     internal const string RaceToTheWellsV2SetupId = "tp.race-to-the-wells.v2";
     internal const ulong LabSeed = 12345;
-    internal const int BudgetMs = 3_600_000;
+    internal const int BudgetMs = EmbeddedDemoFixture.BudgetMs;
     internal const string Boundary = "land.position.operation-2.initiative-declaration";
     private readonly string directory = Path.Combine(Path.GetTempPath(), "sandtable-load-" + Guid.NewGuid().ToString("N"));
     private readonly string operatorSecret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
@@ -116,11 +117,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
                 "sha256:c302d76fe7c024e9fe3c8b8bbf3c42fbf415a941af4df929b6f75cc392c3800e",
                 "race-to-the-wells")
             : config.CombatGt1
-            ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, LabSeed, CombatGt1SetupId,
-                "sha256:f5e5b4a48ca9da4f7bbfa48e56183a9ca3f22b1acb735a8500a78a0b241083d4",
-                "rules-lab.content.breakdown-turn-boundary.combat.gt1.v1",
-                "sha256:37724a4ae5e69acdd71e30e458029a9d74bb93df90caca7d922c259014cdde04",
-                "breakdown-turn-boundary-combat-gt1")
+            ? EmbeddedDemoFixture.Request(id)
             : config.Until != "stage2"
             ? new CampaignCreationRequest(1, id, Cna1979Ruleset.Manifest.Hash, LabSeed, TurnBoundarySetupId,
                 "sha256:e6f9d8de65a7f01fec9089d3f58e8f94871214a7d628c52508c9aecadca68dc6",
@@ -132,14 +129,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
             "rules-lab.content.breakdown-reaction.combat-infantry.v1",
             "sha256:f6c8e7cbed61be1e99c877323471857b2d6b43a5bcfbe9475a59df9599e3498e",
             "breakdown-reaction-combat-infantry");
-        var timing = new CampaignDecisionTimingConfigurationV1("rules-lab.campaign-timing.1", request.RulesetHash,
-            request.ContentHash, [new("custody", BudgetMs, "leave-unguarded"),
-                new("cycle-control", BudgetMs, "finish-phase"),
-                new("force-assignment", BudgetMs, "cancel-incomplete-voluntary-round"),
-                new("rba", BudgetMs, "cancel-without-decline"),
-                new("reserve-release", BudgetMs, "convert-unresolved-i-retain-ii"),
-                new("retreat", BudgetMs, "refuse-retreat"), new("selection", BudgetMs, "no-selection")]);
-        return (request, timing);
+        return (request, EmbeddedDemoFixture.Timing(request));
     }
 
     internal static ulong EngineSeed(HarnessConfig config, int ordinal) =>

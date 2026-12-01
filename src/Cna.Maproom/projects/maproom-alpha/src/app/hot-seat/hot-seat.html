@@ -11,6 +11,14 @@
       </header>
       <div class="panels">
         <fa-panel heading="Paste seat credentials" eyebrow="Operator setup">
+          <label for="hs-file">Open local seat file</label>
+          <input
+            id="hs-file"
+            #seatFile
+            type="file"
+            accept=".jsonl"
+            (change)="setupFromFile(seatFile)"
+          />
           <form
             #credentialForm
             (submit)="
