@@ -84,6 +84,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var sampledStages = new HashSet<string>(StringComparer.Ordinal);
         var secondSide = false;
         var declarations = 0;
+        CampaignActionAudience? successorInitiativeHolder = null;
         var moved = false;
         var selectedRuntimeBranch = false;
         var selectedRepeatBranch = false;
@@ -148,7 +149,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (!exerciseRuntimeBranch) Assert.Single(candidates.Select(candidate => candidate.Seat.Audience).Distinct());
             var selected = candidates.Where(value => value.Stage is not ("stage-entry-movement" or "second-movement"))
                 .OrderBy(value => value.Key, StringComparer.Ordinal).Last();
-            if (selected.Stage is "initiative-order" or "stage-entry-initiative-declaration") declarations++;
+            if (selected.Stage is "initiative-order" or "stage-entry-initiative-declaration")
+            {
+                declarations++;
+                if (declarations == 4) successorInitiativeHolder = selected.Seat.Audience;
+                if (declarations == 5) Assert.Equal(successorInitiativeHolder, selected.Seat.Audience);
+            }
             if (exerciseSuccessorReaction && declarations < 4
                 && selected.Stage is "second-movement-completion" or "stage-entry-movement-completion"
                 && priorTurnMoves.Add((declarations, selected.Seat.Audience)))
@@ -166,6 +172,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (declarations == 4 && selected.Stage == "stage-entry-movement-completion" && !moved && !exerciseRuntimeBranch
                 && (!exerciseSuccessorReaction || !completeStageTwoPreamble || secondSide))
             {
+                var reactionSource = completeStageTwoPreamble && exerciseSuccessorReaction && secondSide
+                    ? journal.ReadVerified(request.CampaignId) : null;
                 foreach (var candidate in candidates.Where(value => value.Stage == "stage-entry-movement"))
                 {
                     Assert.Equal(selected.Seat, candidate.Seat);
@@ -173,8 +181,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     Assert.NotEmpty(opening.Refs);
                     for (var index = 0; index < opening.Refs.Length; index++)
                     {
-                        if (completeStageTwoPreamble && exerciseSuccessorReaction && secondSide
-                            && !OpensPlayerReaction(journal.ReadVerified(request.CampaignId), candidate.Seat.Audience, candidate.Key, index))
+                        if (reactionSource is not null && !OpensPlayerReaction(reactionSource, candidate.Seat.Audience, candidate.Key, index))
                             continue;
                         var result = await outward.SubmitResponse(candidate.Seat, candidate.Key, candidate.ActionStage, opening.Revision, opening.Refs[index]);
                         Assert.Equal(HttpStatusCode.OK, result.Status);

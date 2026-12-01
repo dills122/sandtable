@@ -120,7 +120,17 @@ public static class PendingOracleAssertions
                 CheckpointMechanic.NativeReaction => Assert.IsType<NativeReactionPending>(session.Pending),
                 _ => Assert.IsType<TurnSuccessorPending>(session.Pending),
             };
-            Assert.Equal(session.CurrentHistory.Count - 1, pending.Predecessor!.CurrentHistory.Count);
+            var previous = session.CurrentHistory.Count - 1;
+            if (session.CurrentHistory[^1] is CampaignNativeReactionClosedV60 { WindowAfter: null } closed)
+            {
+                var trigger = session.CurrentHistory.FindLastIndex(value => value is CampaignNativeSecondMoveV44 move
+                    && move.ReactionWindow?.WindowId == closed.WindowId);
+                Assert.InRange(trigger, 0, previous - 1);
+                Assert.Equal(trigger, pending.Predecessor!.CurrentHistory.Count);
+            }
+            else
+                Assert.Equal(previous, pending.Predecessor!.CurrentHistory.Count);
+            Assert.Equal(previous, session.ReconstructionCheckpoint!.Predecessor!.CurrentHistory.Count);
         }
         Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion,
                 liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),

@@ -129,7 +129,7 @@ outside any UI.
 | Area | Status | What that means |
 | --- | --- | --- |
 | Deterministic Umpire | Working | Versioned rules, seeded randomness, canonical commands and events, replay, checkpoints, and side-safe action boundaries are implemented. |
-| Synthetic HTTP rule path | Turn 1 through Turn 2 Stage 2 first-side Reserve | Fresh synthetic campaigns traverse the three Turn 1 Operation Stages, End of Turn and the next prelude. Both sides then use the existing Reserve, Movement, native Reaction, Breakdown, Combat, release, Cycle Control and pass events. The Stage 2 preamble ends at first-side Reserve. |
+| Synthetic HTTP rule path | Turn 1 through the Turn 2 Stage 2 preamble | Fresh synthetic campaigns traverse the three Turn 1 Operation Stages, End of Turn and the next prelude. Both sides then use the existing Reserve, Movement, native Reaction, Breakdown, Combat, release, Cycle Control and pass events. The Stage 2 preamble ends at first-side Reserve. |
 | Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction is admitted across both roles in Stages 2 and 3 and at the successor-turn first-side Stage 1 Movement opening; this is not public Combat certification. |
 | Exercise and Maneuver tools | Working | Deterministic single runs, multi-run matrices, paired comparisons, and bounded Combat Runner adoption (020–023); separate from HTTP proof. |
 | Load harness | Working, synthetic only | Standalone in-process and HTTP drivers, SQLite/Postgres stores, policy/coverage reporting and optional operator state verification. |

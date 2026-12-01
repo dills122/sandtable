@@ -60,11 +60,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             foreach (var option in options.Refs)
             {
                 using var fork = fixture.ForkSqliteOpening();
-                await using var probe = await OwnerHttpHarness.Start(fork.Open(clock), request.CampaignId);
+                var journal = fork.Open(clock);
+                await using var probe = await OwnerHttpHarness.Start(journal, request.CampaignId);
                 var (status, body) = await probe.SubmitResponse(entry.Seat, entry.Key,
                     entry.ActionStage, options.Revision, option);
                 Assert.True(status == HttpStatusCode.OK, $"{entry.Stage}/{entry.Key}: {status} {body}");
-                Assert.True(CampaignExercises.Reconstruct(fork.Open(clock).ReadVerified(request.CampaignId)).IsVerified);
+                var live = CampaignExercises.Reconstruct(journal.ReadVerified(request.CampaignId));
+                var cold = CampaignExercises.Reconstruct(fork.Open(clock).ReadVerified(request.CampaignId));
+                Assert.True(live.IsVerified);
+                Assert.True(cold.IsVerified);
+                Assert.Equal(live.EventStreamHash, cold.EventStreamHash);
+                Assert.Equal(live.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
             }
         }
     }
@@ -99,10 +105,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(43, reserve.RootElement.GetProperty("contractVersion").GetInt32());
         Assert.Equal(position.PositionId, reserve.RootElement.GetProperty("positionId").GetString());
         Assert.Equal(activeSide, reserve.RootElement.GetProperty("side").GetString());
-
     }
 
-    private static void AssertSecondSideHistory(IReadOnlyList<byte[]> records, int initialTurn,
+    private static void AssertSecondSideHistory(byte[][] records, int initialTurn,
         bool exerciseRuntimeBranch, bool exerciseSuccessorReaction)
     {
         var versions = records.Select(bytes =>
@@ -110,8 +115,14 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             using var record = JsonDocument.Parse(bytes);
             return record.RootElement.GetProperty("contractVersion").GetInt32();
         }).ToArray();
-        var secondBlock = versions.Skip(Array.LastIndexOf(versions, 43)).ToArray();
-        Assert.Equal(43, secondBlock[0]);
+        var reserveIndex = Array.LastIndexOf(versions, 43);
+        Assert.True(reserveIndex >= 0);
+        using var secondReserve = JsonDocument.Parse(records[reserveIndex]);
+        Assert.Equal("land.position.operation-1.second-player.reserve-designation",
+            secondReserve.RootElement.GetProperty("positionId").GetString());
+        var secondBlock = versions[reserveIndex..];
+        foreach (var version in new[] { 45, 46, 47, 27, 28, 41, 42 })
+            Assert.Contains(version, secondBlock);
         if (exerciseRuntimeBranch)
             foreach (var version in new[] { 14, 18, 22, 23, 24, 25, 29, 30, 31, 32 })
                 Assert.Contains(version, secondBlock);
@@ -140,6 +151,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.True(trial.IsAccepted);
         using var moved = JsonDocument.Parse(Assert.Single(trial.Evidence!.EventRecords));
         var window = moved.RootElement.GetProperty("reactionWindow");
-        return window.ValueKind == JsonValueKind.Object && window.GetProperty("frozenOpportunities").GetArrayLength() > 0;
+        if (window.ValueKind != JsonValueKind.Object || window.GetProperty("frozenOpportunities").GetArrayLength() == 0)
+            return false;
+        var reacting = seat == CampaignActionAudience.Axis ? CampaignActionAudience.Commonwealth : CampaignActionAudience.Axis;
+        var reply = CampaignHostAdapter.QueryReactionOwnerDraft(trial.SuccessorSession!, reacting);
+        using var visible = JsonDocument.Parse(reply.VisibleBytes);
+        return visible.RootElement.GetProperty("choices").EnumerateArray().Any(choice => choice.GetProperty("kind").GetString() == "move");
     }
 }
