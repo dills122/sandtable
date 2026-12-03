@@ -2,6 +2,7 @@ using Cna.Core.Campaigns;
 using Cna.OrleansHost.Api;
 using Cna.OrleansHost.Persistence;
 using Marten;
+using Microsoft.Data.Sqlite;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -15,6 +16,7 @@ internal sealed class PostgresBacking(int hotPool) : IAsyncDisposable
     private string? adminConnectionString;
     private string? hotConnectionString;
     private DocumentStore? documentStore;
+    private CampaignJournalMartenBackend? backend;
     private bool created;
 
     internal async Task StartAsync(CancellationToken cancellationToken)
@@ -52,9 +54,17 @@ internal sealed class PostgresBacking(int hotPool) : IAsyncDisposable
     {
         // Identical factory, schema and backend to the production Host.
         documentStore = MartenStoreFactory.CreateStore(hotConnectionString!, CampaignEventStreamSchema.Configure);
-        var backend = await CampaignJournalMartenBackend.CreateAsync(documentStore, operatorSecret,
+        backend = await CampaignJournalMartenBackend.CreateAsync(documentStore, operatorSecret,
             TimeProvider.System, Cna1979SyntheticContentResolver.Instance, cancellationToken: cancellationToken).ConfigureAwait(false);
         return new CampaignDurableAuthorityJournalStore(backend);
+    }
+
+    internal async Task CopyPrefixAsync(string id, SqliteConnection target, CancellationToken cancellation)
+    {
+        using var prefix = await backend!.OpenAsync([id], () => throw new InvalidOperationException("Missing reference key."),
+            cancellation, repeatableRead: true);
+        using var source = prefix.Connect();
+        source.BackupDatabase(target);
     }
 
     internal async Task<byte[][]> ReadCanonicalEventsAsync(string campaignId)
