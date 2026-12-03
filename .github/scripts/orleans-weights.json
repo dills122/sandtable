@@ -62,7 +62,7 @@
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.EmbeddedRestartWithoutRearmLeavesAPassedDeadlineUnfired": 1.8,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.EntryClockFailureAtCustodyOrRetreatEntryKeepsPaidHistory": 21.3,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.EveryAdvertisedSecondSideContactOptionIsAcceptedFromItsSampledHttpOpening": 322.2,
- "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.EveryAdvertisedSuccessorOwnerOptionIsAcceptedFromItsSampledHttpOpening": 167.8,
+ "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.EveryAdvertisedSuccessorOwnerOptionIsAcceptedFromItsSampledHttpOpening": 158.2,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ExistingSharedDirectoryIsRejectedWithoutChangingItsPermissions": 0.0,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ExplicitCampaignTimingIsCanonicalBoundAndColdVerified": 0.0,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ForceEntryBindsValidatedDeclineTimeAndRejectsRehashedShift": 1.4,

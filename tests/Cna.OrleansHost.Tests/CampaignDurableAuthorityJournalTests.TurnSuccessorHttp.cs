@@ -251,7 +251,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var complete = Array.FindIndex(choices, choice => choice.GetProperty("kind").GetString() == "complete");
                 Assert.True(complete >= 0);
                 action = cut.Refs[complete];
-                if (requireRepeat && targetRuntime && !designated)
+                // Give each sampled role an actual release decision. Completing designation
+                // with no reserve drains that position without an owner choice.
+                var sampleRelease = sampleOptions && !exerciseRuntimeBranch && declarations == 4;
+                if (!designated && (sampleRelease || requireRepeat && targetRuntime))
                 {
                     var designation = Array.FindLastIndex(choices, choice => choice.GetProperty("kind").GetString() == "designate");
                     Assert.True(designation >= 0, "Expected a successor reserve designation offer.");
