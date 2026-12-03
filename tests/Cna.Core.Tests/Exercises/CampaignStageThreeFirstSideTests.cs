@@ -496,7 +496,13 @@ public sealed class CampaignStageThreeFirstSideTests
     {
         // The Stage 3 marker keys on its own Initiative Declaration, not Stage 2's retained declaration.
         Assert.False(CampaignExercises.IsStageThreeCombatUnwired(Fixture.Value.StageTwoTerminal));
-        Assert.True(CampaignExercises.IsStageThreeCombatUnwired(Fixture.Value.PreambleTerminal));
+        var unwired = Fixture.Value.PreambleTerminal;
+        Assert.True(CampaignExercises.IsStageThreeCombatUnwired(unwired));
+        Assert.Throws<InvalidOperationException>(() => CampaignExercises.QueryTruckConvoyPassSource(unwired));
+        Assert.Throws<InvalidOperationException>(() => CampaignExercises.QueryPostCombatPassSource(unwired));
+        var rejected = CampaignExercises.SubmitPostCombatPass(unwired, Fixture.Value.FirstAudience, Hash("stale-post-combat"));
+        Assert.False(rejected.IsAccepted);
+        Assert.Null(rejected.SuccessorSession);
     }
 
     [Fact]

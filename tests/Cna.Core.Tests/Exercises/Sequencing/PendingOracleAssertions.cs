@@ -52,6 +52,32 @@ public static class PendingOracleAssertions
         }
     }
 
+    public static void AssertRepeatTailGuards(ExerciseSession session)
+    {
+        var state = Assert.IsType<SuccessorRepeatState>(session.SuccessorRepeat);
+        var events = state.Runtime.Events.ToArray();
+        var convoy = Array.FindIndex(events, item => item is CampaignNativeTruckConvoyPassV41);
+        Assert.True(convoy > 0);
+        var pass = Assert.IsType<CampaignNativePostCombatPassV42>(events[convoy + 1]);
+        var finished = events.Take(convoy).ToArray();
+        Replay(finished, false);
+        foreach (var tail in new[] { events[convoy], pass })
+        {
+            var error = Assert.Throws<InvalidCampaignHistoryException>(() => Replay(finished.Append(tail), false));
+            Assert.Contains("Finished later cycle", error.Message);
+        }
+
+        var altered = pass with { WorldHash = "sha256:" + new string('0', 64) };
+        var tampered = Assert.Throws<InvalidCampaignHistoryException>(() =>
+            Replay(events.Take(convoy + 1).Append(altered), true));
+        Assert.Contains("post-combat pass differs", tampered.Message);
+
+        void Replay(IEnumerable<object> history, bool retainTail) =>
+            CampaignNativePostRepeatRuntime.ReplayAfterSecondAssault(session.CurrentSnapshot, session.Context,
+                state.AnchorRandom, state.AnchorRelease, state.AnchorControl, state.AnchorContacts, state.AnchorHistory,
+                history, retainTail);
+    }
+
     // The A2-1 seed-2 capture fixes the trigger, ten updates and closure independently
     // of the production cursor, retained-address selection and legacy compatibility oracle.
     public static void AssertArchivedReactionCut(ExerciseSession session, int prefix)
@@ -85,7 +111,10 @@ public static class PendingOracleAssertions
         && history.Reverse().TakeWhile(value => value is not CampaignNativeEndOfTurnV55)
             .Any(value => value is CampaignNativeSecondBreakdownV46);
 
-    public static void AssertNewSuccessorTailPair(ExerciseSession live, ExerciseSession cold, string address)
+    private static readonly System.Text.Json.JsonSerializerOptions ArchivedOptions = new() { IncludeFields = true };
+
+    public static void AssertNewSuccessorTailPair(ExerciseSession live, ExerciseSession cold, string address,
+        List<byte>? archived = null)
     {
         Assert.True(IsNewSuccessorTail(live));
         Assert.True(IsNewSuccessorTail(cold));
@@ -154,8 +183,9 @@ public static class PendingOracleAssertions
         Capture(live, liveCheckpoint, liveKey, liveReplay, "live");
         Capture(cold, coldCheckpoint, coldKey, coldReplay, "cold");
 
-        void Capture(ExerciseSession session, ExerciseCheckpoint checkpoint, CheckpointKey key, ExerciseReconstructionResult replay, string side) =>
-            S7cPrefixCapture.Write("checkpoint", $"{address}/{side}", new
+        void Capture(ExerciseSession session, ExerciseCheckpoint checkpoint, CheckpointKey key, ExerciseReconstructionResult replay, string side)
+        {
+            var value = new
             {
                 QueryKey = key,
                 ReplayKey = key,
@@ -170,7 +200,15 @@ public static class PendingOracleAssertions
                 replay.ReconstructedSnapshotBytes,
                 replay.EventStreamHash,
                 Snapshot = CampaignCurrentSnapshotSerializer.Serialize(session.CurrentSnapshot, session.Context),
-            });
+            };
+            var location = $"{address}/{side}";
+            S7cPrefixCapture.Write("checkpoint", location, value);
+            if (archived is not null)
+            {
+                var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { Address = location, Value = value }, ArchivedOptions);
+                archived.AddRange(System.Security.Cryptography.SHA256.HashData(bytes));
+            }
+        }
     }
 
     public static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold)

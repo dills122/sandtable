@@ -81,7 +81,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             await outward.IssueAndRedeemSeat(CampaignActionAudience.Axis, OperatorSecret),
             await outward.IssueAndRedeemSeat(CampaignActionAudience.Commonwealth, OperatorSecret),
         ];
-        var sampledStages = new HashSet<string>(StringComparer.Ordinal);
+        var firstSideSamples = new HashSet<string>(StringComparer.Ordinal);
+        var secondSideSamples = new HashSet<string>(StringComparer.Ordinal);
         var secondSide = false;
         var declarations = 0;
         CampaignActionAudience? successorInitiativeHolder = null;
@@ -115,7 +116,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 foreach (var entry in ParseOpen(body))
                 {
                     Assert.False(entry.RuleNotImplemented);
-                    if (sampleOptions && secondSide)
+                    if (sampleOptions && declarations == 4 && (secondSide || !exerciseRuntimeBranch))
                         foreach (var key in entry.Elements)
                             advertised.Add((seat, entry.OpeningStage, entry.ActionStage, key));
                     if (entry.OpeningStage is "movement" or "second-movement" or "stage-entry-movement")
@@ -144,7 +145,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     }
             }
             Assert.NotEmpty(candidates);
-            if (sampleOptions && secondSide && advertised.Any(value => !sampledStages.Contains(value.Stage)))
+            var sampledStages = secondSide ? secondSideSamples : firstSideSamples;
+            if (sampleOptions && advertised.Any(value => !sampledStages.Contains(value.Stage)))
                 await AssertSampledHttpOptions(outward, fixture, clock, request, sampledStages, advertised);
             if (!exerciseRuntimeBranch) Assert.Single(candidates.Select(candidate => candidate.Seat.Audience).Distinct());
             var selected = candidates.Where(value => value.Stage is not ("stage-entry-movement" or "second-movement"))
@@ -303,11 +305,22 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         }
                         if (sampleOptions)
                         {
-                            Assert.Contains("stage-entry-reserve", sampledStages);
-                            Assert.Contains("stage-entry-movement-completion", sampledStages);
-                            Assert.Contains("combat-selection", sampledStages);
-                            Assert.Contains("cycle-control", sampledStages);
-                            Assert.Contains("stage-entry-initiative-declaration", sampledStages);
+                            foreach (var samples in exerciseRuntimeBranch ? new[] { secondSideSamples } : new[] { firstSideSamples, secondSideSamples })
+                            {
+                                Assert.Contains("stage-entry-reserve", samples);
+                                Assert.Contains("stage-entry-movement-completion", samples);
+                                Assert.Contains("combat-selection", samples);
+                                Assert.Contains("reserve-release", samples);
+                                Assert.Contains("cycle-control", samples);
+                            }
+                            Assert.Contains("stage-entry-initiative-declaration", secondSideSamples);
+                            if (exerciseRuntimeBranch)
+                            {
+                                Assert.Contains("retreat-before-assault", secondSideSamples);
+                                Assert.Contains("force-assignment", secondSideSamples);
+                                Assert.Contains("repeat-movement", secondSideSamples);
+                                Assert.Contains("repeat-combat-selection", secondSideSamples);
+                            }
                         }
                         var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                         AssertSecondSideHistory(records, initialTurn, exerciseRuntimeBranch, exerciseSuccessorReaction);
@@ -340,6 +353,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                                 Assert.Contains(30, successorVersions);
                                 Assert.Contains(31, successorVersions);
                                 Assert.Contains(32, successorVersions);
+                                PendingOracleAssertions.AssertRepeatTailGuards(session);
                             }
                         }
                         AssertCheckpointTamper(session, terminalRecords[^1]);

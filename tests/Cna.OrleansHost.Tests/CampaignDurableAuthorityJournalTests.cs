@@ -2594,6 +2594,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var terminalPosition = CampaignExercises.QueryCheckpoint(terminal).PositionId;
             var oldAddress = $"{request.CampaignId}/{request.Seed}/{terminalPosition}/{steps.Count + 1}/{label}";
             var historyAddress = $"{oldAddress}/{terminalHash}";
+            List<byte>? archived = label == "a2-first-side" ? [] : null;
             PendingOracleAssertions.AssertHostBuilderHistoryGolden(historyAddress);
             S7cPrefixCapture.Write("manifest", oldAddress, new { Prefixes = steps.Count + 1 });
             S7cPrefixCapture.Write("exact-manifest", historyAddress, new { Prefixes = steps.Count + 1 });
@@ -2624,7 +2625,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 else
                 {
                     if (newSuccessorTail)
-                        PendingOracleAssertions.AssertNewSuccessorTailPair(live, cold, prefixAddress);
+                        PendingOracleAssertions.AssertNewSuccessorTailPair(live, cold, prefixAddress, archived);
                     else
                         PendingOracleAssertions.AssertPendingPair(live, cold, prefixAddress);
                     foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
@@ -2646,6 +2647,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             }
             Assert.Equal(PendingOracleAssertions.HistoryCount(terminal), PendingOracleAssertions.HistoryCount(live));
             Assert.Equal(CampaignExercises.Reconstruct(terminal).EventStreamHash, CampaignExercises.Reconstruct(live).EventStreamHash);
+            if (archived is not null) TurnSuccessorViewGoldens.AssertArchivedTail(request, archived.ToArray());
             var prefixes = steps.Count + 1;
             if (Environment.GetEnvironmentVariable("SEQUENCING_DUMP") is { Length: > 0 } dump)
             {
