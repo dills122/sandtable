@@ -132,7 +132,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (selected && role == "second-player" && candidate.Opening == "cycle-control")
             {
                 var head = journal.ReadVerified(request.CampaignId);
-                PendingOracleAssertions.AssertSecondRoleRepeatRefused(head, candidate.Seat.Audience);
+                await AssertSecondRoleRepeatRefusal(fixture, outward, head, candidate.Seat, candidate.Element, opening);
                 AssertPendingPair(head, fixture.Open(clock).ReadVerified(request.CampaignId));
             }
             if (designateTargetReserve && selected && candidate.Opening == "reserve-release")

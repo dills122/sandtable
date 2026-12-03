@@ -129,7 +129,7 @@ outside any UI.
 | Area | Status | What that means |
 | --- | --- | --- |
 | Deterministic Umpire | Working | Versioned rules, seeded randomness, canonical commands and events, replay, checkpoints, and side-safe action boundaries are implemented. |
-| Synthetic HTTP rule path | Turn 1 through the Turn 2 Stage 2 preamble | Fresh synthetic campaigns traverse the three Turn 1 Operation Stages, End of Turn and the next prelude. Both sides then use the existing Reserve, Movement, native Reaction, Breakdown, Combat, release, Cycle Control and pass events. The Stage 2 preamble ends at first-side Reserve. |
+| Synthetic HTTP rule path | Turn 1 through the Turn 2 Stage 2 preamble | Sampled HTTP campaigns reached the start of Stage 2 first-side Reserve. GT1 seeds 2 and 3 cover both initiative holders, contact-lab seed 100 covers second-side Repeat, and Wells v2 seed 106 covers the same boundary. See the [bounded soak procedure](docs/work/full-game-bot-soak.md#turn-2-stage-2-sample) for the separate seed-100 result. |
 | Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction is admitted across both roles in Stages 2 and 3 and at the successor-turn first-side Stage 1 Movement opening; this is not public Combat certification. |
 | Exercise and Maneuver tools | Working | Deterministic single runs, multi-run matrices, paired comparisons, and bounded Combat Runner adoption (020–023); separate from HTTP proof. |
 | Load harness | Working, synthetic only | Standalone in-process and HTTP drivers, SQLite/Postgres stores, policy/coverage reporting and optional operator state verification. |
@@ -311,7 +311,7 @@ contract 50 unchanged. Reactor-opened chains remain explicitly unsupported. A1 e
 successor-turn first-side Reserve and Movement paths through the existing stage-entry openings.
 A2-1 retains the triggering event and native Reaction update under separate chronological addresses.
 A2-2 reuses the stage-entry and retained owner paths through the start of the second side.
-A3 carries both acting sides through the Stage 2 preamble. Turn 2 play from Stage 2 first-side Reserve onward and Turns 3–6 remain open,
+In the A3 HTTP samples above, both acting sides completed Stage 1 and reached Stage 2 first-side Reserve. Turn 2 play from Stage 2 first-side Reserve onward and Turns 3–6 remain open,
 as do source-backed campaign admission, supply/victory rulings, executor migration, release
 packaging and Maproom play. The intended distribution excludes source-derived data; the
 [content-pack separation design](docs/work/plans/2026-11-25-content-pack-separation-design.md)

@@ -22,6 +22,17 @@ Every N submissions, at genesis, and at a stopping boundary, fresh reconstructio
 
 Read `report.md` for per-seed steps, wall time, process CPU and sampled resident bytes. Each seed records SHA-256 for the executed harness, Host and Core assemblies. The commit identifies the checkout at batch start. The resource figures include both Hosts and the bot, and exclude PostgreSQL. `report.json` and each seed's JSON contain the stop position, first dead end if reached, and checked-reference, replay and tamper counts. A refused ref is recorded and the bot can continue with a verified accepted alternative. A failed privacy or replay check, a dead end, or a repeated visible state ends the seed. Its repro command reruns just the seed with a bound of one step past the failing prefix. Choice coordinates identify the opening stage, submit stage, element and index. Opaque refs and credentials are reacquired on replay. Exit zero requires every requested seed to reach its boundary or game end. A guard, infrastructure error or finding exits nonzero.
 
+## Turn 2 Stage 2 sample
+
+The Wells v2 SQLite HTTP soak for seed 100 reached `land.position.operation-2.first-player.reserve-designation` after 191 steps. All 1,082 option probes were accepted, 21 cold replays matched, and 16 one-byte tamper checks returned `InvalidHistory`. Build the Release harness as above, then run from the repository root with a fresh output directory.
+
+```sh
+python3 tools/Cna.LoadHarness/soak.py --scenario wells-v2 --store sqlite \
+  --until turn2-stage2-preamble-complete --first-seed 100 --replay-every 10 --output /tmp/wells-100-a3
+```
+
+The separate random-legal-full sweep reached this boundary for Wells v2 seeds 100–119 inclusive, the standard and combat fixtures with policy seed 7 and engine seed 12345, and the contact fixture with seed 100. Across those 23 campaigns, all 4,336 submissions were accepted. Fresh HTTP regression fixtures also reached this boundary from GT1 with seeds 2 and 3, from GT12 with seed 12345, and on Wells v2 with seed 106.
+
 ## Local PostgreSQL with Docker
 
 Start Docker, then run the same CLI with `--store postgres`. With the connection variable unset, Testcontainers starts a disposable PostgreSQL 16 Alpine container, creates a private database and cleans up on exit.

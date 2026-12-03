@@ -93,6 +93,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var selectedRepeatBranch = false;
         var requireRepeat = exerciseRuntimeBranch && !combatFixture;
         var designated = false;
+        var livePreamble = new Dictionary<int, ExerciseSession>();
         var priorTurnMoves = new HashSet<(int Declaration, CampaignActionAudience Audience)>();
         for (var step = 0; step < (exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
         {
@@ -203,6 +204,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 await AssertSuccessorReactionFog(outward, seats, completeStageTwoPreamble ? selected.Seat.Audience : CampaignActionAudience.Axis);
             var cut = await QueryOpeningForOpenSeatTest(outward, selected.Seat, selected.Key, selected.Stage);
             var action = cut.Refs[^1];
+            if (completeStageTwoPreamble && selected.Stage == "cycle-control")
+                PendingOracleAssertions.AssertRepeatOfferMatchesSubmission(journal.ReadVerified(request.CampaignId), selected.Seat.Audience,
+                    Array.FindIndex(cut.Visible.GetProperty("choices").EnumerateArray().ToArray(), value => value.GetString() == "Repeat"));
             if (completeStageTwoPreamble && exerciseSuccessorReaction && secondSide && selected.Stage == "reaction")
             {
                 var choices = cut.Visible.GetProperty("choices").EnumerateArray().ToArray();
@@ -281,6 +285,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(other, selected.Key, selected.ActionStage, cut.Revision, action)).Status);
                 Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision + 1, action)).Status);
             }
+            if (completeStageTwoPreamble && requireRepeat && declarations == 5)
+                livePreamble = SuccessorOwnershipAssertions.BuildPreambleAfterRepeat(journal.ReadVerified(request.CampaignId),
+                    selected.Seat.Audience, Array.IndexOf(cut.Refs, action));
             var (accepted, response) = await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action);
             Assert.True(accepted == HttpStatusCode.OK, $"{selected.Stage}: {accepted} {response}");
             if (successorOwnerStep)
@@ -331,7 +338,21 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                         AssertSecondSideHistory(records, initialTurn, exerciseRuntimeBranch, exerciseSuccessorReaction);
                         AssertCheckpointTamper(session, records[^1]);
-                        await fixture.AssertEveryPersistedPendingPrefix(request, session, "a3-preamble", allowNewSuccessorTail: true);
+                        await fixture.AssertEveryPersistedPendingPrefix(request, session, "a3-preamble", allowNewSuccessorTail: true,
+                            prefixCheck: (_, forward, cold) =>
+                            {
+                                SuccessorOwnershipAssertions.AssertPrefix(forward);
+                                SuccessorOwnershipAssertions.AssertPrefix(cold);
+                                if (livePreamble.Remove(PendingOracleAssertions.HistoryCount(cold), out var built))
+                                {
+                                    var expected = CampaignExercises.Reconstruct(built);
+                                    var replay = CampaignExercises.Reconstruct(cold);
+                                    Assert.True(expected.IsVerified && replay.IsVerified);
+                                    Assert.Equal(expected.EventStreamHash, replay.EventStreamHash);
+                                    Assert.Equal(expected.ReconstructedSnapshotBytes, replay.ReconstructedSnapshotBytes);
+                                }
+                            });
+                        Assert.Empty(livePreamble);
                         return;
                     }
                     if (!completeStageTwoPreamble && declarations == 4 && CampaignExercises.QueryCheckpoint(session).PositionId == "land.position.operation-1.second-player.reserve-designation")

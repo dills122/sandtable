@@ -3,6 +3,7 @@ using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Hosting;
+using Cna.Core.Tests.Exercises.Sequencing;
 using Cna.OrleansHost.Api;
 
 namespace Cna.OrleansHost.Tests;
@@ -306,9 +307,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Throws<InvalidOperationException>(() => fixture.Open(clock).QueryCycleControlOwnerOpening(owner));
     }
 
-    // Owner ruling 2026-11-21 (FID-002): the second side's Repeat edge stays
-    // in its legal set with a real action ref, and submitting it is refused
-    // over HTTP as a rule not yet implemented; Finish remains accepted.
+    // Initial-turn second-side Cycle Control offers Finish. A direct Repeat submission
+    // must retain the explicit FID-002 refusal even with a combat witness.
     [Fact]
     public async Task SecondSideCycleControlOffersOnlyFinishAndAcceptsItThroughHttp()
     {
@@ -341,6 +341,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var finish = Assert.Single(control.PublicActionRefs);
         await using (var outward = await OwnerHttpHarness.Start(journal, request.CampaignId))
         {
+            var opening = await QueryOpeningForOpenSeatTest(outward, commonwealth, control.ActingElementId, "cycle-control");
+            await AssertSecondRoleRepeatRefusal(fixture, outward, journal.ReadVerified(request.CampaignId),
+                commonwealth, control.ActingElementId, opening);
             var accepted = await outward.SubmitResponse(commonwealth, control.ActingElementId, "cycle-control",
                 control.Revision, finish);
             Assert.Equal(System.Net.HttpStatusCode.OK, accepted.Status);
@@ -352,6 +355,22 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.True(fixture.Open(clock).SubmitOwnerCycleControl(commonwealth, control.Revision, finish).IsAccepted);
         Assert.Equal(acceptedCount, fixture.CountAcceptedStep(request.CampaignId, "contact-cycle-control"));
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
+    }
+
+    private static async Task AssertSecondRoleRepeatRefusal(JournalFixture fixture, OwnerHttpHarness outward, ExerciseSession head,
+        CampaignSeatCredential seat, string element, (long Revision, string[] Refs, JsonElement Visible) opening)
+    {
+        Assert.Equal(["Finish"], opening.Visible.GetProperty("choices").EnumerateArray().Select(value => value.GetString()));
+        var count = (await fixture.ReadCanonicalCheckpointEvents(seat.CampaignId)).Length;
+        PendingOracleAssertions.AssertSecondRoleRepeatRefused(head, seat.Audience);
+
+        // Repeat has no public ref. A well-formed ref outside this opening must also fail at the HTTP boundary.
+        var finish = Assert.Single(opening.Refs);
+        var unknown = finish[..^1] + (finish[^1] == '0' ? '1' : '0');
+        var rejected = await outward.SubmitResponse(seat, element, "cycle-control", opening.Revision, unknown);
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, rejected.Status);
+        Assert.Contains("unknown-action-reference", rejected.Body, StringComparison.Ordinal);
+        Assert.Equal(count, (await fixture.ReadCanonicalCheckpointEvents(seat.CampaignId)).Length);
     }
 
     // Item 1' (owner release bar): from campaign creation, the first side

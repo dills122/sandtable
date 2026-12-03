@@ -264,9 +264,30 @@ public static class PendingOracleAssertions
     {
         var release = CampaignExercises.QueryPendingNativeCycleControl(head);
         Assert.True(release.HasRetainedCombatRandomCursor);
-        var refused = CampaignExercises.SubmitNativeCycleControl(head, audience,
-            CampaignNativeCycleControlChoiceV28.Repeat, "sha256:" + new string('0', 64));
-        Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, refused.RejectionReason);
+        AssertRepeatOfferMatchesSubmission(head, audience, -1);
+    }
+
+    public static void AssertRepeatOfferMatchesSubmission(ExerciseSession head, CampaignActionAudience audience, int repeatIndex)
+    {
+        var before = head.CurrentHistory;
+        var offered = repeatIndex >= 0;
+        var actionId = offered ? CampaignHostAdapter.QueryNativeCycleControlOwnerDraft(head, audience).PrivateActionIds[repeatIndex]
+            : "sha256:" + new string('0', 64);
+        var trial = CampaignExercises.SubmitNativeCycleControl(head, audience, CampaignNativeCycleControlChoiceV28.Repeat, actionId);
+        Assert.Equal(offered, trial.IsAccepted);
+        Assert.Same(before, head.CurrentHistory);
+        if (offered)
+        {
+            AssertAcceptedRepeat(trial.SuccessorSession!);
+            Assert.Single(trial.Evidence!.EventRecords);
+            return;
+        }
+        var position = CampaignExercises.QueryPendingNativeCycleControl(head).Position;
+        if (position.ActorRole == LandActorRole.SecondActingSide
+            && (position.OperationStage != 1 || !before.Any(value => value is CampaignNativeEndOfTurnV55)))
+            Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, trial.RejectionReason);
+        Assert.Null(trial.SuccessorSession);
+        Assert.Null(trial.Evidence);
     }
 
     public static void AssertAcceptedRepeat(ExerciseSession session)
