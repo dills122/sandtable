@@ -48,8 +48,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     private static async Task RunSuccessorFirstMovementHttp(int initialTurn, ulong seed, bool raceToTheWells,
         bool exerciseSuccessorReaction, bool wellsV2 = false, bool completeFirstSide = false, bool exerciseRuntimeBranch = false,
-        bool combatFixture = false, bool completeStageTwoPreamble = false, bool sampleOptions = false)
+        bool combatFixture = false, bool completeStageTwoPreamble = false, OptionSample optionSample = OptionSample.None)
     {
+        var sampleOptions = optionSample != OptionSample.None;
+        var optionOrdinal = 0;
         using var fixture = new JournalFixture(forceSqlite: sampleOptions);
         var clock = new ManualClock();
         var journal = fixture.Create(clock);
@@ -147,7 +149,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.NotEmpty(candidates);
             var sampledStages = secondSide ? secondSideSamples : firstSideSamples;
             if (sampleOptions && advertised.Any(value => !sampledStages.Contains(value.Stage)))
-                await AssertSampledHttpOptions(outward, fixture, clock, request, sampledStages, advertised);
+                optionOrdinal = await AssertSampledHttpOptions(outward, fixture, clock, request, sampledStages, advertised, optionSample, optionOrdinal);
             if (!exerciseRuntimeBranch) Assert.Single(candidates.Select(candidate => candidate.Seat.Audience).Distinct());
             var selected = candidates.Where(value => value.Stage is not ("stage-entry-movement" or "second-movement"))
                 .OrderBy(value => value.Key, StringComparer.Ordinal).Last();
@@ -308,6 +310,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         }
                         if (sampleOptions)
                         {
+                            Assert.True(optionOrdinal >= 2);
                             foreach (var samples in exerciseRuntimeBranch ? new[] { secondSideSamples } : new[] { firstSideSamples, secondSideSamples })
                             {
                                 Assert.Contains("stage-entry-reserve", samples);

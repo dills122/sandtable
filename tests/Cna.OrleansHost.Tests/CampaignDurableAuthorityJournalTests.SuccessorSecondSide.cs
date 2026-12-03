@@ -39,16 +39,24 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     [Fact]
     public Task EveryAdvertisedSuccessorOwnerOptionIsAcceptedFromItsSampledHttpOpening() =>
         RunSuccessorFirstMovementHttp(1, 3UL, false, false, completeFirstSide: true,
-            completeStageTwoPreamble: true, sampleOptions: true);
+            completeStageTwoPreamble: true, optionSample: OptionSample.All);
 
     [Fact]
-    public Task EveryAdvertisedSecondSideContactOptionIsAcceptedFromItsSampledHttpOpening() =>
+    public Task EvenIndexedSecondSideContactOptionsAreAcceptedFromSampledHttpOpenings() =>
         RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true, exerciseRuntimeBranch: true,
-            completeStageTwoPreamble: true, sampleOptions: true);
+            completeStageTwoPreamble: true, optionSample: OptionSample.Even);
 
-    private static async Task AssertSampledHttpOptions(OwnerHttpHarness outward, JournalFixture fixture,
+    [Fact]
+    public Task OddIndexedSecondSideContactOptionsAreAcceptedFromSampledHttpOpenings() =>
+        RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true, exerciseRuntimeBranch: true,
+            completeStageTwoPreamble: true, optionSample: OptionSample.Odd);
+
+    private enum OptionSample { None, All, Even, Odd }
+
+    private static async Task<int> AssertSampledHttpOptions(OwnerHttpHarness outward, JournalFixture fixture,
         ManualClock clock, CampaignCreationRequest request, HashSet<string> sampledStages,
-        List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)> advertised)
+        List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)> advertised,
+        OptionSample sample, int optionOrdinal)
     {
         // Sample the first occurrence of each new route. Fork the exact authenticated
         // opening for each opaque option, including sibling routes at that same cut.
@@ -59,6 +67,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.NotEmpty(options.Refs);
             foreach (var option in options.Refs)
             {
+                // Each independently scheduled contact row enumerates the same choices in
+                // discovery order. Splitting the ordinal stream also distributes singleton cuts.
+                var even = optionOrdinal++ % 2 == 0;
+                if (sample == OptionSample.Even && !even || sample == OptionSample.Odd && even) continue;
                 using var fork = fixture.ForkSqliteOpening();
                 var journal = fork.Open(clock);
                 await using var probe = await OwnerHttpHarness.Start(journal, request.CampaignId);
@@ -73,6 +85,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(live.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
             }
         }
+        return optionOrdinal;
     }
 
     private static async Task AssertHistoricalSecondReserveAccepted(OwnerHttpHarness outward,
