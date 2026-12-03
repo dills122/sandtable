@@ -53,23 +53,40 @@ public sealed class PendingFromCursorShadowTests
     }
 
     [Fact]
-    public void LaterTurnFirstSideOpeningsRequireTheirAcceptedHeadAfterThePrelude()
+    public void LaterTurnRoleOpeningsRequireTheirAcceptedHeadAfterThePrelude()
     {
         var turn = Cna1979LandSequenceV4.CreateTurn(2);
         var openings = turn.Where(position => CampaignOpenSeatCatalog.StagesAt(position, false)!.Count > 0).ToArray();
-        Assert.Equal(13, openings.Length);
-        Assert.All(openings, position =>
+        var expected = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            Assert.Equal(1, position.OperationStage);
+            ["land.position.operation-1.initiative-declaration"] = ["stage-entry-initiative-declaration"],
+            ["land.position.operation-2.initiative-declaration"] = ["stage-entry-initiative-declaration"],
+        };
+        foreach (var role in new[] { "first-player", "second-player" })
+        {
+            var prefix = $"land.position.operation-1.{role}.";
+            expected.Add(prefix + "reserve-designation", ["stage-entry-reserve"]);
+            expected.Add(prefix + "movement-and-combat.movement", ["stage-entry-movement", "stage-entry-movement-completion"]);
+            expected.Add(prefix + "movement-and-combat.combat.position-determination", ["combat-selection"]);
+            expected.Add(prefix + "movement-and-combat.combat.retreat-before-assault", ["retreat-before-assault"]);
+            expected.Add(prefix + "movement-and-combat.combat.force-assignment", ["force-assignment"]);
+            expected.Add(prefix + "movement-and-combat.combat.close-assault", ["post-assault-retreat", "custody"]);
+            expected.Add(prefix + "movement-and-combat.reserve-release", ["reserve-release", "cycle-control"]);
+            expected.Add(prefix + "truck-convoy-movement", ["truck-convoy-pass"]);
+            expected.Add(prefix + "commonwealth-rail-movement", ["post-combat-pass"]);
+            expected.Add(prefix + "repair.towing", ["post-combat-pass"]);
+            expected.Add(prefix + "repair.maintenance", ["post-combat-pass"]);
+            expected.Add(prefix + "patrol", ["post-combat-pass"]);
+        }
+        Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), openings.Select(p => p.PositionId).Order(StringComparer.Ordinal));
+        foreach (var position in openings)
+        {
+            Assert.Equal(expected[position.PositionId], CampaignOpenSeatCatalog.StagesAt(position, false));
             var pending = PendingFromCursor.Derive(turn, position.PositionId, PendingLastEvent.CompletedPosition, false);
-            if (position.PhaseId is LandPhaseIds.InitiativeDeclaration or LandPhaseIds.ReserveDesignation)
-                Assert.Equal(nameof(TurnBoundaryPending), pending);
-            else
-            {
-                Assert.Equal(LandActorRole.FirstActingSide, position.ActorRole);
-                Assert.Null(pending);
-            }
-        });
+            var followsTurnPrelude = position.PositionId is "land.position.operation-1.initiative-declaration"
+                or "land.position.operation-1.first-player.reserve-designation";
+            Assert.Equal(followsTurnPrelude ? nameof(TurnBoundaryPending) : null, pending);
+        }
         Assert.Equal(SuccessorOwnerStages,
             openings.SelectMany(position => CampaignOpenSeatCatalog.StagesAt(position, false)!).Distinct().Order(StringComparer.Ordinal));
     }
