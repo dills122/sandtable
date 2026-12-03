@@ -20,6 +20,8 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
     private readonly string prefix;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    internal Action<string, string, JsonElement>? InspectSeatResponse { get; init; }
+
     internal bool CampaignCreated { get; private set; }
 
     internal HttpDriver(HarnessConfig config, Uri address, string secret, HttpRunControl control,
@@ -34,14 +36,16 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
         client.DefaultRequestHeaders.Add("Sec-Fetch-Site", "same-origin");
     }
 
-    public async Task<CampaignSeatCredential[]> CreateAsync(string id)
+    public Task<CampaignSeatCredential[]> CreateAsync(string id) => CreateAsync(id, null);
+
+    internal async Task<CampaignSeatCredential[]> CreateAsync(string id, ulong? engineSeed)
     {
         id = prefix + id;
         var (request, timing) = InProcessDriver.Creation(config, id);
         using var timingJson = JsonDocument.Parse(timing.SerializeCanonical());
         await Send("/api/v2/campaigns/", new
         {
-            contractVersion = 2, request.CampaignId, request.RulesetHash, request.Seed,
+            contractVersion = 2, request.CampaignId, request.RulesetHash, seed = engineSeed ?? request.Seed,
             request.SetupId, request.SetupHash, request.ContentPackId, request.ContentHash,
             request.ScenarioId, timing = timingJson.RootElement,
         }, root => root.GetProperty("campaignId").GetString() == id ? true : throw new JsonException("Campaign mismatch."),
@@ -66,6 +70,14 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
         }
         return [.. seats];
     }
+
+    internal Task<JsonElement> ObserveAsync(CampaignSeatCredential seat) =>
+        Send(Path(seat.CampaignId, "observation"), new { contractVersion = 2, credential = Credential(seat) },
+            root =>
+            {
+                RequireOwner(root, seat.CampaignId, Side(seat.Audience));
+                return root.Clone();
+            }, "observation", Side(seat.Audience));
 
     public Task<CampaignOpenSeatResult> DiscoverAsync(CampaignSeatCredential seat) =>
         Send(Path(seat.CampaignId, "openings/open"),
@@ -139,6 +151,11 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
             if (response.StatusCode != expected)
             {
                 outcome = "http-" + (int)response.StatusCode;
+                if (InspectSeatResponse is not null && operation is "observation" or "discover" or "open" or "submit")
+                {
+                    using var rejected = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
+                    InspectSeatResponse("error", audience, rejected.RootElement);
+                }
                 // Only the L1 Stage 2 discovery/fallback ladder expects unavailable openings.
                 // B6's extended fixture requires every advertised owner offer to be available.
                 if (response.StatusCode == HttpStatusCode.Conflict && config.Until == "stage2"
@@ -164,6 +181,8 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
             using var document = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
             if (body is not null && document.RootElement.GetProperty("contractVersion").GetInt32() != 2)
                 throw new JsonException("Unexpected contract version.");
+            if (operation is "observation" or "discover" or "open" or "submit")
+                InspectSeatResponse?.Invoke(operation, audience, document.RootElement);
             var value = parse(document.RootElement);
             outcome = value is null && body is null ? "verification-failed" : "ok";
             return value;

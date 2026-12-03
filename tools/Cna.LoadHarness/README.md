@@ -1,5 +1,7 @@
 # Cna.LoadHarness (L2–L5)
 
+For the opt-in per-step HTTP bot soak, see the [full-game soak runbook](../../docs/work/full-game-bot-soak.md).
+
 Development-only load tool for the existing synthetic board-game labs.
 It is deliberately outside `Sandtable.slnx`; the separate path-filtered
 Load harness workflow builds it and runs its black-box tests. As of main #669 (2026-11-26),

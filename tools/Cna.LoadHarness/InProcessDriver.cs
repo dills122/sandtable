@@ -38,6 +38,7 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     internal string OperatorSecret => config.BaseUrl is null ? operatorSecret
         : Environment.GetEnvironmentVariable("SANDTABLE_LOAD_OPERATOR_SECRET")!;
     internal Uri? Address { get; private set; }
+    internal CancellationToken ApplicationStopping => silo!.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
     private PostgresBacking? postgres;
     internal PostgresBacking? Postgres => postgres;
     private CampaignDurableAuthorityJournalStore? store;
@@ -45,14 +46,15 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     private IGrainFactory Grains => silo!.Services.GetRequiredService<IGrainFactory>();
 
     // LocalCampaignSimulator bootstrap. HTTP mode runs the actual outward route map on a loopback Kestrel listener.
-    internal async Task StartAsync(CancellationToken cancellationToken)
+    internal async Task StartAsync(CancellationToken cancellationToken, CampaignDurableAuthorityJournalStore? probeStore = null)
     {
         if (config.BaseUrl is not null)
         {
             Address = config.BaseUrl;
             return;
         }
-        if (config.Store == "postgres")
+        if (probeStore is not null) store = probeStore;
+        else if (config.Store == "postgres")
         {
             postgres = new PostgresBacking(config.HotPool);
             await postgres.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -188,6 +190,24 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
         if (verified) coverage.RecordJournal(await ReadCanonicalEventsAsync(id).ConfigureAwait(false));
         return verified;
     }
+
+    internal async Task CopyPrefixAsync(string id, SqliteConnection target, CancellationToken cancellation)
+    {
+        if (postgres is not null)
+        {
+            await postgres.CopyPrefixAsync(id, target, cancellation);
+            return;
+        }
+        using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(directory, id + CampaignDurableAuthorityJournal.CampaignFileExtension),
+            Mode = SqliteOpenMode.ReadOnly, Pooling = false,
+        }.ConnectionString);
+        source.Open();
+        source.BackupDatabase(target);
+    }
+
+    internal Task<ExerciseSession> LiveSessionAsync(string id) => Store.ReadVerifiedAsync(id);
 
     private async Task<byte[][]> ReadCanonicalEventsAsync(string id)
     {

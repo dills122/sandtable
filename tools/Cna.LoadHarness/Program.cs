@@ -7,9 +7,13 @@ if (args is ["--local-play-probe", var hostDll])
     return 0;
 }
 
+if (args is ["--soak-seed", .. var soakArgs])
+    return await SoakSeed.RunAsync(soakArgs);
+
 if (args is ["--help"])
 {
     Console.WriteLine(HarnessConfig.Usage);
+    Console.WriteLine("Full-game bot soak: python3 tools/Cna.LoadHarness/soak.py --help");
     Console.WriteLine("Local demo setup: --prepare-demo (used by scripts/demo.sh; creates and redeems two seats, without playing).");
     Console.WriteLine("Local-play lifecycle probe: --local-play-probe <built-host-dll>");
     return 0;
