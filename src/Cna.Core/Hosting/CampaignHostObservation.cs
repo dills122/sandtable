@@ -144,7 +144,7 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
     private static CampaignWorldSnapshotV6? CurrentWorld(ExerciseSession session)
     {
         if (session.NativeReaction is { } reaction) return reaction.World;
-        if (session.SuccessorRepeat?.Runtime is { } repeated) return AssaultWorld(repeated.ActiveAssault) ?? repeated.World;
+        if (OccurrenceAssaultOwnership.SelectSuccessorRepeat(session) is { } repeated) return AssaultWorld(repeated.ActiveAssault) ?? repeated.World;
         if (session.PendingCheckpoint?.Key is
             {
                 Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown

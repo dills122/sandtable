@@ -58,10 +58,12 @@ public static partial class CampaignExercises
         return (repair, world);
     }
 
-    private static CampaignWorldSnapshotV6 SettledSuccessorWorld(ExerciseSession session) =>
-        session.SuccessorRepeat?.Runtime.World
-        ?? OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.PostCombatRead)?.Runtime.Release?.World
-        ?? throw new InvalidOperationException("Post-Combat requires the settled successor World.");
+    private static CampaignWorldSnapshotV6 SettledSuccessorWorld(ExerciseSession session)
+    {
+        var owner = OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.PostCombatRead, out var repeat);
+        return repeat?.World ?? owner?.Runtime.Release?.World
+            ?? throw new InvalidOperationException("Post-Combat requires the settled successor World.");
+    }
 
     private static (object Event, CampaignWorldSnapshotV6? World, CampaignContactJournal Contacts) ReplayTurnSuccessor(
         ExerciseSession predecessor, object candidate)

@@ -1360,14 +1360,14 @@ public static class CampaignHostAdapter
     // unrelated Combat's initial Selection timeout is never misrouted to
     // CompleteNativeRepeatCombatNoAttack.
     public static bool IsNativeRepeatCombatNoAttackPending(ExerciseSession session) =>
-        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
+        OccurrenceAssaultOwnership.CanQueryRepeat(session)
         && (session.CurrentPostRepeat?.Selection
             ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "finish-combat-without-attack"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
 
     public static bool IsNativeRepeatCombatSelectedAssault(ExerciseSession session) =>
-        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
+        OccurrenceAssaultOwnership.CanQueryRepeat(session)
         && (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "select-contact-assault"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
@@ -2959,7 +2959,7 @@ public static class CampaignHostAdapter
         };
         var release = CampaignExercises.QueryNativeReserveReleaseState(session);
         // Legacy repeat or the current chronological successor repeat runtime.
-        if (session.PendingCheckpoint is not null && session.SuccessorRepeat is null)
+        if (!OccurrenceAssaultOwnership.CanQueryRepeat(session))
             throw new InvalidOperationException("Repeated Movement is unavailable.");
         if ((session.CurrentPostRepeat?.Movement is not null
                 || session.CurrentPostRepeat is null

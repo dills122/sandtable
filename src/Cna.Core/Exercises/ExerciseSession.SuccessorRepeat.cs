@@ -25,18 +25,10 @@ internal sealed record SuccessorRepeatState(
 
 public sealed partial class ExerciseSession
 {
-    internal SuccessorRepeatState? SuccessorRepeat
-    {
-        get
-        {
-            if (!RetainedEvents.ContainsFamily(CheckpointKey.TurnSuccessorRepeat) || CurrentHistory is not { Count: > 0 }) return null;
-            var key = PendingFromCursor.DeriveKey(this);
-            return key.Occurrence == CheckpointOccurrence.TurnSuccessor
-                && key.Mechanic is CheckpointMechanic.Assault or CheckpointMechanic.Repeat
-                ? RetainedState<SuccessorRepeatState>(CheckpointOccurrence.TurnSuccessor, CheckpointMechanic.Repeat)
-                : null;
-        }
-    }
+    // Valid at the V28 anchor and descendants retained under its Repeat key.
+    private OccurrenceEventAddress? successorRepeatAddress;
+    internal SuccessorRepeatState? SuccessorRepeat => successorRepeatAddress is { } address
+        ? RetainedEvents.Find(address)?.State as SuccessorRepeatState : null;
 
     private void InitializeSuccessorRepeat(CampaignNativeReserveReleaseStateV27 release,
         CampaignNativeCycleControlV28 control)
@@ -45,7 +37,9 @@ public sealed partial class ExerciseSession
         var runtime = CampaignNativePostRepeatRuntime.ReplayAfterSecondAssault(CurrentSnapshot, Context, random,
             release, control, CurrentContacts, CurrentHistory, [], retainTail: true);
         var state = new SuccessorRepeatState(release, control, CurrentContacts, random, CurrentHistory, runtime);
-        RetainedEvents = RetainedEvents.Set(OccurrenceEventAddress.ForKey(this, CheckpointKey.TurnSuccessorRepeat),
+        var address = OccurrenceEventAddress.ForKey(this, CheckpointKey.TurnSuccessorRepeat);
+        successorRepeatAddress = address;
+        RetainedEvents = RetainedEvents.Set(address,
             new(null, null, State: state));
     }
 

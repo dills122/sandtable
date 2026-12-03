@@ -79,6 +79,7 @@ public sealed partial class ExerciseSession
     {
         var successor = (ExerciseSession)MemberwiseClone();
         successor.RetainedEvents = RetainedEvents.Set(address, new(campaignEvent, this, world, state));
+        successor.successorRepeatAddress = address.Family == CheckpointKey.TurnSuccessorRepeat ? address : null;
         successor.CurrentContacts = contacts;
         successor.CurrentHistory = CurrentHistory.Add(campaignEvent);
         return successor;

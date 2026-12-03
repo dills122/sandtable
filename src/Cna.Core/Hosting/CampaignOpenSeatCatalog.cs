@@ -124,7 +124,7 @@ public static class CampaignOpenSeatCatalog
         // Probing that position would offer the phasing route instead of the reacting seat.
         if (pending.Key.Mechanic == CheckpointMechanic.NativeReaction)
             return new CampaignOpenSeatCandidates(false, row.StageNames, null);
-        if (session.SuccessorRepeat?.Runtime is { Control.Choice: CampaignNativeCycleControlChoiceV28.Repeat } repeated)
+        if (OccurrenceAssaultOwnership.SelectSuccessorRepeat(session) is { Control.Choice: CampaignNativeCycleControlChoiceV28.Repeat } repeated)
         {
             if (repeated.Movement is null)
                 return new CampaignOpenSeatCandidates(false, ["repeat-movement"], null);

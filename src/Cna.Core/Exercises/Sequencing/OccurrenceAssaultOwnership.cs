@@ -43,7 +43,7 @@ internal static class OccurrenceAssaultOwnership
         if (session is null)
             return null;
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessorRepeat)
-            return session.SuccessorRepeat?.Runtime.ActiveAssault is { } active
+            return SelectSuccessorRepeat(session)?.ActiveAssault is { } active
                 ? new(CheckpointKey.TurnSuccessorRepeat, active) : null;
         if (session.PendingCheckpoint?.Key is { } key)
             return key.IsRetainedRole && key.Mechanic is CheckpointMechanic.CombatSelection or CheckpointMechanic.Assault
@@ -61,6 +61,20 @@ internal static class OccurrenceAssaultOwnership
         return ThirdStageSecondOpened(session) || ThirdStageDeclared(session)
             || LegacyRepeat(session) is not { } legacy
             ? null : new(new(CheckpointOccurrence.Legacy, CheckpointMechanic.Assault), legacy);
+    }
+
+    internal static CampaignNativePostRepeatRuntime? SelectSuccessorRepeat(ExerciseSession session) =>
+        session.SuccessorRepeat?.Runtime;
+
+    internal static bool CanQueryRepeat(ExerciseSession session) =>
+        session.PendingCheckpoint is null || SelectSuccessorRepeat(session) is not null;
+
+    // A successor Repeat owns its entire tail, including the passes after its inner assault.
+    internal static OccurrenceAssaultOwner? Select(ExerciseSession session, OccurrenceAssaultSelection selection,
+        out CampaignNativePostRepeatRuntime? repeat)
+    {
+        repeat = SelectSuccessorRepeat(session);
+        return repeat is null ? Select(session, selection) : null;
     }
 
     internal static OccurrenceAssaultOwner? Select(ExerciseSession session, OccurrenceAssaultSelection selection)
