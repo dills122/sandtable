@@ -1,4 +1,5 @@
 using Cna.Core.Campaigns;
+using Cna.Core.Rules;
 
 namespace Cna.Core.Exercises.Sequencing;
 
@@ -22,6 +23,13 @@ internal static class OccurrenceAssaultOwnership
 {
     private static readonly CheckpointOccurrence[] EarlierOccurrences =
         [CheckpointOccurrence.StageEntrySecond, CheckpointOccurrence.StageEntry, CheckpointOccurrence.Second];
+
+    internal static LandSequencePosition? SuccessorReservePosition(ExerciseSession session, CheckpointKey key)
+    {
+        var address = OccurrenceEventAddress.ForKey(session, key);
+        return Cna1979LandSequence.CreateTurn(address.GameTurn)
+            .SingleOrDefault(position => position.PositionId == address.PositionId && position.PhaseId == LandPhaseIds.ReserveDesignation);
+    }
 
     internal static bool ThirdStageSecondOpened(ExerciseSession session) =>
         session.RetainedEvent<CampaignNativeSecondReserveV43>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Reserve) is not null;

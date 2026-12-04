@@ -41,6 +41,10 @@ internal static class PendingOccurrenceTable
         // excludes it because successor movement/closure require the accepted chronological head.
         [(false, 1, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
         [(false, 1, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
+        [(false, 2, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
+        [(false, 2, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
+        [(false, 3, LandActorRole.FirstActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
+        [(false, 3, LandActorRole.SecondActingSide)] = new(CheckpointOccurrence.TurnSuccessor, PendingTailOwner.InsideAssault, true),
     };
 
     internal static PendingOccurrence? Find(int operationStage, LandActorRole role, bool isFirstTurn) =>

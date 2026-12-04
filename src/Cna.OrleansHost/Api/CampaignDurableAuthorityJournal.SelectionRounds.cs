@@ -248,6 +248,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // The initial first side and both successor Stage 1 roles support Repeat.
         var repeated = slot is CampaignCombatSelectionSlot.StageOneFirst
                 or CampaignCombatSelectionSlot.SuccessorStageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneSecond
+                or CampaignCombatSelectionSlot.SuccessorLaterFirst or CampaignCombatSelectionSlot.SuccessorLaterSecond
             && CampaignHostAdapter.IsNativeRepeatCombatNoAttackPending(authority.Session);
         var accepted = repeated
             ? CampaignHostAdapter.CompleteNativeRepeatCombatNoAttack(authority.Session)

@@ -168,9 +168,6 @@ public static class CampaignOpenSeatCatalog
     internal static IReadOnlyList<string>? StagesAt(LandSequencePosition position, bool isFirstTurn)
     {
         if (position.PhaseId == LandPhaseIds.EndOfTurn) return [];
-        if (!isFirstTurn && position.OperationStage != 1)
-            return position is { OperationStage: 2, PhaseId: LandPhaseIds.InitiativeDeclaration }
-                ? ["stage-entry-initiative-declaration"] : [];
         if (isFirstTurn && position.OperationStage < 2) return null;
         if (position.PhaseId == LandPhaseIds.InitiativeDeclaration) return ["stage-entry-initiative-declaration"];
         if (PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, isFirstTurn) is null) return [];

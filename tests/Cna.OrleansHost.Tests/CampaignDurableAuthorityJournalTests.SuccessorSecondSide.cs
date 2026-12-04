@@ -88,8 +88,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         return optionOrdinal;
     }
 
-    private static async Task AssertHistoricalSecondReserveAccepted(OwnerHttpHarness outward,
-        JournalFixture fixture, CampaignCreationRequest request, ExerciseSession frontier, CampaignSeatCredential[] seats)
+    private static async Task AssertHistoricalReserveAccepted(OwnerHttpHarness outward,
+        JournalFixture fixture, CampaignCreationRequest request, ExerciseSession frontier, CampaignSeatCredential[] seats, int sourceVersion)
     {
         var position = CampaignExercises.QueryCheckpoint(frontier);
         var activeSide = CampaignHostObservation.Query(frontier, seats[0].Audience).Position!.ActiveSide;
@@ -98,13 +98,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var waitingResponse = await outward.OpenForSeatResponse(waiting);
         Assert.Equal(HttpStatusCode.OK, waitingResponse.Status);
         Assert.Empty(ParseOpen(waitingResponse.Body));
-        var expected = TurnSuccessorViewGoldens.AssertDiscoveryDelta(frontier, request, owner.Audience, 42);
+        Assert.Equal(sourceVersion, position.ContractVersion);
+        var expected = sourceVersion == 42
+            ? TurnSuccessorViewGoldens.AssertDiscoveryDelta(frontier, request, owner.Audience, sourceVersion)
+            : new CampaignOpenSeatEntry("stage-entry-reserve", "stage-entry-reserve", ["land.stage-entry-reserve"], false);
         var ownerResponse = await outward.OpenForSeatResponse(owner);
         Assert.Equal(HttpStatusCode.OK, ownerResponse.Status);
         var offer = Assert.Single(ParseOpen(ownerResponse.Body));
         Assert.Equal(expected.OpeningStage, offer.OpeningStage);
         Assert.Equal(expected.ActionStage, offer.ActionStage);
         Assert.Equal(expected.ActingElementIds, offer.Elements);
+        Assert.Equal(expected.RuleNotImplemented, offer.RuleNotImplemented);
         var actor = Assert.Single(offer.Elements);
         var opening = await QueryOpeningForOpenSeatTest(outward, owner, actor, offer.OpeningStage);
         var choices = opening.Visible.GetProperty("choices").EnumerateArray().ToArray();
@@ -115,7 +119,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var history = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
         var index = PendingOracleAssertions.HistoryCount(frontier);
         using var reserve = JsonDocument.Parse(history[index]);
-        Assert.Equal(43, reserve.RootElement.GetProperty("contractVersion").GetInt32());
+        Assert.Equal(sourceVersion == 54 ? 58 : 43, reserve.RootElement.GetProperty("contractVersion").GetInt32());
         Assert.Equal(position.PositionId, reserve.RootElement.GetProperty("positionId").GetString());
         Assert.Equal(activeSide, reserve.RootElement.GetProperty("side").GetString());
     }
