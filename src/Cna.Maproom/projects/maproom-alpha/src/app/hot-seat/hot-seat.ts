@@ -55,6 +55,13 @@ export class HotSeat {
   protected readonly setupBusy = signal(false);
 
   constructor() {
+    if (inject(ActivatedRoute).snapshot.data['localPreview'] === true) {
+      const launch = /^#launch=([0-9a-f]{64})$/.exec(location.hash);
+      if (launch) {
+        history.replaceState(history.state, '', location.pathname);
+        void this.importLaunchSeats(launch[1]);
+      }
+    }
     const originalTitle = document.title;
     effect(() => {
       const phase = this.session.phase();
@@ -83,16 +90,38 @@ export class HotSeat {
     this.setupError.set('');
     try {
       if (file.size > 8192) throw new Error();
-      const lines = (await file.text()).trim().split(/\r?\n/);
-      if (lines.length !== 2) throw new Error();
-      if (this.session.phase() === 'setup')
-        await this.session.configure(
-          parseSeatCredentialJson(lines[0]),
-          parseSeatCredentialJson(lines[1]),
-        );
+      await this.configureSeatPair(await file.text());
     } catch {
       this.setupError.set('Choose the seats.jsonl file from your local save directory.');
     }
+  }
+
+  private async importLaunchSeats(token: string): Promise<void> {
+    try {
+      const response = await fetch('/local-play/start', {
+        method: 'POST',
+        body: token,
+        mode: 'same-origin',
+        redirect: 'error',
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error();
+      await this.configureSeatPair(await response.text());
+    } catch {
+      this.setupError.set(
+        'Launch link expired or unavailable. Choose your local seats.jsonl file.',
+      );
+    }
+  }
+
+  private async configureSeatPair(contents: string): Promise<void> {
+    const lines = contents.trim().split(/\r?\n/);
+    if (lines.length !== 2) throw new Error();
+    if (this.session.phase() === 'setup')
+      await this.session.configure(
+        parseSeatCredentialJson(lines[0]),
+        parseSeatCredentialJson(lines[1]),
+      );
   }
 
   protected setupFromCredentials(

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Measure the prebuilt local Host and verify the connected demo across a process restart."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -27,12 +28,14 @@ def rss(host):
 
 
 @contextmanager
-def launch(save, log):
+def launch(save, log, launcher, desktop):
     start = time.monotonic()
     with log.open("wb") as output:
         host = subprocess.Popen(
-            [ROOT / "scripts/play.sh"], stdout=output, stderr=subprocess.STDOUT,
-            env={**os.environ, "SANDTABLE_LOCAL_PLAY_DATA": str(save)},
+            [launcher], stdout=output, stderr=subprocess.STDOUT, cwd=log.parent,
+            env={**os.environ, "SANDTABLE_LOCAL_PLAY_DATA": str(save),
+                 "PATH": str(desktop) if desktop else os.environ["PATH"],
+                 "SANDTABLE_TEST_BROWSER": str(log.with_suffix(".browser"))},
         )
         try:
             while time.monotonic() - start < 90 and host.poll() is None:
@@ -41,12 +44,29 @@ def launch(save, log):
                     address = match[1].decode()
                     with HTTP.open(address + "/hot-seat", timeout=5) as page:
                         assert b"<mr-root" in page.read()
+                    if desktop:
+                        opened = log.with_suffix(".browser")
+                        if not opened.exists() or not opened.stat().st_size:
+                            time.sleep(0.05)
+                            continue
+                        assert Path(opened.read_text().strip()) == save / "open-preview.htm"
                     break
                 time.sleep(0.05)
             else:
                 raise RuntimeError("Local Host did not serve Maproom within 90 seconds.")
+            if desktop:
+                page = save / "open-preview.htm"
+                assert page.stat().st_mode & 0o777 == 0o600
+                token = re.search(rb"#launch=([a-f0-9]{64})", page.read_bytes())[1].decode()
+                reject_bootstrap(address, token, origin="https://unrelated.invalid")
+                reject_bootstrap(address, token, site="cross-site")
+                reject_bootstrap(address, "0" * 64)
+                reject_bootstrap(address, "")
             print(f"Ready in {time.monotonic() - start:.2f}s, RSS {rss(host)} KiB", flush=True)
             yield address, host
+            if desktop:
+                reject_bootstrap(address, token)
+                assert token.encode() not in log.read_bytes()
         finally:
             if host.poll() is None:
                 host.send_signal(signal.SIGINT)
@@ -64,6 +84,18 @@ def launch(save, log):
             raise RuntimeError("A private credential appeared in Host output.")
 
 
+def reject_bootstrap(address, token, origin=None, site="same-origin"):
+    headers = {"Origin": origin or address, "Sec-Fetch-Site": site}
+    request = Request(address + "/local-play/start", headers=headers,
+                      data=token.encode("ascii"))
+    try:
+        HTTP.open(request, timeout=5).close()
+    except HTTPError as error:
+        assert error.code == 404 and error.headers["Cache-Control"] == "no-store"
+    else:
+        raise AssertionError("Invalid or spent launch ticket was accepted")
+
+
 def verify(address, save):
     request = Request(address + "/api/v2/campaigns/technical-preview/verification", headers={
         "X-Sandtable-Operator": (save / "operator.key").read_text(), "Sec-Fetch-Site": "same-origin",
@@ -77,31 +109,51 @@ def verify(address, save):
 def browser_run(address, save, resume=False):
     subprocess.run(["npm", "run", "test:e2e:demo"], cwd=MAPROOM, check=True, env={
         **os.environ, "MAPROOM_DEMO_BASE_URL": address, "MAPROOM_DEMO_RESUME": str(int(resume)),
+        "MAPROOM_DEMO_LAUNCH_FILE": str(save / "open-preview.htm") if (save / "open-preview.htm").exists() else "",
         "MAPROOM_DEMO_CREDENTIAL_FILE": str(save / "seats.jsonl"),
     })
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--launcher", type=Path, help="Check an extracted native bundle")
+    launcher = parser.parse_args().launcher
     with tempfile.TemporaryDirectory(prefix="sandtable-play-") as tmp:
         save = Path(tmp) / "save"
-        with launch(save, Path(tmp) / "first.log") as (address, host):
+        desktop = None
+        if launcher:
+            launcher = launcher.resolve()
+            desktop = Path(tmp) / "desktop"
+            desktop.mkdir()
+            for name in ("dirname",):
+                (desktop / name).symlink_to(Path("/usr/bin") / name)
+            for name in ("open", "xdg-open"):
+                handler = desktop / name
+                handler.write_text('#!/bin/sh\nprintf "%s\\n" "$1" > "$SANDTABLE_TEST_BROWSER"\n')
+                handler.chmod(0o700)
+        else:
+            launcher = ROOT / "scripts/play.sh"
+        with launch(save, Path(tmp) / "first.log", launcher, desktop) as (address, host):
             for path, mode in [(save, 0o700), (save / "operator.key", 0o600), (save / "seats.jsonl", 0o600)]:
                 assert path.stat().st_mode & 0o777 == mode
             for name in ("NOTICE", "LICENSE"):
                 with HTTP.open(f"{address}/notices/{name}.txt", timeout=5) as response:
                     assert response.read() == (ROOT / name).read_bytes()
-            for name in ("seats.jsonl", "operator.key", "technical-preview.sqlite"):
+            for name in ("seats.jsonl", "operator.key", "open-preview.htm", "technical-preview.sqlite"):
                 try:
                     HTTP.open(f"{address}/{name}", timeout=5).close()
                 except HTTPError as error:
                     assert error.code == 404
                 else:
                     raise AssertionError("A private save file was served over HTTP.")
+            started = time.monotonic()
             browser_run(address, save)
+            print(f"Connected route {time.monotonic() - started:.2f}s", flush=True)
             before = verify(address, save)
             print(f"Checkpoint RSS {rss(host)} KiB", flush=True)
-        print(f"Stopped save {disk(save)} KiB; Host with Maproom {disk(HOST)} KiB", flush=True)
-        with launch(save, Path(tmp) / "restart.log") as (address, _):
+        installed = launcher.parent if desktop else HOST
+        print(f"Stopped save {disk(save)} KiB; installed {disk(installed)} KiB", flush=True)
+        with launch(save, Path(tmp) / "restart.log", launcher, desktop) as (address, _):
             assert verify(address, save) == before, "Committed checkpoint changed across restart"
             browser_run(address, save, resume=True)
             assert verify(address, save) == before, "Reopening the checkpoint changed history"

@@ -358,6 +358,8 @@ Open the printed loopback URL and choose **Open local seat file**. Select `seats
 the campaign and renews its seats. Keep the whole save directory private. A stopped Host still
 counts toward decision deadlines. See [local play and recovery](docs/work/embedded-local-play.md).
 
+For a self-contained Technical Preview build, see [play bundles](docs/work/technical-preview-bundles.md).
+
 **Disposable PostgreSQL demo.** Start a fresh synthetic hot-seat campaign:
 
 ```sh

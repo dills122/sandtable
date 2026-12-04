@@ -375,7 +375,8 @@ The **embedded local-play pilot** is an opt-in configuration of the existing Hos
 service. It uses the durable v2 API and private journal directory, not the temporary MAP-08 seat
 sessions; see the [pilot results](docs/work/2026-11-embedded-local-play-pilot.md).
 The [local play launcher](docs/work/embedded-local-play.md) serves the prebuilt Maproom from
-that Host and opens the same synthetic campaign on each launch.
+that Host and opens the same synthetic campaign on each launch. The [Technical Preview bundle](docs/work/technical-preview-bundles.md)
+packages both as a local application.
 
 ## Domain modules and reserved names
 
