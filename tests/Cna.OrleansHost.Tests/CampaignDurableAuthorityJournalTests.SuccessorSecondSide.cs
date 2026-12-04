@@ -28,9 +28,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         RunSuccessorFirstMovementHttp(1, 106UL, true, false, wellsV2: true, completeFirstSide: true, completeStageTwoPreamble: true);
 
     [Fact]
-    public Task FreshContactLabHttpCampaignExercisesSuccessorSecondSideRepeat() =>
-        RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true,
-            exerciseRuntimeBranch: true, completeStageTwoPreamble: true);
+    public Task FreshContactLabHttpCampaignExercisesSuccessorSecondSideRepeat() => RunContactJourney(OptionSample.None);
 
     [Fact]
     public Task FreshHttpCampaignResumesSuccessorSecondSideReaction() =>
@@ -43,13 +41,24 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     [Fact]
     public Task EvenIndexedSecondSideContactOptionsAreAcceptedFromSampledHttpOpenings() =>
-        RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true, exerciseRuntimeBranch: true,
-            completeStageTwoPreamble: true, optionSample: OptionSample.Even);
+        RunContactJourney(OptionSample.Even);
 
     [Fact]
     public Task OddIndexedSecondSideContactOptionsAreAcceptedFromSampledHttpOpenings() =>
+        RunContactJourney(OptionSample.Odd);
+
+    // These three rows share one pinned event stream. The first verifies every persisted prefix.
+    // The parity rows submit every option from its own fork and replay the accepted branch cold.
+    private static Task RunContactJourney(OptionSample sample) =>
         RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true, exerciseRuntimeBranch: true,
-            completeStageTwoPreamble: true, optionSample: OptionSample.Odd);
+            completeStageTwoPreamble: true, optionSample: sample);
+
+    private static bool IncludesOrdinal(OptionSample sample, int ordinal) => sample switch
+    {
+        OptionSample.Even => ordinal % 2 == 0,
+        OptionSample.Odd => ordinal % 2 != 0,
+        _ => true,
+    };
 
     private enum OptionSample { None, All, Even, Odd }
 
@@ -69,8 +78,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             {
                 // Each independently scheduled contact row enumerates the same choices in
                 // discovery order. Splitting the ordinal stream also distributes singleton cuts.
-                var even = optionOrdinal++ % 2 == 0;
-                if (sample == OptionSample.Even && !even || sample == OptionSample.Odd && even) continue;
+                if (!IncludesOrdinal(sample, optionOrdinal++)) continue;
                 using var fork = fixture.ForkSqliteOpening();
                 var journal = fork.Open(clock);
                 await using var probe = await OwnerHttpHarness.Start(journal, request.CampaignId);
@@ -89,7 +97,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     }
 
     private static async Task AssertHistoricalReserveAccepted(OwnerHttpHarness outward,
-        JournalFixture fixture, ManualClock clock, CampaignCreationRequest request, ExerciseSession frontier, CampaignSeatCredential[] seats, int sourceVersion)
+        JournalFixture fixture, ManualClock clock, CampaignCreationRequest request, ExerciseSession frontier, CampaignSeatCredential[] seats, int sourceVersion,
+        OptionSample previewSample = OptionSample.All)
     {
         var position = CampaignExercises.QueryCheckpoint(frontier);
         var activeSide = CampaignHostObservation.Query(frontier, seats[0].Audience).Position!.ActiveSide;
@@ -105,6 +114,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var originalHistory = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
             for (var i = 0; i < hashes.Count; i++)
             {
+                if (!IncludesOrdinal(previewSample, i)) continue;
                 var prefix = index - 1 - hashes.Count + i;
                 using var fork = fixture.ForkSqliteOpening(request.CampaignId, prefix);
                 var probe = fork.Open(clock);

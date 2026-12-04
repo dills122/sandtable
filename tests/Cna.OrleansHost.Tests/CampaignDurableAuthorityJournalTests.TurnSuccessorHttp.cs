@@ -53,6 +53,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     {
         var laterStageContact = laterStages?.CombatBlock;
         var sampleOptions = optionSample != OptionSample.None;
+        var partitionedContactOptions = optionSample is OptionSample.Even or OptionSample.Odd;
+        var auditJourney = laterStages is null && !partitionedContactOptions;
         var optionOrdinal = 0;
         using var fixture = new JournalFixture(forceSqlite: sampleOptions);
         var clock = new ManualClock();
@@ -287,7 +289,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(other, selected.Key, selected.ActionStage, cut.Revision, action)).Status);
                 Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision + 1, action)).Status);
             }
-            if (completeStageTwoPreamble && requireRepeat && declarations == 5)
+            if (completeStageTwoPreamble && requireRepeat && declarations == 5 && !partitionedContactOptions)
                 livePreamble = SuccessorOwnershipAssertions.BuildPreambleAfterRepeat(journal.ReadVerified(request.CampaignId),
                     selected.Seat.Audience, Array.IndexOf(cut.Refs, action));
             var (accepted, response) = await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action);
@@ -296,7 +298,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal((accepted, response), await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action));
             if (completeFirstSide || declarations == 4)
             {
-                var session = laterStages is not null ? journal.ReadVerified(request.CampaignId) : VerifyReplay();
+                // These drivers need the cursor when looking for the second side or the Stage 2 preamble.
+                if (!auditJourney && completeStageTwoPreamble && (declarations < 4 || declarations == 4 && secondSide))
+                    continue;
+                var session = auditJourney ? VerifyReplay() : journal.ReadVerified(request.CampaignId);
                 if (completeFirstSide)
                 {
                     if (completeStageTwoPreamble && declarations == 4 && !secondSide
@@ -345,22 +350,25 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                         AssertSecondSideHistory(records, initialTurn, exerciseRuntimeBranch, exerciseSuccessorReaction);
                         AssertCheckpointTamper(session, records[^1]);
-                        await fixture.AssertEveryPersistedPendingPrefix(request, session, "a3-preamble", allowNewSuccessorTail: true,
-                            prefixCheck: (_, forward, cold) =>
-                            {
-                                SuccessorOwnershipAssertions.AssertPrefix(forward);
-                                SuccessorOwnershipAssertions.AssertPrefix(cold);
-                                if (livePreamble.Remove(PendingOracleAssertions.HistoryCount(cold), out var built))
+                        if (!partitionedContactOptions)
+                        {
+                            await fixture.AssertEveryPersistedPendingPrefix(request, session, "a3-preamble", allowNewSuccessorTail: true,
+                                prefixCheck: (_, forward, cold) =>
                                 {
-                                    var expected = CampaignExercises.Reconstruct(built);
-                                    var replay = CampaignExercises.Reconstruct(cold);
-                                    Assert.True(expected.IsVerified && replay.IsVerified);
-                                    Assert.Equal(expected.EventStreamHash, replay.EventStreamHash);
-                                    Assert.Equal(expected.ReconstructedSnapshotBytes, replay.ReconstructedSnapshotBytes);
-                                }
-                            });
-                        Assert.Empty(livePreamble);
-                        await AssertHistoricalReserveAccepted(outward, fixture, clock, request, session, seats, 54);
+                                    SuccessorOwnershipAssertions.AssertPrefix(forward);
+                                    SuccessorOwnershipAssertions.AssertPrefix(cold);
+                                    if (livePreamble.Remove(PendingOracleAssertions.HistoryCount(cold), out var built))
+                                    {
+                                        var expected = CampaignExercises.Reconstruct(built);
+                                        var replay = CampaignExercises.Reconstruct(cold);
+                                        Assert.True(expected.IsVerified && replay.IsVerified);
+                                        Assert.Equal(expected.EventStreamHash, replay.EventStreamHash);
+                                        Assert.Equal(expected.ReconstructedSnapshotBytes, replay.ReconstructedSnapshotBytes);
+                                    }
+                                });
+                            Assert.Empty(livePreamble);
+                        }
+                        await AssertHistoricalReserveAccepted(outward, fixture, clock, request, session, seats, 54, optionSample);
                         VerifyReplay();
                         return;
                     }
