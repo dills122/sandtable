@@ -287,6 +287,13 @@
         ],
         "RuleNotImplemented": false
       }
+    ],
+    "PreviewEventStreamHashes": [
+      "sha256:5e99ba29e25e3bcd4b4e5c89f08748a56b3f5fffcc51bee65b564feff5138ffc",
+      "sha256:658df8e6b4e73f5a85f6114a78434aacc75cf0815e0562a27740a13b5b7374c0",
+      "sha256:671d18be4a57ba6a6da70673da6c94e2ff0a3c0eb5ed752785a7535f41c384d4",
+      "sha256:4b90dabddf433200ee15d0ad4259d3a3460eaf92096f94c3f1504b74ae65c3a8",
+      "sha256:cab1aec66eba473e5e5c5e5926ff98faa6da5ab86f099e2af657c0b2d8b3445d"
     ]
   },
   {
@@ -307,6 +314,13 @@
         ],
         "RuleNotImplemented": false
       }
+    ],
+    "PreviewEventStreamHashes": [
+      "sha256:8892bf2d090688a3ca4b58749bcea4ed1fcf68489e028845c922174b6a53d04f",
+      "sha256:a664f363c1aa1cd740600068cf060da7988ebd38a02d8d220002759912944c96",
+      "sha256:1160c62a45b9e851b52917a9f61cd3beef9b57a0715a88a3dc391b1926f57fb9",
+      "sha256:8a19e03d2196a54ed5d2eb7b882892d1fc0d7b7a07920eeec7b493acfa51503c",
+      "sha256:3528112ffab4b7eaddf9036c997c62e4c722da5b9ba0eebf51956f4f3ac9f684"
     ]
   },
   {
@@ -327,6 +341,40 @@
         ],
         "RuleNotImplemented": false
       }
+    ],
+    "PreviewEventStreamHashes": [
+      "sha256:aa69fb91f7371be49a7ae278d94acde25d88286305dd67c4bf8621b6bf3d841f",
+      "sha256:b1554661201781df6254ca58c6d84f41fc00b35800d79a4b46e29a30a65994d9",
+      "sha256:261af0529997b1441b21eae424d103100d4e8693676ae58e33d162ef7e62b9b6",
+      "sha256:dc8e5ed71e7d6006a907782f3bde59fc84648f1dfc04e8c78eb47040abc518ca",
+      "sha256:2c17a4e73f2b5dd19efc707487c79fad2c785e7e0800e72c91d9b29a225014ca"
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1-a3-preamble",
+    "Seed": 3,
+    "Prefix": 137,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:1e468579e6d1306daf1349d013f164e41f6ea5ef1c438bbb86aecd77c4b4efba",
+    "Baseline": "d61f123c97dcae01f3523c7ffbb423630f15725f283725a40fb1ddada83fa09b",
+    "Frontier": "e4a1e2a9a642f1d3edbbaf28d614a16344fa53d09fe9bcca0e29d3e57dd3a09c",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ],
+    "PreviewEventStreamHashes": [
+      "sha256:e5a71fcaf5745bbac46a0f27bf57db56b7d0cd86ca97ead2e89ecf31fa3f92db",
+      "sha256:6e492d071ce0743d38e87e42a812614a23c75114209de448e56f4f6877761075",
+      "sha256:818fd2fe994aa1480095873b917b6f452e655f8eee1243e604411cbb53cf5bb8",
+      "sha256:23abf2ac9c486a46c20548bf2b9884126e1abe64c6af2b417d1d8d818898b5e3",
+      "sha256:fc151ecca28001f59e14cb559858d914ca2c8edcf81d24b14aa9cb25a2650114"
     ]
   },
   {
@@ -347,6 +395,13 @@
         ],
         "RuleNotImplemented": false
       }
+    ],
+    "PreviewEventStreamHashes": [
+      "sha256:bfbd3b6cf90e865cf91ba14ce7a03baf4468c34582d835732ddc0d9e352b277a",
+      "sha256:057dd84a1d95bc1282e0bb6770a64442f3479a7ee8186f76fb6a36b20fd0b2db",
+      "sha256:5f1dded438a6570961a4b3190b9cd14bb362d63009665419ce7e041311f0e5aa",
+      "sha256:ec4e3c7c366c5630cdabf1c21a74d49ffc2c7b12116ccb1eda102b078497de28",
+      "sha256:f38b2f286e01f57b61ba2321de58b89ecf225072f4d77d8e83119c09cf981f9a"
     ]
   },
   {
@@ -367,6 +422,13 @@
         ],
         "RuleNotImplemented": false
       }
+    ],
+    "PreviewEventStreamHashes": [
+      "sha256:7f048bce18b7be73864d738ca8099aa80b879f75d89b4600a72f90e4279fd71a",
+      "sha256:982ce9840bbe6c0f637ee5286aabe3b51a03d6f76f4ff3f64ade02d3d08be6f0",
+      "sha256:22d9ab82d025e69fdb95cb89165904144de0e0f7748440676ffc5bd974df8cd5",
+      "sha256:aaa004718ddfc415b3b7555d1cc9556e87795ed0f8804dc272c1eb9169296b41",
+      "sha256:22acc5ec1a0071f587e7e128564309ea5eaedd192cdc3459f9aeb9a12ea9f36b"
     ]
   },
   {
@@ -387,6 +449,13 @@
         ],
         "RuleNotImplemented": false
       }
+    ],
+    "PreviewEventStreamHashes": [
+      "sha256:677f387ce375904040f9d81a86c7c891c4ca31fea31acb99d17fb444f39af98d",
+      "sha256:fe9bd161919d43a0d610b988dbb04eb823309806eb784b61a7268776e18561e4",
+      "sha256:4a6731dc5ea4c69ecd3b20720ff055c4943a3e47a75556a2ce2934b1844069b1",
+      "sha256:d2225687a47f2dcabc291d2939dde0a28f124a1b5d5910a5b212f59d83a9d625",
+      "sha256:da442a8dec6f165ebc4df38cc9356a1d4cae631d4044f822b8a2687a307de478"
     ]
   }
 ]
