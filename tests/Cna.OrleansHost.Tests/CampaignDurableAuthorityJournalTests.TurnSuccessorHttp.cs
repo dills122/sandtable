@@ -48,15 +48,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     private static async Task RunSuccessorFirstMovementHttp(int initialTurn, ulong seed, bool raceToTheWells,
         bool exerciseSuccessorReaction, bool wellsV2 = false, bool completeFirstSide = false, bool exerciseRuntimeBranch = false,
-        bool combatFixture = false, bool completeStageTwoPreamble = false, OptionSample optionSample = OptionSample.None, bool completeSuccessorTurn = false, LaterContactBlock? laterStageContact = null)
+        bool combatFixture = false, bool completeStageTwoPreamble = false, OptionSample optionSample = OptionSample.None,
+        LaterSuccessorJourney? laterStages = null)
     {
+        var laterStageContact = laterStages?.CombatBlock;
         var sampleOptions = optionSample != OptionSample.None;
         var optionOrdinal = 0;
         using var fixture = new JournalFixture(forceSqlite: sampleOptions);
         var clock = new ManualClock();
         var journal = fixture.Create(clock);
         var template = combatFixture ? CombatTurnBoundaryRequest(seed)
-            : exerciseRuntimeBranch || laterStageContact is not null ? new CampaignCreationRequest(1, "campaign-turn-successor-contact-lab",
+            : exerciseRuntimeBranch || laterStages is { ContactLab: true } ? new CampaignCreationRequest(1, "campaign-turn-successor-contact-lab",
             Cna.Core.Rules.Cna1979Ruleset.Manifest.Hash, seed, "tp.race-to-the-wells.contact-lab.v1",
             "sha256:45949317b83635769298a708370530a085c0aba56628cb7fa0de8b79cab65e17",
             "rules-lab.content.race-to-the-wells.contact-lab.v1",
@@ -72,7 +74,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             "rules-lab.content.race-to-the-wells.v1",
             "sha256:c302d76fe7c024e9fe3c8b8bbf3c42fbf415a941af4df929b6f75cc392c3800e",
             "race-to-the-wells") : TurnBoundaryRequest(initialTurn);
-        var campaignId = completeSuccessorTurn ? template.CampaignId + "-a4" : completeStageTwoPreamble ? template.CampaignId + "-a3-preamble" : completeFirstSide ? template.CampaignId + (exerciseRuntimeBranch ? "-a2-runtime" : "-a2-first-side")
+        var campaignId = laterStages is not null ? template.CampaignId + "-a4" : completeStageTwoPreamble ? template.CampaignId + "-a3-preamble" : completeFirstSide ? template.CampaignId + (exerciseRuntimeBranch ? "-a2-runtime" : "-a2-first-side")
             : exerciseSuccessorReaction ? template.CampaignId + "-reaction" : template.CampaignId;
         var request = new CampaignCreationRequest(template.ContractVersion, campaignId, template.RulesetHash,
             seed, template.SetupId, template.SetupHash, template.ContentPackId, template.ContentHash, template.ScenarioId);
@@ -294,7 +296,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal((accepted, response), await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action));
             if (completeFirstSide || declarations == 4)
             {
-                var session = completeSuccessorTurn ? journal.ReadVerified(request.CampaignId) : VerifyReplay();
+                var session = laterStages is not null ? journal.ReadVerified(request.CampaignId) : VerifyReplay();
                 if (completeFirstSide)
                 {
                     if (completeStageTwoPreamble && declarations == 4 && !secondSide
@@ -310,9 +312,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     {
                         Assert.Equal("land.position.operation-2.first-player.reserve-designation",
                             CampaignExercises.QueryCheckpoint(session).PositionId);
-                        if (completeSuccessorTurn)
+                        if (laterStages is not null)
                         {
-                            await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, wellsV2, laterStageContact);
+                            await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, laterStages);
                             return;
                         }
                         if (exerciseRuntimeBranch)
