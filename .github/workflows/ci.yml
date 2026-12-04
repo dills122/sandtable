@@ -242,6 +242,10 @@ jobs:
         run: dotnet restore Sandtable.slnx '/bl:artifacts/ci/restore-{}.binlog'
       - name: Build
         run: dotnet build Sandtable.slnx --configuration Release --no-restore '/bl:artifacts/ci/build-{}.binlog'
+      - name: Check Orleans shard weights and predicted headroom
+        env:
+          ORLEANS_PLAN_BUDGET_FRACTION: ${{ vars.ORLEANS_PLAN_BUDGET_FRACTION }}
+        run: python3 .github/scripts/orleans_partition.py check-plan
       - name: Retain shared solution build for downstream jobs
         # Three paths on purpose, not two: with only artifacts/bin + artifacts/obj,
         # upload-artifact's "least common ancestor" root collapses to .../artifacts
@@ -273,6 +277,7 @@ jobs:
           python3 .github/scripts/long_suite_partition_test.py
           python3 .github/scripts/local_tests_test.py
           python3 .github/scripts/orleans_partition_test.py
+          python3 .github/scripts/orleans_hosted_weights_test.py
       - name: Build Release row discovery helper
         run: dotnet build .github/scripts/ReleaseTestRows/ReleaseTestRows.csproj --configuration Release '/bl:artifacts/ci/row-helper-{}.binlog'
       - name: Discover actual Release rows and prove complementary filters

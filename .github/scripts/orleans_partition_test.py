@@ -142,7 +142,7 @@ class ExecuteTests(unittest.TestCase):
         custom = self.tmp.name + '/nightly.json'
         Path(custom).write_text(json.dumps({T + 'B.Heavy': 100.0}))
         counts = op.inventory(self.listing)
-        def runner(cmd, log):
+        def runner(cmd, log, **context):
             (self.out / 'r.xml').write_text(xml(rows_for(counts))); return 0
         with mock.patch.object(op, 'build_plan', wraps=op.build_plan) as plan:
             self.assertEqual(op.execute(1, 1, self.out, runner=runner,
@@ -168,8 +168,10 @@ class ExecuteTests(unittest.TestCase):
 
     def test_started_row_timeout_is_not_retried(self):
         calls = []
-        def runner(cmd, log):
+        def runner(cmd, log, **context):
             calls.append(cmd)
+            self.assertEqual(context['shard'], 1)
+            self.assertEqual(set(context['planned_rows']), set(self.listing) - op.EXCLUDED)
             return op.ROW_TIMEOUT
         self.assertEqual(self.run_execute(runner), op.ROW_TIMEOUT)
         self.assertEqual(len(calls), 1)
@@ -197,7 +199,7 @@ class ExecuteTests(unittest.TestCase):
 
     def test_reportless_non_timeout_failure_is_not_retried(self):
         calls = []
-        def runner(cmd, log):
+        def runner(cmd, log, **context):
             calls.append(cmd)
             return 2
         self.assertEqual(self.run_execute(runner), 2)
@@ -227,7 +229,7 @@ class ExecuteTests(unittest.TestCase):
 
     def test_two_stalls_without_report_fail(self):
         calls = []
-        def runner(cmd, log):
+        def runner(cmd, log, **context):
             calls.append(cmd); return 124
         self.assertEqual(self.run_execute(runner), 124)
         self.assertEqual(len(calls), 2)
@@ -235,7 +237,7 @@ class ExecuteTests(unittest.TestCase):
     def test_stall_then_success_retries_once(self):
         counts = op.inventory(self.listing)
         calls = []
-        def runner(cmd, log):
+        def runner(cmd, log, **context):
             calls.append(cmd)
             if len(calls) == 1:
                 return 124
@@ -245,13 +247,13 @@ class ExecuteTests(unittest.TestCase):
 
     def test_real_failure_with_report_is_not_retried(self):
         calls = []
-        def runner(cmd, log):
+        def runner(cmd, log, **context):
             calls.append(cmd); (self.out / 'r.xml').write_text(xml([], failed=0)); return 2
         self.assertEqual(self.run_execute(runner), 2)
         self.assertEqual(len(calls), 1)
 
     def test_exit_zero_without_matching_report_fails(self):
-        def runner(cmd, log):
+        def runner(cmd, log, **context):
             return 0
         with self.assertRaises(ValueError):
             self.run_execute(runner)
