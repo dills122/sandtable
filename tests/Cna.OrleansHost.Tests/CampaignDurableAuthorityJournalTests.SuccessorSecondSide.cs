@@ -99,9 +99,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         Assert.Equal(HttpStatusCode.OK, waitingResponse.Status);
         Assert.Empty(ParseOpen(waitingResponse.Body));
         Assert.Equal(sourceVersion, position.ContractVersion);
-        var expected = sourceVersion == 42
-            ? TurnSuccessorViewGoldens.AssertDiscoveryDelta(frontier, request, owner.Audience, sourceVersion)
-            : new CampaignOpenSeatEntry("stage-entry-reserve", "stage-entry-reserve", ["land.stage-entry-reserve"], false);
+        var expected = TurnSuccessorViewGoldens.AssertDiscoveryDelta(frontier, request, owner.Audience, sourceVersion);
         var ownerResponse = await outward.OpenForSeatResponse(owner);
         Assert.Equal(HttpStatusCode.OK, ownerResponse.Status);
         var offer = Assert.Single(ParseOpen(ownerResponse.Body));

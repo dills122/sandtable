@@ -268,5 +268,125 @@
         "RuleNotImplemented": false
       }
     ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1-a3-preamble",
+    "Seed": 2,
+    "Prefix": 135,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:49fe8ba5df92095210de17127a05dbeb014eccc73e56312a11c55b21965962b9",
+    "Baseline": "35fb01c7f53c7d47e5dc0b7b71b7b6d75caa4ab8e09b98713c7e3fdfbc00c9b7",
+    "Frontier": "2260c57b0439505365577a5c2aaf873b8e5080f42999ded72b4c22d4c9f55b1a",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1-a3-preamble",
+    "Seed": 2,
+    "Prefix": 154,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:2e4d9be52f33ff91445098d477cced541533c3db09be7c449744eb2bb3a5231a",
+    "Baseline": "d61f123c97dcae01f3523c7ffbb423630f15725f283725a40fb1ddada83fa09b",
+    "Frontier": "e4a1e2a9a642f1d3edbbaf28d614a16344fa53d09fe9bcca0e29d3e57dd3a09c",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt1-a3-preamble",
+    "Seed": 3,
+    "Prefix": 135,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:049cf1c2771cb40689b2be0faf80cf2d75d96cd61ad4a88609b4758b12d64600",
+    "Baseline": "d61f123c97dcae01f3523c7ffbb423630f15725f283725a40fb1ddada83fa09b",
+    "Frontier": "e4a1e2a9a642f1d3edbbaf28d614a16344fa53d09fe9bcca0e29d3e57dd3a09c",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-boundary-gt12-a3-preamble",
+    "Seed": 12345,
+    "Prefix": 135,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:247fc980cb4c298c6a02650de75b58505bd739ba8607ff2c43eb4c3d161466d2",
+    "Baseline": "8040203ccc52970891e505bf655c2b4990ffeb768b7d68d717301d481546a1f9",
+    "Frontier": "f60d2677a302bbf13b7c51a293edc437ead4ccb0282f75daab3773163fc8075b",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-successor-contact-lab-a3-preamble",
+    "Seed": 100,
+    "Prefix": 151,
+    "Owner": "Commonwealth",
+    "EventStreamHash": "sha256:57826d3cc978b1b7b90c42ccb328b2d817f44b8c7b3d2bab9215501e73e734e3",
+    "Baseline": "1981da294d3700cb235749b357d6fc29d5c50e2ceb0d7bb7d178affaeff09fd3",
+    "Frontier": "29bca9be015449231ff101f38c29bd97973947e7e08a47d195152ecb4d5b5e3a",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
+  },
+  {
+    "CampaignId": "campaign-turn-successor-wells-v2-a3-preamble",
+    "Seed": 106,
+    "Prefix": 135,
+    "Owner": "Axis",
+    "EventStreamHash": "sha256:e2a5be052b62df389ba39e1c2b9f028149f3e375d2ff271ee50189595a8221ef",
+    "Baseline": "108ec57ec402f32a48b9e4937d1b1266d669c43f0cd470b7d26a8d183ac73a69",
+    "Frontier": "7d10c74306da5c06e4d72e1e1afa2f40839c9e6f172d87a486e530374bb34d67",
+    "OldOpen": [],
+    "NewOpen": [
+      {
+        "OpeningStage": "stage-entry-reserve",
+        "ActionStage": "stage-entry-reserve",
+        "ActingElementIds": [
+          "land.stage-entry-reserve"
+        ],
+        "RuleNotImplemented": false
+      }
+    ]
   }
 ]
