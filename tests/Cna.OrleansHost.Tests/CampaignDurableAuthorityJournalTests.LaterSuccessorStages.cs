@@ -33,7 +33,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     [Fact]
     public Task AlternateWellsV2HolderReachesTurnThreeEntry() =>
-        DriveLaterSuccessorStages(1, 107, wellsV2: true, holder: CampaignActionAudience.Commonwealth);
+        DriveLaterSuccessorStages(1, 104, wellsV2: true, holder: CampaignActionAudience.Commonwealth);
 
     [Fact]
     public Task ContactLabReachesTurnThreeEntry() =>
@@ -41,7 +41,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     [Fact]
     public Task AlternateContactLabHolderReachesTurnThreeEntry() =>
-        DriveLaterSuccessorStages(1, 102, contactLab: true, holder: CampaignActionAudience.Commonwealth);
+        DriveLaterSuccessorStages(1, 104, contactLab: true, holder: CampaignActionAudience.Commonwealth);
 
     [Fact]
     public Task CombatFixtureRefusesRolloverAtScenarioEnd() =>
