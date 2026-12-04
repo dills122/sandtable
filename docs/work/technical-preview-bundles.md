@@ -54,7 +54,9 @@ existing files.
 
 ## Local measurements
 
-macOS arm64, .NET SDK 10.0.400 with the 10.0.11 runtime, Node 22.23.3. Sizes below are
+Measurements and saved archives use implementation commit `696918d91e4910194a068467dc9f3adf72d21a78`
+on macOS arm64, .NET SDK 10.0.400 with the 10.0.11 runtime, and Node 22.23.3. The SDK
+embeds the Git revision in the Host. Use this commit to reproduce the measured binaries. Sizes below are
 bytes in the ZIP and the sum of uncompressed member sizes. SQLite is a native sidecar and
 the Host runs in place. The browser and user save are separate. Two local builds from the
 same working tree produced identical SHA-256 sums for all four ZIPs, including after moving
@@ -62,17 +64,17 @@ aside the SDK output tree and restoring and publishing again.
 
 | Target | ZIP bytes | Installed bytes | Execution evidence |
 | --- | ---: | ---: | --- |
-| osx-arm64 | 53,030,973 | 143,187,692 | Native connected smoke and restart |
-| osx-x64 | 59,839,299 | 140,439,284 | Connected smoke and restart under Rosetta |
+| osx-arm64 | 53,030,958 | 143,187,692 | Native connected smoke and restart |
+| osx-x64 | 59,839,289 | 140,439,284 | Connected smoke and restart under Rosetta |
 | linux-x64 | 59,002,589 | 140,470,450 | Cross-publish and archive check |
-| win-x64 | 59,659,396 | 143,805,342 | Experimental cross-publish and archive check |
+| win-x64 | 59,659,389 | 143,805,342 | Experimental cross-publish and archive check |
 
-The native launch into an empty save took 3.46 s to serve Maproom and hand the launch file
-to the browser opener. The 60-submission browser run took 46.08 s with six phase reviews.
-After SIGINT, process restart took 2.56 s. The verification response matched at Turn 2,
+The native launch into an empty save took 3.67 s to serve Maproom and hand the launch file
+to the browser opener. The 60-submission browser run took 59.17 s with six phase reviews.
+After SIGINT, process restart took 3.06 s. The verification response matched at Turn 2,
 106 events, with zero additional submissions on reopen. The stopped save occupied 3,316 KiB.
-The Intel macOS ZIP also ran under Rosetta on the same machine. It started in 11.49 s,
-completed the 60-submission route in 67.96 s and restarted in 8.38 s at the same verified
+The Intel macOS ZIP also ran under Rosetta on the same machine. It started in 16.05 s,
+completed the 60-submission route in 69.72 s and restarted in 9.51 s at the same verified
 106-event checkpoint. These were fresh processes with normal filesystem caches on a shared machine.
 
 ## Native validation still required
