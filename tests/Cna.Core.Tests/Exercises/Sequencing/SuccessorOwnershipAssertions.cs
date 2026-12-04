@@ -3,6 +3,7 @@ using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
 using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Hosting;
+using Cna.Core.Rules;
 
 namespace Cna.Core.Tests.Exercises.Sequencing;
 
@@ -27,6 +28,104 @@ public static class SuccessorOwnershipAssertions
             if (version < 54) next = CampaignHostAdapter.TryCompleteStageEntrySystemStep(head)!.Value.Result;
         }
         return prefixes;
+    }
+
+    public static void AssertNextTurnEntry(ExerciseSession session)
+    {
+        var checkpoint = CampaignExercises.QueryCheckpoint(session);
+        var initiative = session.CurrentHistory.OfType<CampaignNativeTurnInitiativeV56>().Last();
+        var holder = initiative.Holder == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
+        var waiting = holder == CampaignActionAudience.Axis ? CampaignActionAudience.Commonwealth : CampaignActionAudience.Axis;
+        Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryInitiativeDeclarationOwnerDraft(session, waiting));
+        var draft = CampaignHostAdapter.QueryStageEntryInitiativeDeclarationOwnerDraft(session, holder);
+        Assert.Equal(2, draft.PrivateActionIds.Count);
+        foreach (var action in draft.PrivateActionIds)
+        {
+            var command = new CampaignActionSubmission(1, checkpoint.CampaignId, checkpoint.StateVersion, checkpoint.PositionId, holder, action);
+            var declaration = CampaignHostAdapter.SubmitStageEntryInitiativeDeclaration(session, command);
+            Assert.True(declaration.IsAccepted);
+            var fork = declaration.SuccessorSession!;
+            for (var version = 50; version <= 54; version++)
+            {
+                var step = CampaignHostAdapter.TryCompleteStageEntrySystemStep(fork);
+                Assert.NotNull(step);
+                Assert.True(step.Value.Result.IsAccepted);
+                fork = step.Value.Result.SuccessorSession!;
+                Assert.Equal(version, CampaignExercises.QueryCheckpoint(fork).ContractVersion);
+            }
+            Assert.Equal("land.position.operation-1.first-player.reserve-designation", CampaignExercises.QueryCheckpoint(fork).PositionId);
+            Assert.True(CampaignExercises.Reconstruct(fork).IsVerified);
+            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, holder));
+            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, waiting));
+        }
+    }
+
+    public static void AssertStageReserveRequiresRetainedWorld(ExerciseSession session, CampaignActionAudience owner)
+    {
+        var earlyRollover = CampaignExercises.CompleteEndOfTurn(session);
+        Assert.Equal(CampaignActionSubmissionRejectionReason.UnexpectedPosition, earlyRollover.RejectionReason);
+        Assert.Null(earlyRollover.SuccessorSession);
+        Assert.Null(earlyRollover.Evidence);
+        Assert.Throws<InvalidOperationException>(() => CampaignExercises.QuerySuccessorStageDeclarationSource(session));
+        var key = CheckpointKey.TurnBoundary;
+        var entry = Assert.IsType<RetainedOccurrenceEvent>(session.RetainedTurnEvent(key));
+        var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(entry.Event);
+        Assert.InRange(repair.OperationStage, 2, 3);
+        var address = OccurrenceEventAddress.ForKey(session, key);
+        var missing = SessionTamper.Clone(session);
+        SessionTamper.Set(missing, nameof(ExerciseSession.RetainedEvents), session.RetainedEvents.Set(address, entry with { World = null }));
+        Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(missing, owner));
+        var checkpoint = CampaignExercises.QueryCheckpoint(missing);
+        var command = new CampaignActionSubmission(1, checkpoint.CampaignId, checkpoint.StateVersion,
+            checkpoint.PositionId, owner, new CompleteReserveDesignationAction().ActionId);
+        var attempt = CampaignHostAdapter.SubmitStageEntryReserve(missing, command);
+        Assert.Equal(CampaignActionSubmissionRejectionReason.InvalidAuthority, attempt.RejectionReason);
+        Assert.Null(attempt.SuccessorSession);
+        Assert.Null(attempt.Evidence);
+    }
+
+    public static void AssertCycleOffersMatchSubmission(ExerciseSession head, CampaignActionAudience owner,
+        string[] choices)
+    {
+        var history = head.CurrentHistory;
+        var draft = CampaignHostAdapter.QueryNativeCycleControlOwnerDraft(head, owner);
+        Assert.Equal(choices.Length, draft.PrivateActionIds.Count);
+        foreach (var choice in Enum.GetValues<CampaignNativeCycleControlChoiceV28>())
+        {
+            var index = Array.IndexOf(choices, choice.ToString());
+            var id = index < 0 ? "sha256:" + new string('0', 64) : draft.PrivateActionIds[index];
+            var result = CampaignExercises.SubmitNativeCycleControl(head, owner, choice, id);
+            Assert.Equal(index >= 0, result.IsAccepted);
+            Assert.Same(history, head.CurrentHistory);
+            if (result.IsAccepted)
+                Assert.Equal(choice, Assert.IsType<CampaignNativeCycleControlV28>(result.SuccessorSession!.CurrentHistory[^1]).Choice);
+            else
+            {
+                Assert.Null(result.SuccessorSession);
+                Assert.Null(result.Evidence);
+            }
+        }
+    }
+
+    public static void AssertCompletedStageAddresses(ExerciseSession session, int turn)
+    {
+        foreach (var stage in new[] { 1, 2, 3 })
+        {
+            foreach (var role in new[] { "first-player", "second-player" })
+            {
+                var prefix = $"land.position.operation-{stage}.{role}.";
+                var reserve = prefix + "reserve-designation";
+                var breakdown = new OccurrenceEventAddress(CheckpointKey.TurnSuccessorBreakdown, turn, reserve);
+                var selection = new OccurrenceEventAddress(CheckpointKey.TurnSuccessorSelection, turn, reserve);
+                var completed = Assert.IsType<CampaignNativeSecondBreakdownV46>(session.RetainedEvents.Find(breakdown)?.Event);
+                var selected = Assert.IsType<CampaignNativeSecondCombatDecisionV47>(session.RetainedEvents.Find(selection)?.Event);
+                Assert.Equal(prefix + "movement-and-combat.breakdown-determination", completed.PositionId);
+                Assert.Equal(completed.NextPositionId, selected.PositionId);
+                Assert.Equal(completed.StateVersion, selected.PriorStateVersion);
+                Assert.Same(completed, session.RetainedEvents.Find(selection)?.Predecessor?.CurrentHistory[^1]);
+                Assert.Null(session.RetainedEvents.Find(breakdown with { GameTurn = turn + 1 }));
+            }
+        }
     }
 
     public static void AssertPrefix(ExerciseSession session)

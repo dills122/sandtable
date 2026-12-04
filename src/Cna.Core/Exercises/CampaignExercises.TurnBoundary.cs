@@ -46,8 +46,8 @@ public static partial class CampaignExercises
                 Mechanic: CheckpointMechanic.Assault or CheckpointMechanic.Repeat
             }
             || QueryLatestInitiativeDeclarationSource(session) is not
-            { NextPositionId: "land.position.operation-2.initiative-declaration" } pass)
-            throw new InvalidOperationException("Successor Stage 2 requires the terminal second-side pass.");
+            { NextPositionId: "land.position.operation-2.initiative-declaration" or "land.position.operation-3.initiative-declaration" } pass)
+            throw new InvalidOperationException("Successor stage declaration requires the terminal second-side pass.");
         return pass;
     }
 
@@ -100,13 +100,22 @@ public static partial class CampaignExercises
         }
     }
 
+    internal static bool IsSuccessorEndOfTurn(ExerciseSession session) =>
+        session.CurrentHistory.LastOrDefault() is CampaignNativePostCombatPassV42 { NextPositionId: "land.position.end-of-turn" }
+        && session.PendingCheckpoint?.Key is
+        {
+            Occurrence: CheckpointOccurrence.TurnSuccessor,
+            Mechanic: CheckpointMechanic.Assault or CheckpointMechanic.Repeat
+        };
+
     private static CampaignWorldSnapshotV6? SuccessorStageWorld(ExerciseSession predecessor, object campaignEvent)
     {
-        if (campaignEvent is CampaignNativeInitiativeDeclarationV49 { OperationStage: 2 } declaration)
+        if (campaignEvent is CampaignNativeInitiativeDeclarationV49 { OperationStage: 2 or 3 }
+            || campaignEvent is CampaignNativeEndOfTurnV55 && IsSuccessorEndOfTurn(predecessor))
         {
             var world = SettledSuccessorWorld(predecessor);
-            if (CampaignNativeCombatPaidWorldV22.Hash(world) != declaration.WorldHash)
-                throw new InvalidOperationException("Successor declaration requires the settled second-side World.");
+            if (CampaignNativeCombatPaidWorldV22.Hash(world) != CampaignGameTurn.BoundaryInfo(campaignEvent).WorldHash)
+                throw new InvalidOperationException("Successor boundary requires the settled second-side World.");
             return world;
         }
         return predecessor.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
@@ -123,20 +132,21 @@ public static partial class CampaignExercises
         {
             if (!admitted)
                 throw new CampaignRuleNotImplementedException("Rollover requires explicit later-turn policy.");
-            if (audience != CampaignActionAudience.System || session.PendingCheckpoint?.Key != new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)
+            if (audience != CampaignActionAudience.System || (session.PendingCheckpoint?.Key != new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)
+                    && !IsSuccessorEndOfTurn(session))
                 || session.CurrentHistory[^1] is not CampaignNativePostCombatPassV42 terminal)
                 throw new InvalidOperationException("End of Turn requires the terminal pass.");
             return CampaignNativeEndOfTurnV55.Create(terminal, turn, version, session.Context.Scenario.End.GameTurn);
         }
-        var stageTwoDeclaration = position == "land.position.operation-2.initiative-declaration";
-        if (stageTwoDeclaration) QuerySuccessorStageDeclarationSource(session);
-        if ((!stageTwoDeclaration && session.PendingCheckpoint?.Key != CheckpointKey.TurnBoundary) || !admitted)
+        var stageDeclaration = position is "land.position.operation-2.initiative-declaration" or "land.position.operation-3.initiative-declaration";
+        if (stageDeclaration) QuerySuccessorStageDeclarationSource(session);
+        if ((!stageDeclaration && session.PendingCheckpoint?.Key != CheckpointKey.TurnBoundary) || !admitted)
             throw new CampaignRuleNotImplementedException("Later-turn prelude requires explicit later-turn policy.");
         var predecessor = session.CurrentHistory[^1];
         var holder = CampaignGameTurn.LatestInitiativeHolder(session.CurrentHistory,
             session.CurrentSnapshot.InitiativeHolder ?? throw new InvalidOperationException("Missing initial holder."));
         var random = ExerciseSession.LatestCursor(session.CurrentSnapshot.RandomState, session.CurrentHistory);
-        if (stageTwoDeclaration || position == "land.position.operation-1.initiative-declaration")
+        if (stageDeclaration || position == "land.position.operation-1.initiative-declaration")
         {
             if (audience != (holder == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth))
                 throw new InvalidOperationException("Only the current initiative holder may declare.");
@@ -151,15 +161,15 @@ public static partial class CampaignExercises
             CampaignNativeTurnInitiativeV56 or CampaignNativeNoObligationTurnPhaseV57
                 when position is "land.position.naval-convoy.schedule" or "land.position.naval-convoy.tactical-shipping" =>
                 CampaignNativeNoObligationTurnPhaseV57.Create(predecessor, admitted, version),
-            CampaignNativeInitiativeDeclarationV49 declaration when position is "land.position.operation-1.weather-determination" or "land.position.operation-2.weather-determination" =>
+            CampaignNativeInitiativeDeclarationV49 declaration when position is "land.position.operation-1.weather-determination" or "land.position.operation-2.weather-determination" or "land.position.operation-3.weather-determination" =>
                 CampaignNativeWeatherDeterminationV50.Create(declaration, random, turn, version),
-            CampaignNativeWeatherDeterminationV50 weather when position is "land.position.operation-1.organization" or "land.position.operation-2.organization" =>
+            CampaignNativeWeatherDeterminationV50 weather when position is "land.position.operation-1.organization" or "land.position.operation-2.organization" or "land.position.operation-3.organization" =>
                 CampaignNativeNoObligationOrganizationV51.Create(weather, version),
-            CampaignNativeNoObligationOrganizationV51 organization when position is "land.position.operation-1.naval-convoy-arrival" or "land.position.operation-2.naval-convoy-arrival" =>
+            CampaignNativeNoObligationOrganizationV51 organization when position is "land.position.operation-1.naval-convoy-arrival" or "land.position.operation-2.naval-convoy-arrival" or "land.position.operation-3.naval-convoy-arrival" =>
                 CampaignNativeNoObligationNavalConvoyArrivalV52.Create(organization, session.Context, version),
-            CampaignNativeNoObligationNavalConvoyArrivalV52 arrival when position is "land.position.operation-1.commonwealth-fleet.assignment" or "land.position.operation-2.commonwealth-fleet.assignment" =>
+            CampaignNativeNoObligationNavalConvoyArrivalV52 arrival when position is "land.position.operation-1.commonwealth-fleet.assignment" or "land.position.operation-2.commonwealth-fleet.assignment" or "land.position.operation-3.commonwealth-fleet.assignment" =>
                 CampaignNativeNoObligationFleetAssignmentV53.Create(arrival, version),
-            CampaignNativeNoObligationFleetAssignmentV53 assignment when position is "land.position.operation-1.commonwealth-fleet.repair" or "land.position.operation-2.commonwealth-fleet.repair" =>
+            CampaignNativeNoObligationFleetAssignmentV53 assignment when position is "land.position.operation-1.commonwealth-fleet.repair" or "land.position.operation-2.commonwealth-fleet.repair" or "land.position.operation-3.commonwealth-fleet.repair" =>
                 CampaignNativeNoObligationFleetRepairV54.Create(assignment, version),
             _ => throw new InvalidOperationException("Turn prelude has no supported successor."),
         };
@@ -226,25 +236,22 @@ public static partial class CampaignExercises
     internal static IReadOnlyList<CampaignOperationStageOrder> TurnStartOrders(ExerciseSession session) =>
         [.. session.CurrentSnapshot.OperationStageOrders, .. session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Select(declaration => declaration.ToOrder())];
 
-    private static readonly ReserveSourceSlot TurnStartReserveSourceSlot = new(
-        "Turn start ",
-        _ => null,
-        _ => null,
-        session => session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary && session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.Event is CampaignNativeNoObligationFleetRepairV54 repair ? repair : null,
-        session => session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World,
-        "Turn-start Reserve requires the previous turn's settled World.",
-        "Turn-start Reserve requires a completed later-turn prelude.");
-
-    // Read-only opening: the previous turn's settled world is carried unchanged by the prelude.
     internal static (CampaignNativeNoObligationFleetRepairV54 Predecessor, CampaignWorldSnapshotV6 World) QueryTurnStartReserve(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var (predecessor, world) = QueryReserveSourceCore(session, TurnStartReserveSourceSlot);
-        if (predecessor is not CampaignNativeNoObligationFleetRepairV54 repair
-            || repair.NextPositionId != "land.position.operation-1.first-player.reserve-designation"
+        if (session.PendingCheckpoint?.Key != CheckpointKey.TurnBoundary
+            || session.RetainedTurnEvent(CheckpointKey.TurnBoundary) is not { Event: CampaignNativeNoObligationFleetRepairV54 repair } entry
+            || repair.StateVersion != session.CurrentContacts.AuthorityVersion || !Equals(repair, session.CurrentHistory[^1])
             || repair.GameTurn != CampaignGameTurn.CurrentGameTurn(session)
-            || CampaignNativeCombatPaidWorldV22.Hash(world) != repair.WorldHash)
-            throw new InvalidOperationException("Turn-start Reserve requires the completed prelude and settled prior-turn world.");
+            || SuccessorReserveOwner(session, repair.NextPositionId) != repair.FirstSide)
+            throw new InvalidOperationException("Reserve requires the current stage's completed prelude.");
+
+        // Only the original rollover predates a boundary entry carrying the settled World.
+        var world = entry.World;
+        if (world is null && repair.OperationStage == 1)
+            world = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;
+        if (world is null || CampaignNativeCombatPaidWorldV22.Hash(world) != repair.WorldHash)
+            throw new InvalidOperationException("Reserve requires the completed prelude's settled World.");
         return (repair, world);
     }
 }

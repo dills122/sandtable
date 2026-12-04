@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises;
+using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.OrleansHost.Api;
 using Cna.OrleansHost.Campaigns;
@@ -175,11 +176,12 @@ internal sealed class InProcessDriver(HarnessConfig config) : IAsyncDisposable, 
     }
 
     // Authoritative read is used exclusively for terminal verification, never to select bot actions.
-    internal async Task<bool> AtBoundaryAsync(string id, string position = Boundary, (int Version, string Position)? continuation = null)
+    internal async Task<bool> AtBoundaryAsync(string id, string position = Boundary, (int Version, string Position)? continuation = null, int? gameTurn = null)
     {
         var session = await Store.ReadVerifiedAsync(id).ConfigureAwait(false);
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         return (checkpoint.PositionId == position || continuation == (checkpoint.ContractVersion, checkpoint.PositionId))
+            && (gameTurn is null || CampaignHostObservation.Query(session, CampaignActionAudience.Axis).Position?.GameTurn == gameTurn)
             && CampaignExercises.Reconstruct(session).IsVerified;
     }
 

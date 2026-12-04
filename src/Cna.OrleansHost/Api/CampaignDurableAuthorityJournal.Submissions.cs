@@ -671,7 +671,8 @@ internal sealed partial class CampaignDurableAuthorityJournal
         }
         if (kind == CampaignOwnerOpeningKind.StageEntryMovementCompletion
             || kind == CampaignOwnerOpeningKind.StageEntryInitiativeDeclaration
-                && CampaignHostAdapter.IsSuccessorStageTwoDeclaration(acceptedHead.Session))
+                && CampaignHostAdapter.IsSuccessorStageDeclaration(acceptedHead.Session)
+            || kind == CampaignOwnerOpeningKind.PostCombatPass && CampaignHostAdapter.CanRollOverSuccessorTurn(acceptedHead.Session))
             DrainPendingSystemSteps(connection, transaction, seat.CampaignId, acceptedHead);
         if (kind == CampaignOwnerOpeningKind.Custody)
         {
@@ -691,7 +692,8 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // Both successor roles use the same native action kinds and their own occurrence addresses.
         var usesNativeSelection = selectionSlot is CampaignCombatSelectionSlot.StageOneFirst
             or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst
-            or CampaignCombatSelectionSlot.SuccessorStageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneSecond;
+            or CampaignCombatSelectionSlot.SuccessorStageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneSecond
+            or CampaignCombatSelectionSlot.SuccessorLaterFirst or CampaignCombatSelectionSlot.SuccessorLaterSecond;
         if (usesNativeSelection
             && CampaignHostAdapter.IsNativeCombatVoluntaryFinish(result.SuccessorSession!))
         {

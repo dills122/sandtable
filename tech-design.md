@@ -130,7 +130,7 @@ grains or the Development loopback HTTP surface with SQLite or Postgres. Its ope
 uses the current Pending occurrence without changing state; optional HTTP verification reads and
 reconstructs the persisted history without grain activation or writes (#660). The current
 synthetic checkpoint spans all three stages and the next-turn prelude. The in-process harness can stop at successor first-side Movement completion or at the start
-of second-side Reserve after all first-side passes. A third stop verifies Stage 2 first-side Reserve after both sides finish and the five System preamble events follow the declaration. Stage and turn identity come from accepted history and stage CP accounting rolls
+of second-side Reserve after all first-side passes. A third stop verifies Stage 2 first-side Reserve after both sides finish and the five System preamble events follow the declaration. The later successor stages reuse the same Host builders and accepted-step kinds. Fleet Repair retains the stage order and settled World at the first Reserve position. The final successor Patrol pass can roll over when the scenario continues, carrying that World through the Turn 3 entry. Stage and turn identity come from accepted history and stage CP accounting rolls
 forward through native Reserve V58. The [roadmap](docs/roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates)
 owns current coverage and open Reaction/executor/real-content gates. The separate
 [content-pack design](docs/work/plans/2026-11-25-content-pack-separation-design.md) describes

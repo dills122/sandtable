@@ -28,9 +28,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         RunSuccessorFirstMovementHttp(1, 106UL, true, false, wellsV2: true, completeFirstSide: true, completeStageTwoPreamble: true);
 
     [Fact]
-    public Task FreshContactLabHttpCampaignExercisesSuccessorSecondSideRepeat() =>
-        RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true,
-            exerciseRuntimeBranch: true, completeStageTwoPreamble: true);
+    public Task FreshContactLabHttpCampaignExercisesSuccessorSecondSideRepeat() => RunContactJourney(OptionSample.None);
 
     [Fact]
     public Task FreshHttpCampaignResumesSuccessorSecondSideReaction() =>
@@ -43,13 +41,24 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     [Fact]
     public Task EvenIndexedSecondSideContactOptionsAreAcceptedFromSampledHttpOpenings() =>
-        RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true, exerciseRuntimeBranch: true,
-            completeStageTwoPreamble: true, optionSample: OptionSample.Even);
+        RunContactJourney(OptionSample.Even);
 
     [Fact]
     public Task OddIndexedSecondSideContactOptionsAreAcceptedFromSampledHttpOpenings() =>
+        RunContactJourney(OptionSample.Odd);
+
+    // These three rows share one pinned event stream. The first verifies every persisted prefix.
+    // The parity rows submit every option from its own fork and replay the accepted branch cold.
+    private static Task RunContactJourney(OptionSample sample) =>
         RunSuccessorFirstMovementHttp(1, 100UL, false, false, completeFirstSide: true, exerciseRuntimeBranch: true,
-            completeStageTwoPreamble: true, optionSample: OptionSample.Odd);
+            completeStageTwoPreamble: true, optionSample: sample);
+
+    private static bool IncludesOrdinal(OptionSample sample, int ordinal) => sample switch
+    {
+        OptionSample.Even => ordinal % 2 == 0,
+        OptionSample.Odd => ordinal % 2 != 0,
+        _ => true,
+    };
 
     private enum OptionSample { None, All, Even, Odd }
 
@@ -69,8 +78,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             {
                 // Each independently scheduled contact row enumerates the same choices in
                 // discovery order. Splitting the ordinal stream also distributes singleton cuts.
-                var even = optionOrdinal++ % 2 == 0;
-                if (sample == OptionSample.Even && !even || sample == OptionSample.Odd && even) continue;
+                if (!IncludesOrdinal(sample, optionOrdinal++)) continue;
                 using var fork = fixture.ForkSqliteOpening();
                 var journal = fork.Open(clock);
                 await using var probe = await OwnerHttpHarness.Start(journal, request.CampaignId);
@@ -88,36 +96,73 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         return optionOrdinal;
     }
 
-    private static async Task AssertHistoricalSecondReserveAccepted(OwnerHttpHarness outward,
-        JournalFixture fixture, CampaignCreationRequest request, ExerciseSession frontier, CampaignSeatCredential[] seats)
+    private static async Task AssertHistoricalReserveAccepted(OwnerHttpHarness outward,
+        JournalFixture fixture, ManualClock clock, CampaignCreationRequest request, ExerciseSession frontier, CampaignSeatCredential[] seats, int sourceVersion,
+        OptionSample previewSample = OptionSample.All)
     {
         var position = CampaignExercises.QueryCheckpoint(frontier);
         var activeSide = CampaignHostObservation.Query(frontier, seats[0].Audience).Position!.ActiveSide;
         var owner = Assert.Single(seats, seat => seat.Audience.ToString().Equals(activeSide, StringComparison.OrdinalIgnoreCase));
         var waiting = Assert.Single(seats, seat => seat != owner);
-        var waitingResponse = await outward.OpenForSeatResponse(waiting);
-        Assert.Equal(HttpStatusCode.OK, waitingResponse.Status);
-        Assert.Empty(ParseOpen(waitingResponse.Body));
-        var expected = TurnSuccessorViewGoldens.AssertDiscoveryDelta(frontier, request, owner.Audience, 42);
-        var ownerResponse = await outward.OpenForSeatResponse(owner);
-        Assert.Equal(HttpStatusCode.OK, ownerResponse.Status);
-        var offer = Assert.Single(ParseOpen(ownerResponse.Body));
-        Assert.Equal(expected.OpeningStage, offer.OpeningStage);
-        Assert.Equal(expected.ActionStage, offer.ActionStage);
-        Assert.Equal(expected.ActingElementIds, offer.Elements);
-        var actor = Assert.Single(offer.Elements);
-        var opening = await QueryOpeningForOpenSeatTest(outward, owner, actor, offer.OpeningStage);
-        var choices = opening.Visible.GetProperty("choices").EnumerateArray().ToArray();
-        var complete = Array.FindIndex(choices, choice => choice.GetProperty("kind").GetString() == "complete");
-        Assert.True(complete >= 0);
-        var accepted = await outward.SubmitResponse(owner, actor, offer.ActionStage, opening.Revision, opening.Refs[complete]);
-        Assert.True(accepted.Status == HttpStatusCode.OK, accepted.ToString());
-        var history = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+        Assert.Equal(sourceVersion, position.ContractVersion);
+        var expected = TurnSuccessorViewGoldens.AssertDiscoveryDelta(frontier, request, owner.Audience, sourceVersion);
         var index = PendingOracleAssertions.HistoryCount(frontier);
+        var previewReserveEvents = new List<byte[]>();
+        if (sourceVersion == 54 && fixture.UsesSqlite)
+        {
+            var hashes = TurnSuccessorViewGoldens.PreviewHashes(frontier, request, owner.Audience);
+            var originalHistory = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+            for (var i = 0; i < hashes.Count; i++)
+            {
+                if (!IncludesOrdinal(previewSample, i)) continue;
+                var prefix = index - 1 - hashes.Count + i;
+                using var fork = fixture.ForkSqliteOpening(request.CampaignId, prefix);
+                var probe = fork.Open(clock);
+                var before = CampaignExercises.Reconstruct(probe.ReadVerified(request.CampaignId));
+                Assert.True(before.IsVerified);
+                Assert.Equal(hashes[i], before.EventStreamHash);
+                await using var http = await OwnerHttpHarness.Start(probe, request.CampaignId);
+                await AcceptReserve(http);
+                var live = CampaignExercises.Reconstruct(probe.ReadVerified(request.CampaignId));
+                var cold = CampaignExercises.Reconstruct(fork.Open(clock).ReadVerified(request.CampaignId));
+                Assert.True(live.IsVerified && cold.IsVerified);
+                Assert.Equal(live.EventStreamHash, cold.EventStreamHash);
+                Assert.Equal(live.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
+                var forkedHistory = await fork.ReadCanonicalCheckpointEvents(request.CampaignId);
+                Assert.Equal(index + 1, forkedHistory.Length);
+                for (var step = prefix + 1; step < index; step++)
+                    Assert.Equal(originalHistory[step], forkedHistory[step]);
+                previewReserveEvents.Add(forkedHistory[index]);
+            }
+        }
+        await AcceptReserve(outward);
+        var history = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+        Assert.All(previewReserveEvents, bytes => Assert.Equal(history[index], bytes));
         using var reserve = JsonDocument.Parse(history[index]);
-        Assert.Equal(43, reserve.RootElement.GetProperty("contractVersion").GetInt32());
+        Assert.Equal(sourceVersion == 54 ? 58 : 43, reserve.RootElement.GetProperty("contractVersion").GetInt32());
         Assert.Equal(position.PositionId, reserve.RootElement.GetProperty("positionId").GetString());
         Assert.Equal(activeSide, reserve.RootElement.GetProperty("side").GetString());
+
+        async Task AcceptReserve(OwnerHttpHarness http)
+        {
+            var waitingResponse = await http.OpenForSeatResponse(waiting);
+            Assert.Equal(HttpStatusCode.OK, waitingResponse.Status);
+            Assert.Empty(ParseOpen(waitingResponse.Body));
+            var ownerResponse = await http.OpenForSeatResponse(owner);
+            Assert.Equal(HttpStatusCode.OK, ownerResponse.Status);
+            var offer = Assert.Single(ParseOpen(ownerResponse.Body));
+            Assert.Equal(expected.OpeningStage, offer.OpeningStage);
+            Assert.Equal(expected.ActionStage, offer.ActionStage);
+            Assert.Equal(expected.ActingElementIds, offer.Elements);
+            Assert.Equal(expected.RuleNotImplemented, offer.RuleNotImplemented);
+            var actor = Assert.Single(offer.Elements);
+            var opening = await QueryOpeningForOpenSeatTest(http, owner, actor, offer.OpeningStage);
+            var choices = opening.Visible.GetProperty("choices").EnumerateArray().ToArray();
+            var complete = Array.FindIndex(choices, choice => choice.GetProperty("kind").GetString() == "complete");
+            Assert.True(complete >= 0);
+            var accepted = await http.SubmitResponse(owner, actor, offer.ActionStage, opening.Revision, opening.Refs[complete]);
+            Assert.True(accepted.Status == HttpStatusCode.OK, accepted.ToString());
+        }
     }
 
     private static void AssertSecondSideHistory(byte[][] records, int initialTurn,

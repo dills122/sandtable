@@ -269,6 +269,12 @@ internal static class HarnessRun
                         ? config.Until : "boundary-not-verified";
                     break;
                 }
+                if (config.Until == "turn2-end-of-turn" && declarations == 6 && previous == "post-combat-pass"
+                    && await driver.AtBoundaryAsync(id, "land.position.end-of-turn", gameTurn: 2).ConfigureAwait(false))
+                {
+                    status = endOfTurnVerified ? config.Until : "boundary-not-verified";
+                    break;
+                }
                 var openings = new List<Opening>();
                 var boundaryAdvertised = false;
                 foreach (var seat in seats)
@@ -361,10 +367,18 @@ internal static class HarnessRun
                             2 => "land.position.operation-3.initiative-declaration",
                             3 => "land.position.operation-1.initiative-declaration",
                             4 => "land.position.operation-2.initiative-declaration",
+                            5 => "land.position.operation-3.initiative-declaration",
+                            6 => "land.position.operation-1.initiative-declaration",
                             _ => "",
                         };
                         if (worker is not null ? !Position(selected.Cut, position) : !await driver.AtBoundaryAsync(id, position).ConfigureAwait(false))
                         { status = "boundary-not-verified"; break; }
+                        if (config.Until == "turn2-complete" && declarations == 6)
+                        {
+                            status = endOfTurnVerified && await driver.AtBoundaryAsync(id, position, gameTurn: 3).ConfigureAwait(false)
+                                ? config.Until : "boundary-not-verified";
+                            break;
+                        }
                     }
                 }
                 if (rows.Count == config.MaxStepsPerCampaign) break;

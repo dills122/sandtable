@@ -1,4 +1,4 @@
 {
-  "shard_count": 10,
+  "shard_count": 12,
   "weights": "orleans-weights.json"
 }

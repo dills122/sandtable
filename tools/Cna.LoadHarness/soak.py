@@ -11,7 +11,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DLL = ROOT / 'artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll'
-STOPS = ('game-end', 'stage2', 'turn2-reserve', 'turn2-movement-complete', 'turn2-first-side-complete', 'turn2-stage2-preamble-complete')
+STOPS = ('game-end', 'stage2', 'turn2-reserve', 'turn2-movement-complete', 'turn2-first-side-complete', 'turn2-stage2-preamble-complete', 'turn2-complete')
 
 
 def bounded(low, high):

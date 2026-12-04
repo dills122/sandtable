@@ -13,25 +13,29 @@ namespace Cna.Core.Exercises;
 // session; nothing here reads or writes an earlier turn's retained per-stage fields.
 public static partial class CampaignExercises
 {
-    private const string TurnStartReservePosition = "land.position.operation-1.first-player.reserve-designation";
-
-    internal const string SecondReservePosition = "land.position.operation-1.second-player.reserve-designation";
-
-    private static bool AtSuccessorSecondReserve(ExerciseSession session) =>
-        session.CurrentHistory is { Count: > 0 }
-        && session.CurrentHistory[^1] is CampaignNativePostCombatPassV42 { NextPositionId: SecondReservePosition }
-        && !CampaignGameTurn.IsInitialTurn(session);
-
-    private static LandSide? SuccessorReserveOwner(ExerciseSession session, string positionId)
+    private static LandSide? SuccessorReserveOwner(ExerciseSession session, string positionId, int? operationStage = null)
     {
-        var order = session.CurrentHistory.FindLast(value => value is CampaignNativeInitiativeDeclarationV49)
-            as CampaignNativeInitiativeDeclarationV49;
-        return positionId switch
-        {
-            TurnStartReservePosition => order?.FirstSide,
-            SecondReservePosition => order?.SecondSide,
-            _ => null,
-        };
+        var turn = CampaignGameTurn.CurrentGameTurn(session);
+        // Only the first rollover closes the initial turn's third-stage second-side Assault checkpoint.
+        var rollover = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, turn - 1, "land.position.initiative-determination");
+        var entry = session.RetainedEvents.Find(rollover);
+        if (entry?.Event is not CampaignNativeEndOfTurnV55
+            || entry.Predecessor?.PendingCheckpoint?.Key != new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
+            return null;
+        var positions = Cna1979LandSequence.CreateTurn(turn);
+        var position = positions.SingleOrDefault(value => value.PositionId == positionId);
+        if (position is not { PhaseId: LandPhaseIds.ReserveDesignation }
+            || operationStage.HasValue && operationStage != position.OperationStage
+            || PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, false)?.Slot != CheckpointOccurrence.TurnSuccessor)
+            return null;
+        var firstReserve = positions.Single(value => value.OperationStage == position.OperationStage
+            && value.PhaseId == LandPhaseIds.ReserveDesignation && value.ActorRole == LandActorRole.FirstActingSide);
+        var address = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, turn, firstReserve.PositionId);
+        if (session.RetainedEvents.Find(address)?.Event is not CampaignNativeNoObligationFleetRepairV54 order
+            || order.GameTurn != turn || order.OperationStage != position.OperationStage
+            || order.NextPositionId != firstReserve.PositionId)
+            return null;
+        return position.ActorRole == LandActorRole.FirstActingSide ? order.FirstSide : order.SecondSide;
     }
 
     private static LandSide? OwnerSide(CampaignActionAudience audience) => audience switch
@@ -52,8 +56,14 @@ public static partial class CampaignExercises
                 throw new InvalidOperationException("Successor-turn event or World is missing.");
             return (retained, retainedWorld);
         }
-        if (AtSuccessorSecondReserve(session))
-            return (session.CurrentHistory[^1], SettledSuccessorWorld(session));
+        if (session.PendingCheckpoint?.Key is
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor,
+                Mechanic: CheckpointMechanic.Assault or CheckpointMechanic.Repeat
+            }
+            && session.CurrentHistory[^1] is CampaignNativePostCombatPassV42 pass
+            && SuccessorReserveOwner(session, pass.NextPositionId) is not null)
+            return (pass, SettledSuccessorWorld(session));
         var (repair, world) = QueryTurnStartReserve(session);
         return (repair, world);
     }
@@ -116,19 +126,19 @@ public static partial class CampaignExercises
         return ExerciseStepResult.Accepted(next, new ExerciseStepEvidence(receipt, bytes, bytes));
     }
 
-    internal static ExerciseStepResult SubmitSuccessorReserve(ExerciseSession session, CampaignActionSubmission submission) =>
-        SubmitTurnStartReserve(session, submission) ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
+    internal static ExerciseStepResult SubmitSuccessorReserve(ExerciseSession session, CampaignActionSubmission submission, int? operationStage = null) =>
+        SubmitTurnStartReserve(session, submission, operationStage) ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
 
-    private static ExerciseStepResult? SubmitTurnStartReserve(ExerciseSession session, CampaignActionSubmission submission)
+    private static ExerciseStepResult? SubmitTurnStartReserve(ExerciseSession session, CampaignActionSubmission submission, int? operationStage)
     {
-        if (session.CurrentHistory.Count == 0 || session.CurrentHistory[^1] is not (CampaignNativeNoObligationFleetRepairV54 or CampaignNativePostCombatPassV42 { NextPositionId: SecondReservePosition }
+        if (session.CurrentHistory.Count == 0 || session.CurrentHistory[^1] is not (CampaignNativeNoObligationFleetRepairV54 or CampaignNativePostCombatPassV42
             or CampaignNativeSecondReserveV43 { Completed: false })
             || !Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
             return null;
         if (!CampaignActionContractValidator.IsValidSubmission(submission))
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidSubmission);
         var checkpoint = QueryCheckpoint(session);
-        if (SuccessorReserveOwner(session, checkpoint.PositionId) is not { } side) return null;
+        if (SuccessorReserveOwner(session, checkpoint.PositionId, operationStage) is not { } side) return null;
         if (submission.CampaignId != checkpoint.CampaignId)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.CampaignMismatch);
         if (submission.ExpectedStateVersion != checkpoint.StateVersion)
@@ -169,7 +179,7 @@ public static partial class CampaignExercises
         var checkpoint = QueryCheckpoint(session);
         if (!Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
             return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidState);
-        if (SuccessorReserveOwner(session, checkpoint.PositionId) is not { } side)
+        if (SuccessorReserveOwner(session, checkpoint.PositionId, operationStage: 1) is not { } side)
             return CampaignLegalActionQueryResult.Rejected(session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor
                 ? CampaignLegalActionQueryRejectionReason.UnsupportedOpening
                 : CampaignLegalActionQueryRejectionReason.InvalidState);
