@@ -129,7 +129,7 @@ outside any UI.
 | Area | Status | What that means |
 | --- | --- | --- |
 | Deterministic Umpire | Working | Versioned rules, seeded randomness, canonical commands and events, replay, checkpoints, and side-safe action boundaries are implemented. |
-| Synthetic HTTP rule path | Turn 1 through the Turn 2 Stage 2 preamble | Sampled HTTP campaigns reached the start of Stage 2 first-side Reserve. GT1 seeds 2 and 3 cover both initiative holders, contact-lab seed 100 covers second-side Repeat, and Wells v2 seed 106 covers the same boundary. See the [bounded soak procedure](docs/work/full-game-bot-soak.md#turn-2-stage-2-sample) for the separate seed-100 result. |
+| Synthetic HTTP rule path | Turn 1 through Turn 2 Stage 3 and the Turn 3 entry | Wells v2 seed 106 reached Turn 3's first initiative declaration over HTTP with cold replay. The short GT1 and GT12 fixtures end at the close of their successor turn. The earlier [Stage 2 preamble soak](docs/work/full-game-bot-soak.md#turn-2-stage-2-sample) records the narrower seed-100 check. |
 | Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction is admitted across both roles in Stages 2 and 3 and at the successor-turn first-side Stage 1 Movement opening; this is not public Combat certification. |
 | Exercise and Maneuver tools | Working | Deterministic single runs, multi-run matrices, paired comparisons, and bounded Combat Runner adoption (020–023); separate from HTTP proof. |
 | Load harness | Working, synthetic only | Standalone in-process and HTTP drivers, SQLite/Postgres stores, policy/coverage reporting and optional operator state verification. |
@@ -146,10 +146,9 @@ What you can do today:
 - launch the Aspire service stack
 - drive a fresh synthetic campaign through all three Operation Stages over Development-only HTTP
 - run bounded native Combat paths and verify deterministic replay, including selected real owner rounds
-- use the standalone load harness to verify the Turn 2 Stage 2 first-side Reserve checkpoint with `--until turn2-stage2-preamble-complete`
+- use the standalone load harness with `--until turn2-complete` on Wells v2 to verify the Turn 3 entry
 
-**You cannot yet play a public campaign end to end.** Turn 2 play from Stage 2 first-side Reserve onward,
-Turns 3–6, full supply/victory, real scenario content, executor migration,
+**You cannot yet play a public campaign end to end.** Play beyond the Turn 3 entry, full supply/victory, real scenario content, executor migration,
 and end-user lifecycle acceptance remain open. The original Rules9 Exercise Runner profiles stop at
 Combat entry; bounded Combat adoption (Tasks 020–023) is a separate developer path, not proof of
 full HTTP play or a six-turn Runner. The sequence executor now selects checkpoint and
@@ -311,7 +310,7 @@ contract 50 unchanged. Reactor-opened chains remain explicitly unsupported. A1 e
 successor-turn first-side Reserve and Movement paths through the existing stage-entry openings.
 A2-1 retains the triggering event and native Reaction update under separate chronological addresses.
 A2-2 reuses the stage-entry and retained owner paths through the start of the second side.
-In the A3 HTTP samples above, both acting sides completed Stage 1 and reached Stage 2 first-side Reserve. Turn 2 play from Stage 2 first-side Reserve onward and Turns 3–6 remain open,
+Wells v2 also exposes both sides in successor Stages 2 and 3, followed by End of Turn and the next initiative declaration. Play beyond that boundary remains open,
 as do source-backed campaign admission, supply/victory rulings, executor migration, release
 packaging and Maproom play. The intended distribution excludes source-derived data; the
 [content-pack separation design](docs/work/plans/2026-11-25-content-pack-separation-design.md)

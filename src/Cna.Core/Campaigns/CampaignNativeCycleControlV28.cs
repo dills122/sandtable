@@ -85,7 +85,7 @@ internal record CampaignNativeCycleControlV28(
 
     internal static bool SupportsRepeatRole(CampaignNativeReserveReleaseStateV27 release, IReadOnlyList<object>? history) =>
         release.Position.ActorRole == LandActorRole.FirstActingSide
-        || release.Position is { ActorRole: LandActorRole.SecondActingSide, OperationStage: 1 }
+        || release.Position is { ActorRole: LandActorRole.SecondActingSide, OperationStage: 1 or 2 or 3 }
             && history?.OfType<CampaignNativeEndOfTurnV55>().LastOrDefault()?.NextGameTurn == release.Position.GameTurn;
 
     internal static MoveElementAction? RepeatWitness(CampaignNativeReserveReleaseStateV27 release,
