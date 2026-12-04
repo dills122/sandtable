@@ -100,7 +100,7 @@ export class HotSeat {
     try {
       const response = await fetch('/local-play/start', {
         method: 'POST',
-        headers: { 'X-Sandtable-Launch': token },
+        body: token,
         mode: 'same-origin',
         redirect: 'error',
         cache: 'no-store',

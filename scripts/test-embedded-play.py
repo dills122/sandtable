@@ -61,6 +61,7 @@ def launch(save, log, launcher, desktop):
                 reject_bootstrap(address, token, origin="https://unrelated.invalid")
                 reject_bootstrap(address, token, site="cross-site")
                 reject_bootstrap(address, "0" * 64)
+                reject_bootstrap(address, "")
             print(f"Ready in {time.monotonic() - start:.2f}s, RSS {rss(host)} KiB", flush=True)
             yield address, host
             if desktop:
@@ -84,9 +85,9 @@ def launch(save, log, launcher, desktop):
 
 
 def reject_bootstrap(address, token, origin=None, site="same-origin"):
-    request = Request(address + "/local-play/start", method="POST", headers={
-        "Origin": origin or address, "Sec-Fetch-Site": site, "X-Sandtable-Launch": token,
-    })
+    headers = {"Origin": origin or address, "Sec-Fetch-Site": site}
+    request = Request(address + "/local-play/start", headers=headers,
+                      data=token.encode("ascii"))
     try:
         HTTP.open(request, timeout=5).close()
     except HTTPError as error:

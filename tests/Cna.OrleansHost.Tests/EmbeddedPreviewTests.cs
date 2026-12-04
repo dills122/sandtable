@@ -22,6 +22,34 @@ public sealed class EmbeddedPreviewTests
     }
 
     [Fact]
+    public void WindowsAccessPolicyRejectsNonPrivateSaves()
+    {
+        var owner = new EmbeddedMaproom.SaveGrant(true, true, true);
+        EmbeddedMaproom.CheckSaveAccess(FileAttributes.Directory, true, [owner]);
+        EmbeddedMaproom.CheckSaveAccess(FileAttributes.Normal, true, [owner with { Inheritable = false }]);
+        Assert.Throws<InvalidOperationException>(() => EmbeddedMaproom.CheckSaveAccess(FileAttributes.Directory, false, [owner]));
+        Assert.Throws<InvalidOperationException>(() => EmbeddedMaproom.CheckSaveAccess(FileAttributes.ReparsePoint, true, [owner]));
+        Assert.Throws<InvalidOperationException>(() => EmbeddedMaproom.CheckSaveAccess(FileAttributes.Directory, true, []));
+        Assert.Throws<InvalidOperationException>(() => EmbeddedMaproom.CheckSaveAccess(FileAttributes.Directory, true, [owner with { Inheritable = false }]));
+        Assert.Throws<InvalidOperationException>(() => EmbeddedMaproom.CheckSaveAccess(FileAttributes.Normal, true, [owner with { FullControl = false }]));
+        Assert.Throws<InvalidOperationException>(() => EmbeddedMaproom.CheckSaveAccess(FileAttributes.Normal, true, [owner, owner with { CurrentUser = false }]));
+    }
+
+    [Fact]
+    public void SavePathMustLeaveThePublicBundle()
+    {
+        foreach (var separator in new[] { '/', '\\' })
+        {
+            Assert.False(EmbeddedMaproom.IsOutsideBundle(".", separator, false));
+            Assert.False(EmbeddedMaproom.IsOutsideBundle("..saves", separator, false));
+            Assert.False(EmbeddedMaproom.IsOutsideBundle("media" + separator + "save", separator, false));
+            Assert.True(EmbeddedMaproom.IsOutsideBundle("..", separator, false));
+            Assert.True(EmbeddedMaproom.IsOutsideBundle(".." + separator + "save", separator, false));
+        }
+        Assert.True(EmbeddedMaproom.IsOutsideBundle(@"D:\save", '\\', true));
+    }
+
+    [Fact]
     public void PrivateSaveCredentialsCanReopen()
     {
         var temp = Directory.CreateTempSubdirectory();

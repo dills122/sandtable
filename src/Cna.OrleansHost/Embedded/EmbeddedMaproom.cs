@@ -5,6 +5,7 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.OrleansHost.Api;
@@ -29,7 +30,7 @@ internal static class EmbeddedMaproom
             throw new InvalidOperationException("SANDTABLE_LOCAL_PLAY_DATA must be an absolute directory path.");
         // The build owns the public bundle. Saves must never be placed inside it.
         var relative = Path.GetRelativePath(Bundle, directory);
-        if (!Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        if (!IsOutsideBundle(relative, Path.DirectorySeparatorChar, Path.IsPathRooted(relative)))
             throw new InvalidOperationException("Choose a save directory outside the public Maproom build.");
         if (OperatingSystem.IsWindows())
             PrepareWindowsDirectory(new DirectoryInfo(directory));
@@ -37,6 +38,9 @@ internal static class EmbeddedMaproom
             Directory.CreateDirectory(directory, PrivateFile | UnixFileMode.UserExecute);
         return directory;
     }
+
+    internal static bool IsOutsideBundle(string relative, char separator, bool rooted) =>
+        rooted || relative == ".." || relative.StartsWith(".." + separator, StringComparison.Ordinal);
 
     [SupportedOSPlatform("windows")]
     internal static void PrepareWindowsDirectory(DirectoryInfo directory)
@@ -63,18 +67,28 @@ internal static class EmbeddedMaproom
     [SupportedOSPlatform("windows")]
     private static void CheckWindowsAccess(FileSystemInfo entry, FileSystemSecurity security, SecurityIdentifier user)
     {
-        if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)
-            || !user.Equals(security.GetOwner(typeof(SecurityIdentifier))))
+        var rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>();
+        var grants = rules.Where(rule => rule.AccessControlType == AccessControlType.Allow)
+            .Select(rule => new SaveGrant(user.Equals(rule.IdentityReference),
+                (rule.FileSystemRights & FileSystemRights.FullControl) == FileSystemRights.FullControl,
+                rule.InheritanceFlags.HasFlag(InheritanceFlags.ObjectInherit)
+                    && rule.InheritanceFlags.HasFlag(InheritanceFlags.ContainerInherit)
+                    && rule.PropagationFlags == PropagationFlags.None));
+        CheckSaveAccess(entry.Attributes, user.Equals(security.GetOwner(typeof(SecurityIdentifier))), grants);
+    }
+
+    internal readonly record struct SaveGrant(bool CurrentUser, bool FullControl, bool Inheritable);
+
+    internal static void CheckSaveAccess(FileAttributes attributes, bool ownedByUser, IEnumerable<SaveGrant> grants)
+    {
+        if (attributes.HasFlag(FileAttributes.ReparsePoint) || !ownedByUser)
             throw new InvalidOperationException("Use a private Windows save directory owned by the current user.");
         var privateAccess = false;
-        foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+        foreach (var grant in grants)
         {
-            if (rule.AccessControlType != AccessControlType.Allow) continue;
-            if (!user.Equals(rule.IdentityReference))
+            if (!grant.CurrentUser)
                 throw new InvalidOperationException("Windows saves require a directory and files accessible only to the current user.");
-            if ((rule.FileSystemRights & FileSystemRights.FullControl) == FileSystemRights.FullControl
-                && (entry is not DirectoryInfo || (rule.InheritanceFlags.HasFlag(InheritanceFlags.ObjectInherit)
-                    && rule.InheritanceFlags.HasFlag(InheritanceFlags.ContainerInherit) && rule.PropagationFlags == PropagationFlags.None)))
+            if (grant.FullControl && (!attributes.HasFlag(FileAttributes.Directory) || grant.Inheritable))
                 privateAccess = true;
         }
         if (!privateAccess)
@@ -162,7 +176,7 @@ internal static class EmbeddedMaproom
     {
         var clock = app.Services.GetRequiredService<TimeProvider>();
         LaunchTicket? liveTicket = null;
-        app.MapPost("/local-play/start", (HttpContext context) =>
+        app.MapPost("/local-play/start", async (HttpContext context) =>
         {
             var origin = $"http://127.0.0.1:{context.Connection.LocalPort}";
             var request = context.Request;
@@ -170,7 +184,11 @@ internal static class EmbeddedMaproom
             if (context.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote)
                 || origin != $"http://{request.Host}" || request.Headers.Origin != origin
                 || request.Headers["Sec-Fetch-Site"] != "same-origin"
-                || Volatile.Read(ref liveTicket)?.TryConsume(request.Headers["X-Sandtable-Launch"].ToString()) != true)
+                || request.ContentLength != 64)
+                return Results.NotFound();
+            var body = new byte[64];
+            await request.Body.ReadExactlyAsync(body, context.RequestAborted);
+            if (Volatile.Read(ref liveTicket)?.TryConsume(Encoding.ASCII.GetString(body)) != true)
                 return Results.NotFound();
             return Results.Text(seats, "text/plain");
         });
