@@ -6,9 +6,10 @@ test method (all rows of a theory stay together) across N parallel CI jobs and
 proves, at aggregate time, that the shards ran every discovered row exactly once.
 
 Subcommands (run from the repository root):
-  execute --shard I --total N   discover, run shard I (bounded retry on a
+  matrix                        print the configured PR shard indices
+  execute --shard I [--total N]   discover, run shard I (bounded retry on a
                                 pre-row timeout), then check its own report
-  verify  --total N DIR...      require shards 1..N, one identical plan, a
+  verify  [--total N] DIR...      require shards 1..N, one identical plan, a
                                 disjoint complete method allocation and a fully
                                 passing, exactly matching report per shard
 """
@@ -28,7 +29,12 @@ import xml.etree.ElementTree as ET
 ASSEMBLY = 'Cna.OrleansHost.Tests'
 PROJECT = 'tests/Cna.OrleansHost.Tests/Cna.OrleansHost.Tests.csproj'
 BINARY = 'artifacts/bin/Cna.OrleansHost.Tests/release/Cna.OrleansHost.Tests.dll'
-WEIGHTS = Path(__file__).with_name('orleans-weights.json')
+PLAN_FILE = Path(__file__).with_name('orleans-plan.json')
+PR_PLAN = json.loads(PLAN_FILE.read_text())
+SHARD_COUNT = PR_PLAN['shard_count']
+if type(SHARD_COUNT) is not int or SHARD_COUNT < 1:
+    raise ValueError('The Orleans PR plan must specify a positive integer shard_count')
+WEIGHTS = PLAN_FILE.parent / PR_PLAN['weights']
 ATTEMPT_CAP = 18 * 60
 BOOTSTRAP_CAP = 3 * 60
 ROW_CAP = 6 * 60
@@ -297,15 +303,19 @@ def execute(shard, total, results, runner=run_attempt, discoverer=discover, atte
 def main(argv):
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest='command', required=True)
+    sub.add_parser('matrix')
     run = sub.add_parser('execute')
     run.add_argument('--shard', type=int, required=True)
-    run.add_argument('--total', type=int, required=True)
+    run.add_argument('--total', type=int, default=SHARD_COUNT)
     run.add_argument('--results', default='artifacts/orleans-results')
     run.add_argument('--weights', type=Path, default=None, help='Optional timing hints (default: PR CI weights)')
     check = sub.add_parser('verify')
-    check.add_argument('--total', type=int, required=True)
+    check.add_argument('--total', type=int, default=SHARD_COUNT)
     check.add_argument('directories', nargs='+')
     args = parser.parse_args(argv)
+    if args.command == 'matrix':
+        print(json.dumps(list(range(1, SHARD_COUNT + 1))))
+        return 0
     if args.command == 'execute':
         return execute(args.shard, args.total, args.results, weights_path=args.weights)
     print(json.dumps(verify(args.directories, args.total), sort_keys=True))

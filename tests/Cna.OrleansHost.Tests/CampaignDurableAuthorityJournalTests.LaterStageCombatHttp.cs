@@ -9,12 +9,23 @@ namespace Cna.OrleansHost.Tests;
 
 public sealed partial class CampaignDurableAuthorityJournalTests
 {
-    [Theory]
-    [InlineData(2, "first-player")]
-    [InlineData(2, "second-player")]
-    [InlineData(3, "first-player")]
-    [InlineData(3, "second-player")]
-    public async Task LaterStageCombatSelectionRunsThroughHttp(int stage, string role)
+    [Fact]
+    public Task LaterStageCombatSelectionRunsThroughHttpStageTwoFirstSide() =>
+        AssertLaterStageCombatSelectionThroughHttp(2, "first-player");
+
+    [Fact]
+    public Task LaterStageCombatSelectionRunsThroughHttpStageTwoSecondSide() =>
+        AssertLaterStageCombatSelectionThroughHttp(2, "second-player");
+
+    [Fact]
+    public Task LaterStageCombatSelectionRunsThroughHttpStageThreeFirstSide() =>
+        AssertLaterStageCombatSelectionThroughHttp(3, "first-player");
+
+    [Fact]
+    public Task LaterStageCombatSelectionRunsThroughHttpStageThreeSecondSide() =>
+        AssertLaterStageCombatSelectionThroughHttp(3, "second-player");
+
+    private static async Task AssertLaterStageCombatSelectionThroughHttp(int stage, string role)
     {
         var custodySeed = stage == 2 ? 66ul : 83ul;
         var retreatSeed = stage == 2 ? 5ul : 12345ul;

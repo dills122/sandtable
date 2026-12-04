@@ -45,6 +45,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       heavy: ${{ steps.scope.outputs.heavy }}
+      orleans_matrix: ${{ steps.orleans_plan.outputs.shards }}
     steps:
       - name: Check out tested event SHA
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,6 +53,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+      - name: Read Orleans shard matrix
+        id: orleans_plan
+        run: echo "shards=$(python3 .github/scripts/orleans_partition.py matrix)" >> "$GITHUB_OUTPUT"
       - name: Classify changed paths
         id: scope
         env:
@@ -357,8 +361,8 @@ jobs:
     # the ~30m Graziani replay soak (orleans-slow.yml) and the four live recommendation-connector
     # rows (see EXCLUDED in .github/scripts/orleans_partition.py).
     #
-    # Nine jobs balance methods by the sum of their maximum completed hosted row times from
-    # runs 47021652438, 47025890173 and 47037203502 (#752), retaining the historical
+    # The configured shards balance methods by the sum of their maximum completed hosted row times from
+    # runs 47016605300, 47021652438, 47025890173 and 47037203502 (#752), retaining the historical
     # slow-method floors checked by orleans_partition_test.py. Each shard runs its own
     # Testcontainers Postgres. orleans_partition.py proves per shard that every planned row ran and
     # passed, and the `verify` job proves all shards share one plan whose allocation is disjoint and
@@ -373,7 +377,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: ${{ fromJSON(needs.changes.outputs.orleans_matrix) }}
     steps:
       - name: Check out tested event SHA
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -398,7 +402,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p artifacts/orleans-results
-          python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --total 9 --results artifacts/orleans-results
+          python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --results artifacts/orleans-results
         env:
           ORLEANS_SHARD: ${{ matrix.shard }}
       - name: Upload Test Results to Trunk.io
@@ -473,7 +477,7 @@ jobs:
           path: artifacts/orleans
       - name: Require every Orleans shard to cover its planned rows exactly
         if: ${{ always() && needs.changes.outputs.heavy == 'true' }}
-        run: python3 .github/scripts/orleans_partition.py verify --total 9 artifacts/orleans/*
+        run: python3 .github/scripts/orleans_partition.py verify artifacts/orleans/*
       - name: Require successful processes and complete exact-head coverage
         if: ${{ always() && needs.changes.outputs.heavy == 'true' }}
         run: |

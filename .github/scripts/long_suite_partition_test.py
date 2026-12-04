@@ -428,12 +428,15 @@ class WorkflowTests(unittest.TestCase):
             body = text.split('\n  ' + heavy_job + ':\n', 1)[1].split('\n    steps:', 1)[0]
             self.assertIn("if: ${{ needs.changes.outputs.heavy == 'true' }}", body)
         orleans_job = text.split('\n  orleans:', 1)[1].split('\n  verify:', 1)[0]
-        # The orleans job is sharded 9-way; the dotnet test command, exclusions and per-shard
+        # The Orleans job reads its configured matrix; the dotnet test command, exclusions and per-shard
         # report check live in orleans_partition.py (covered by orleans_partition_test.py), and
         # the verify job proves the shards are disjoint, complete and passing.
-        self.assertIn('python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --total 9', orleans_job)
-        self.assertIn('shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]', orleans_job)
-        self.assertIn('python3 .github/scripts/orleans_partition.py verify --total 9', text)
+        self.assertIn('python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --results', orleans_job)
+        self.assertIn('shard: ${{ fromJSON(needs.changes.outputs.orleans_matrix) }}', orleans_job)
+        changes_job = text.split('\n  changes:', 1)[1].split('\n  prepare:', 1)[0]
+        self.assertIn('orleans_matrix: ${{ steps.orleans_plan.outputs.shards }}', changes_job)
+        self.assertIn('id: orleans_plan\n        run: echo "shards=$(python3 .github/scripts/orleans_partition.py matrix)"', changes_job)
+        self.assertIn('python3 .github/scripts/orleans_partition.py verify artifacts/orleans/*', text)
         self.assertIn('name: orleans-${{ github.sha }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}', orleans_job)
         verify_job = text.split('\n  verify:', 1)[1]
         self.assertIn('pattern: orleans-${{ github.sha }}-${{ github.run_attempt }}-shard-*', verify_job)
