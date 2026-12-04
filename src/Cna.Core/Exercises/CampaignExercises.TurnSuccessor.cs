@@ -16,8 +16,11 @@ public static partial class CampaignExercises
     private static LandSide? SuccessorReserveOwner(ExerciseSession session, string positionId, int? operationStage = null)
     {
         var turn = CampaignGameTurn.CurrentGameTurn(session);
-        // The Host exposes Reserve play for the first successor of the scenario's initial turn.
-        if (turn - session.CurrentSnapshot.Setup.InitialGameTurn != 1)
+        // Only the first rollover closes the initial turn's third-stage second-side Assault checkpoint.
+        var rollover = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, turn - 1, "land.position.initiative-determination");
+        var entry = session.RetainedEvents.Find(rollover);
+        if (entry?.Event is not CampaignNativeEndOfTurnV55
+            || entry.Predecessor?.PendingCheckpoint?.Key != new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
             return null;
         var positions = Cna1979LandSequence.CreateTurn(turn);
         var position = positions.SingleOrDefault(value => value.PositionId == positionId);
