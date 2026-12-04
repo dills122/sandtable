@@ -46,15 +46,16 @@ operator verification response and checks that reopening the choice submits zero
 The packaged launcher opts into a two-minute, single-use launch ticket. The desktop opens a
 private HTML file in the save directory. That file navigates to the hot-seat page with the
 ticket in a URL fragment. Maproom removes the fragment, then exchanges the ticket in a
-same-origin POST for both seats. The response disables caching. The terminal and desktop
+same-origin POST for both seats. The request body contains only the 64-character ticket. The response disables caching. The terminal and desktop
 process arguments contain only paths or the plain loopback URL. Restart renews both seats,
 and refresh still supports the private file picker. On Windows the save directory is created
 with an inheritable current-user-only ACL. Reopening also checks ownership and access on its
-existing files.
+existing files. Platform-independent tests cover save-path containment and the ACL policy for
+ownership, links, shared grants, full control and directory inheritance.
 
 ## Local measurements
 
-Measurements and saved archives use implementation commit `696918d91e4910194a068467dc9f3adf72d21a78`
+Measurements and saved archives use implementation commit `c28d6412243b5175a0f82be4dae86457dad8c784`
 on macOS arm64, .NET SDK 10.0.400 with the 10.0.11 runtime, and Node 22.23.3. The SDK
 embeds the Git revision in the Host. Use this commit to reproduce the measured binaries. Sizes below are
 bytes in the ZIP and the sum of uncompressed member sizes. SQLite is a native sidecar and
@@ -64,17 +65,17 @@ aside the SDK output tree and restoring and publishing again.
 
 | Target | ZIP bytes | Installed bytes | Execution evidence |
 | --- | ---: | ---: | --- |
-| osx-arm64 | 53,030,958 | 143,187,692 | Native connected smoke and restart |
-| osx-x64 | 59,839,289 | 140,439,284 | Connected smoke and restart under Rosetta |
-| linux-x64 | 59,002,589 | 140,470,450 | Cross-publish and archive check |
-| win-x64 | 59,659,389 | 143,805,342 | Experimental cross-publish and archive check |
+| osx-arm64 | 53,035,512 | 143,191,794 | Native connected smoke and restart |
+| osx-x64 | 59,844,398 | 140,442,362 | Connected smoke and restart under Rosetta |
+| linux-x64 | 59,006,012 | 140,473,496 | Cross-publish and archive check |
+| win-x64 | 59,661,194 | 143,809,412 | Experimental cross-publish and archive check |
 
-The native launch into an empty save took 3.67 s to serve Maproom and hand the launch file
-to the browser opener. The 60-submission browser run took 59.17 s with six phase reviews.
-After SIGINT, process restart took 3.06 s. The verification response matched at Turn 2,
+The native launch into an empty save took 3.44 s to serve Maproom and hand the launch file
+to the browser opener. The 60-submission browser run took 42.61 s with six phase reviews.
+After SIGINT, process restart took 2.61 s. The verification response matched at Turn 2,
 106 events, with zero additional submissions on reopen. The stopped save occupied 3,316 KiB.
-The Intel macOS ZIP also ran under Rosetta on the same machine. It started in 16.05 s,
-completed the 60-submission route in 69.72 s and restarted in 9.51 s at the same verified
+The Intel macOS ZIP also ran under Rosetta on the same machine. It started in 10.72 s,
+completed the 60-submission route in 64.18 s and restarted in 7.73 s at the same verified
 106-event checkpoint. These were fresh processes with normal filesystem caches on a shared machine.
 
 ## Native validation still required
