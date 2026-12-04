@@ -56,6 +56,13 @@ class PlanTests(unittest.TestCase):
         loads = [sum(weights[m] for m in s) for s in first]
         self.assertLessEqual(max(loads) - min(loads), 7)
 
+    def test_hosted_orleans_plan_fits_seventy_percent_of_shard_deadline(self):
+        # Weights already sum the measured row times for each method, including theories.
+        weights = json.loads(op.WEIGHTS.read_text())
+        shards = op.assign(dict.fromkeys(weights, 1), weights, 9)
+        for shard in shards:
+            self.assertLessEqual(sum(weights[method] for method in shard), 0.70 * op.ATTEMPT_CAP)
+
     def test_committed_weights_cover_known_shape(self):
         weights = json.loads(op.WEIGHTS.read_text())
         self.assertTrue(weights and all(k.startswith(op.ASSEMBLY + '.') and v >= 0 for k, v in weights.items()))

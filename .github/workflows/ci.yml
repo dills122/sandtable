@@ -357,8 +357,9 @@ jobs:
     # the ~30m Graziani replay soak (orleans-slow.yml) and the four live recommendation-connector
     # rows (see EXCLUDED in .github/scripts/orleans_partition.py).
     #
-    # Split by method across seven jobs. Weights use the sum of per-row maxima across five hosted
-    # attempts, retaining larger historical method weights (see #740). Each shard runs its own
+    # Nine jobs balance methods by the sum of their maximum completed hosted row times from
+    # runs 47021652438, 47025890173 and 47037203502 (#752), retaining the historical
+    # slow-method floors checked by orleans_partition_test.py. Each shard runs its own
     # Testcontainers Postgres. orleans_partition.py proves per shard that every planned row ran and
     # passed, and the `verify` job proves all shards share one plan whose allocation is disjoint and
     # complete. The script streams row lifecycle diagnostics, bounds individual rows at 6m,
@@ -372,7 +373,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - name: Check out tested event SHA
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,7 +398,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p artifacts/orleans-results
-          python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --total 7 --results artifacts/orleans-results
+          python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --total 9 --results artifacts/orleans-results
         env:
           ORLEANS_SHARD: ${{ matrix.shard }}
       - name: Upload Test Results to Trunk.io
@@ -472,7 +473,7 @@ jobs:
           path: artifacts/orleans
       - name: Require every Orleans shard to cover its planned rows exactly
         if: ${{ always() && needs.changes.outputs.heavy == 'true' }}
-        run: python3 .github/scripts/orleans_partition.py verify --total 7 artifacts/orleans/*
+        run: python3 .github/scripts/orleans_partition.py verify --total 9 artifacts/orleans/*
       - name: Require successful processes and complete exact-head coverage
         if: ${{ always() && needs.changes.outputs.heavy == 'true' }}
         run: |
