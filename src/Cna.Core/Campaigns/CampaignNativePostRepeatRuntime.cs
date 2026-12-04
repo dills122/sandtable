@@ -145,7 +145,7 @@ internal sealed class CampaignNativePostRepeatRuntime
                 throw new InvalidCampaignHistoryException(
                     "Later cycle lacks its owner repeat-or-finish edge.");
             Control = CampaignNativeCycleControlV28.Replay(Release,
-                Context, Contacts, control.SerializeCanonical());
+                Context, Contacts, control.SerializeCanonical(), PriorHistory);
             Contacts = Contacts.AdvanceNativeCycleControl(Control);
             return;
         }
@@ -216,7 +216,7 @@ internal sealed class CampaignNativePostRepeatRuntime
                 assaultRandomState = RandomState;
                 ActiveAssault = CampaignNativeRepeatAssaultRuntime.Replay(Initial,
                     Selection, World, RandomState, Context, Contacts,
-                    PriorHistory.Concat(Events.Take(eventIndex + 1)).ToArray(), []);
+                    PriorHistory.Concat(Events.Take(eventIndex + 1)).ToArray(), [], occurrence: retainTail ? Release.Position : null);
             }
             return;
         }
@@ -228,7 +228,7 @@ internal sealed class CampaignNativePostRepeatRuntime
                 Selection, assaultWorld!, assaultRandomState, Context,
                 assaultBaseContacts!, PriorHistory.Concat(
                     Events.Take(assaultSelectionIndex + 1)).ToArray(),
-                assaultEvents);
+                assaultEvents, occurrence: retainTail ? Release.Position : null);
             Contacts = ActiveAssault.Contacts;
             if (ActiveAssault.Release is { } released)
             {
@@ -241,13 +241,13 @@ internal sealed class CampaignNativePostRepeatRuntime
             throw new InvalidCampaignHistoryException(
                 "Later cycle cannot skip its selected Combat work.");
         var frame = CampaignCombatSelectionFrame.FromRepeat(Initial,
-            Selection, World, RandomState);
+            Selection, World, RandomState, retainTail ? Release.Position : null);
         _ = CampaignNativeRepeatCombatNoAttackV32.Replay(Selection, frame,
             Context, noAttack.SerializeCanonical());
         Contacts = Contacts.AdvanceNativeRepeatCombatNoAttack(noAttack);
         Release = CampaignNativeReserveReleaseStateV27
             .InitializeAfterRepeatNoAttack(Initial, Selection, noAttack,
-                World, Context);
+                World, Context, retainTail ? Release.Position : null);
         Control = null;
         Movement = null;
         MovedWorld = null;

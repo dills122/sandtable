@@ -35,6 +35,8 @@ from a `--campaigns 1` run. The output directory must not already exist.
   declaration, and stops at the verified, open but unaccepted Turn 2 Reserve.
   `--until turn2-first-side-complete` (in-process only) verifies the start of the
   second acting side’s Reserve Designation before stopping.
+  `--until turn2-stage2-preamble-complete` (in-process only) verifies the second
+  declaration of the successor turn and the Stage 2 first-side Reserve checkpoint.
   `--until turn2-movement-complete` (in-process only) continues through the
   successor first-side owner openings and verifies the retained Movement completion
   at Breakdown entry. It does not attempt to advance Breakdown.
@@ -66,7 +68,7 @@ from a `--campaigns 1` run. The output directory must not already exist.
 
 The opt-in `--race-to-the-wells` selector uses the original synthetic setup
 `tp.race-to-the-wells.v1` with `--driver inproc --policy random-legal-full
---until turn2-reserve`, `--until turn2-movement-complete`, or `--until turn2-first-side-complete`. It is mutually exclusive with `--combat-gt1` and does not
+--until turn2-reserve`, `--until turn2-movement-complete`, `--until turn2-first-side-complete`, or `--until turn2-stage2-preamble-complete`. It is mutually exclusive with `--combat-gt1` and does not
 change the existing policy, setup defaults, or HTTP gate.
 
 Run 20 distinct authoritative engine seeds in two batches (the in-process campaign

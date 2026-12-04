@@ -32,7 +32,7 @@ internal sealed record CampaignNativeCombatNoAttackCompletionV13(
             throw new InvalidOperationException("No-attack completion lacks admitted authority or has unsupported work.");
 
         var positions = Cna1979LandSequenceV4.CreateTurn(
-            selected.PriorSnapshot.CurrentPosition.SequencePosition!.GameTurn);
+            selected.GameTurn);
         var position = positions.Single(candidate => candidate.PositionId == selected.Decision.NextPositionId);
         // Stage 3 scoping verification (2026-11-23,
         // docs/work/plans/2026-11-23-stage-3-scoping-verification.md): the

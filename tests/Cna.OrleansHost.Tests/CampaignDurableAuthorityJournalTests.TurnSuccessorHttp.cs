@@ -48,9 +48,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     private static async Task RunSuccessorFirstMovementHttp(int initialTurn, ulong seed, bool raceToTheWells,
         bool exerciseSuccessorReaction, bool wellsV2 = false, bool completeFirstSide = false, bool exerciseRuntimeBranch = false,
-        bool combatFixture = false)
+        bool combatFixture = false, bool completeStageTwoPreamble = false, OptionSample optionSample = OptionSample.None)
     {
-        using var fixture = new JournalFixture();
+        var sampleOptions = optionSample != OptionSample.None;
+        var optionOrdinal = 0;
+        using var fixture = new JournalFixture(forceSqlite: sampleOptions);
         var clock = new ManualClock();
         var journal = fixture.Create(clock);
         var template = combatFixture ? CombatTurnBoundaryRequest(seed)
@@ -70,7 +72,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             "rules-lab.content.race-to-the-wells.v1",
             "sha256:c302d76fe7c024e9fe3c8b8bbf3c42fbf415a941af4df929b6f75cc392c3800e",
             "race-to-the-wells") : TurnBoundaryRequest(initialTurn);
-        var campaignId = completeFirstSide ? template.CampaignId + (exerciseRuntimeBranch ? "-a2-runtime" : "-a2-first-side")
+        var campaignId = completeStageTwoPreamble ? template.CampaignId + "-a3-preamble" : completeFirstSide ? template.CampaignId + (exerciseRuntimeBranch ? "-a2-runtime" : "-a2-first-side")
             : exerciseSuccessorReaction ? template.CampaignId + "-reaction" : template.CampaignId;
         var request = new CampaignCreationRequest(template.ContractVersion, campaignId, template.RulesetHash,
             seed, template.SetupId, template.SetupHash, template.ContentPackId, template.ContentHash, template.ScenarioId);
@@ -81,24 +83,45 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             await outward.IssueAndRedeemSeat(CampaignActionAudience.Axis, OperatorSecret),
             await outward.IssueAndRedeemSeat(CampaignActionAudience.Commonwealth, OperatorSecret),
         ];
+        var firstSideSamples = new HashSet<string>(StringComparer.Ordinal);
+        var secondSideSamples = new HashSet<string>(StringComparer.Ordinal);
+        var secondSide = false;
         var declarations = 0;
+        CampaignActionAudience? successorInitiativeHolder = null;
         var moved = false;
         var selectedRuntimeBranch = false;
         var selectedRepeatBranch = false;
         var requireRepeat = exerciseRuntimeBranch && !combatFixture;
         var designated = false;
+        var livePreamble = new Dictionary<int, ExerciseSession>();
         var priorTurnMoves = new HashSet<(int Declaration, CampaignActionAudience Audience)>();
         for (var step = 0; step < (exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
         {
+            var seatViews = new List<(string Discovery, string Observation, string[] Elements)>();
+            var advertised = new List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)>();
             var candidates = new List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)>();
             foreach (var seat in seats)
             {
                 var (status, body) = await outward.OpenForSeatResponse(seat);
                 if (status != HttpStatusCode.OK)
                     Assert.Fail($"Discovery {status} at {CampaignExercises.QueryCheckpoint(journal.ReadVerified(request.CampaignId)).PositionId}: {body}");
+                if (completeStageTwoPreamble && secondSide)
+                {
+                    var observation = await ReadObservation(outward, seat);
+                    Assert.Equal(HttpStatusCode.OK, observation.Status);
+                    using var view = JsonDocument.Parse(observation.Body);
+                    Assert.True(view.RootElement.GetProperty("worldAvailable").GetBoolean());
+                    var own = view.RootElement.GetProperty("ownElements").EnumerateArray()
+                        .Select(element => element.GetProperty("elementId").GetString()!).ToArray();
+                    Assert.NotEmpty(own);
+                    seatViews.Add((body, observation.Body, own));
+                }
                 foreach (var entry in ParseOpen(body))
                 {
                     Assert.False(entry.RuleNotImplemented);
+                    if (sampleOptions && declarations == 4 && (secondSide || !exerciseRuntimeBranch))
+                        foreach (var key in entry.Elements)
+                            advertised.Add((seat, entry.OpeningStage, entry.ActionStage, key));
                     if (entry.OpeningStage is "movement" or "second-movement" or "stage-entry-movement")
                     {
                         if (declarations == 4 && !moved && entry.OpeningStage == "stage-entry-movement"
@@ -113,11 +136,30 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         candidates.Add((seat, entry.OpeningStage, entry.ActionStage, key));
                 }
             }
+            if (seatViews.Count > 0)
+            {
+                Assert.Equal(2, seatViews.Count);
+                for (var index = 0; index < seatViews.Count; index++)
+                    foreach (var enemy in seatViews[1 - index].Elements)
+                    {
+                        var identifier = JsonSerializer.Serialize(enemy);
+                        Assert.DoesNotContain(identifier, seatViews[index].Observation, StringComparison.Ordinal);
+                        Assert.DoesNotContain(identifier, seatViews[index].Discovery, StringComparison.Ordinal);
+                    }
+            }
             Assert.NotEmpty(candidates);
+            var sampledStages = secondSide ? secondSideSamples : firstSideSamples;
+            if (sampleOptions && advertised.Any(value => !sampledStages.Contains(value.Stage)))
+                optionOrdinal = await AssertSampledHttpOptions(outward, fixture, clock, request, sampledStages, advertised, optionSample, optionOrdinal);
             if (!exerciseRuntimeBranch) Assert.Single(candidates.Select(candidate => candidate.Seat.Audience).Distinct());
             var selected = candidates.Where(value => value.Stage is not ("stage-entry-movement" or "second-movement"))
                 .OrderBy(value => value.Key, StringComparer.Ordinal).Last();
-            if (selected.Stage is "initiative-order" or "stage-entry-initiative-declaration") declarations++;
+            if (selected.Stage is "initiative-order" or "stage-entry-initiative-declaration")
+            {
+                declarations++;
+                if (declarations == 4) successorInitiativeHolder = selected.Seat.Audience;
+                if (declarations == 5) Assert.Equal(successorInitiativeHolder, selected.Seat.Audience);
+            }
             if (exerciseSuccessorReaction && declarations < 4
                 && selected.Stage is "second-movement-completion" or "stage-entry-movement-completion"
                 && priorTurnMoves.Add((declarations, selected.Seat.Audience)))
@@ -132,16 +174,21 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     continue;
                 }
             }
-            if (declarations == 4 && selected.Stage == "stage-entry-movement-completion" && !moved && !exerciseRuntimeBranch)
+            if (declarations == 4 && selected.Stage == "stage-entry-movement-completion" && !moved && !exerciseRuntimeBranch
+                && (!exerciseSuccessorReaction || !completeStageTwoPreamble || secondSide))
             {
+                var reactionSource = completeStageTwoPreamble && exerciseSuccessorReaction && secondSide
+                    ? journal.ReadVerified(request.CampaignId) : null;
                 foreach (var candidate in candidates.Where(value => value.Stage == "stage-entry-movement"))
                 {
                     Assert.Equal(selected.Seat, candidate.Seat);
                     var opening = await QueryOpeningForOpenSeatTest(outward, candidate.Seat, candidate.Key, candidate.Stage);
                     Assert.NotEmpty(opening.Refs);
-                    foreach (var actionRef in opening.Refs)
+                    for (var index = 0; index < opening.Refs.Length; index++)
                     {
-                        var result = await outward.SubmitResponse(candidate.Seat, candidate.Key, candidate.ActionStage, opening.Revision, actionRef);
+                        if (reactionSource is not null && !OpensPlayerReaction(reactionSource, candidate.Seat.Audience, candidate.Key, index))
+                            continue;
+                        var result = await outward.SubmitResponse(candidate.Seat, candidate.Key, candidate.ActionStage, opening.Revision, opening.Refs[index]);
                         Assert.Equal(HttpStatusCode.OK, result.Status);
                         moved = true;
                         VerifyReplay();
@@ -149,15 +196,33 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     }
                     if (moved) break;
                 }
+                if (completeStageTwoPreamble && exerciseSuccessorReaction && secondSide)
+                    Assert.True(moved, "No second-side Move opened an eligible player Reaction.");
                 if (moved) continue;
             }
-            if (exerciseSuccessorReaction && declarations == 4 && selected.Stage == "reaction")
-                await AssertSuccessorReactionFog(outward, seats);
+            if (exerciseSuccessorReaction && declarations == 4 && selected.Stage == "reaction" && (!completeStageTwoPreamble || secondSide))
+                await AssertSuccessorReactionFog(outward, seats, completeStageTwoPreamble ? selected.Seat.Audience : CampaignActionAudience.Axis);
             var cut = await QueryOpeningForOpenSeatTest(outward, selected.Seat, selected.Key, selected.Stage);
             var action = cut.Refs[^1];
-            if (exerciseRuntimeBranch && declarations == 4 && selected.Stage is "force-assignment" or "post-assault-retreat" or "custody")
+            if (completeStageTwoPreamble && selected.Stage == "cycle-control")
+                PendingOracleAssertions.AssertRepeatOfferMatchesSubmission(journal.ReadVerified(request.CampaignId), selected.Seat.Audience,
+                    Array.FindIndex(cut.Visible.GetProperty("choices").EnumerateArray().ToArray(), value => value.GetString() == "Repeat"));
+            if (completeStageTwoPreamble && exerciseSuccessorReaction && secondSide && selected.Stage == "reaction")
+            {
+                var choices = cut.Visible.GetProperty("choices").EnumerateArray().ToArray();
+                var move = Array.FindIndex(choices, choice => choice.GetProperty("kind").GetString() == "move");
+                if (move >= 0) action = cut.Refs[move];
+            }
+            var targetRuntime = exerciseRuntimeBranch && declarations == 4 && (!completeStageTwoPreamble || secondSide);
+            if (exerciseRuntimeBranch && completeStageTwoPreamble && declarations == 4
+                && selected.Stage == "stage-entry-initiative-declaration")
+            {
+                var choices = cut.Visible.GetProperty("choices").EnumerateArray().ToArray();
+                action = cut.Refs[Array.FindIndex(choices, value => value.GetProperty("kind").GetString() == "act-first")];
+            }
+            if (targetRuntime && selected.Stage is "force-assignment" or "post-assault-retreat" or "custody")
                 action = cut.Refs[0];
-            if (exerciseRuntimeBranch && declarations == 4 && selected.Stage == "combat-selection")
+            if (targetRuntime && selected.Stage == "combat-selection")
             {
                 foreach (var candidate in candidates.Where(value => value.Stage == "combat-selection"))
                 {
@@ -170,7 +235,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     break;
                 }
             }
-            if (exerciseRuntimeBranch && declarations == 4 && selected.Stage == "cycle-control" && !selectedRepeatBranch)
+            if (targetRuntime && selected.Stage == "cycle-control" && !selectedRepeatBranch)
             {
                 var choices = cut.Visible.GetProperty("choices").EnumerateArray().Select(value => value.GetString()).ToArray();
                 var repeatIndex = Array.IndexOf(choices, "Repeat");
@@ -184,7 +249,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             {
                 var choices = cut.Visible.GetProperty("choices").EnumerateArray()
                     .Select(choice => choice.ValueKind == JsonValueKind.String ? choice.GetString() : choice.GetProperty("kind").GetString()).ToArray();
-                action = cut.Refs[Array.IndexOf(choices, declarations == 4 ? "act-last" : "act-first")];
+                action = cut.Refs[Array.IndexOf(choices, declarations == 4 && !completeStageTwoPreamble ? "act-last" : "act-first")];
             }
             if (selected.Stage is "reserve-designation" or "second-reserve" or "stage-entry-reserve")
             {
@@ -192,7 +257,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var complete = Array.FindIndex(choices, choice => choice.GetProperty("kind").GetString() == "complete");
                 Assert.True(complete >= 0);
                 action = cut.Refs[complete];
-                if (requireRepeat && declarations == 4 && !designated)
+                // Give each sampled role an actual release decision. Completing designation
+                // with no reserve drains that position without an owner choice.
+                var sampleRelease = sampleOptions && !exerciseRuntimeBranch && declarations == 4;
+                if (!designated && (sampleRelease || requireRepeat && targetRuntime))
                 {
                     var designation = Array.FindLastIndex(choices, choice => choice.GetProperty("kind").GetString() == "designate");
                     Assert.True(designation >= 0, "Expected a successor reserve designation offer.");
@@ -200,14 +268,14 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     designated = true;
                 }
             }
-            if (requireRepeat && declarations == 4 && selected.Stage == "reserve-release")
+            if (requireRepeat && targetRuntime && selected.Stage == "reserve-release")
             {
                 var choices = cut.Visible.GetProperty("choices").EnumerateArray().Select(choice => choice.GetString()).ToArray();
                 var release = Array.FindIndex(choices, choice => choice is "ReleaseI" or "ReleaseII");
                 Assert.True(release >= 0, "Expected a release offer for the designated reserve.");
                 action = cut.Refs[release];
             }
-            var successorOwnerStep = declarations == 4 && (completeFirstSide
+            var successorOwnerStep = (declarations == 4 || completeStageTwoPreamble && declarations == 5) && (completeFirstSide
                 || selected.Stage is "stage-entry-reserve" or "stage-entry-movement-completion" or "reaction");
             if (successorOwnerStep)
             {
@@ -217,6 +285,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(other, selected.Key, selected.ActionStage, cut.Revision, action)).Status);
                 Assert.Equal(HttpStatusCode.Conflict, (await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision + 1, action)).Status);
             }
+            if (completeStageTwoPreamble && requireRepeat && declarations == 5)
+                livePreamble = SuccessorOwnershipAssertions.BuildPreambleAfterRepeat(journal.ReadVerified(request.CampaignId),
+                    selected.Seat.Audience, Array.IndexOf(cut.Refs, action));
             var (accepted, response) = await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action);
             Assert.True(accepted == HttpStatusCode.OK, $"{selected.Stage}: {accepted} {response}");
             if (successorOwnerStep)
@@ -226,7 +297,65 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var session = VerifyReplay();
                 if (completeFirstSide)
                 {
-                    if (declarations == 4 && CampaignExercises.QueryCheckpoint(session).PositionId == "land.position.operation-1.second-player.reserve-designation")
+                    if (completeStageTwoPreamble && declarations == 4 && !secondSide
+                        && CampaignExercises.QueryCheckpoint(session).PositionId == "land.position.operation-1.second-player.reserve-designation")
+                    {
+                        secondSide = true;
+                        moved = false;
+                        designated = false;
+                        selectedRuntimeBranch = false;
+                        selectedRepeatBranch = false;
+                    }
+                    if (completeStageTwoPreamble && declarations == 5)
+                    {
+                        Assert.Equal("land.position.operation-2.first-player.reserve-designation",
+                            CampaignExercises.QueryCheckpoint(session).PositionId);
+                        if (exerciseRuntimeBranch)
+                        {
+                            Assert.True(selectedRuntimeBranch, "Expected a second-side contact assault.");
+                            Assert.True(selectedRepeatBranch, "Expected a second-side Repeat.");
+                        }
+                        if (sampleOptions)
+                        {
+                            Assert.True(optionOrdinal >= 2);
+                            foreach (var samples in exerciseRuntimeBranch ? new[] { secondSideSamples } : new[] { firstSideSamples, secondSideSamples })
+                            {
+                                Assert.Contains("stage-entry-reserve", samples);
+                                Assert.Contains("stage-entry-movement-completion", samples);
+                                Assert.Contains("combat-selection", samples);
+                                Assert.Contains("reserve-release", samples);
+                                Assert.Contains("cycle-control", samples);
+                            }
+                            Assert.Contains("stage-entry-initiative-declaration", secondSideSamples);
+                            if (exerciseRuntimeBranch)
+                            {
+                                Assert.Contains("retreat-before-assault", secondSideSamples);
+                                Assert.Contains("force-assignment", secondSideSamples);
+                                Assert.Contains("repeat-movement", secondSideSamples);
+                                Assert.Contains("repeat-combat-selection", secondSideSamples);
+                            }
+                        }
+                        var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+                        AssertSecondSideHistory(records, initialTurn, exerciseRuntimeBranch, exerciseSuccessorReaction);
+                        AssertCheckpointTamper(session, records[^1]);
+                        await fixture.AssertEveryPersistedPendingPrefix(request, session, "a3-preamble", allowNewSuccessorTail: true,
+                            prefixCheck: (_, forward, cold) =>
+                            {
+                                SuccessorOwnershipAssertions.AssertPrefix(forward);
+                                SuccessorOwnershipAssertions.AssertPrefix(cold);
+                                if (livePreamble.Remove(PendingOracleAssertions.HistoryCount(cold), out var built))
+                                {
+                                    var expected = CampaignExercises.Reconstruct(built);
+                                    var replay = CampaignExercises.Reconstruct(cold);
+                                    Assert.True(expected.IsVerified && replay.IsVerified);
+                                    Assert.Equal(expected.EventStreamHash, replay.EventStreamHash);
+                                    Assert.Equal(expected.ReconstructedSnapshotBytes, replay.ReconstructedSnapshotBytes);
+                                }
+                            });
+                        Assert.Empty(livePreamble);
+                        return;
+                    }
+                    if (!completeStageTwoPreamble && declarations == 4 && CampaignExercises.QueryCheckpoint(session).PositionId == "land.position.operation-1.second-player.reserve-designation")
                     {
                         Assert.True(!exerciseRuntimeBranch || selectedRuntimeBranch, "No successor runtime-branch offer was accepted.");
                         Assert.True(!requireRepeat || selectedRepeatBranch, "Expected an accepted successor Repeat.");
@@ -251,10 +380,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                                 Assert.Contains(30, successorVersions);
                                 Assert.Contains(31, successorVersions);
                                 Assert.Contains(32, successorVersions);
+                                PendingOracleAssertions.AssertRepeatTailGuards(session);
                             }
                         }
                         AssertCheckpointTamper(session, terminalRecords[^1]);
                         await fixture.AssertEveryPersistedPendingPrefix(request, session, "a2-first-side", allowNewSuccessorTail: true);
+                        await AssertHistoricalSecondReserveAccepted(outward, fixture, request, session, seats);
+                        VerifyReplay();
                         return;
                     }
                     continue;
@@ -300,7 +432,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
         async Task AssertCompletionSelectionAccepted(ExerciseSession frontier, CampaignSeatCredential owner)
         {
-            var expected = TurnSuccessorViewGoldens.AssertCompletionDiscovery(frontier, request, owner.Audience);
+            var expected = TurnSuccessorViewGoldens.AssertDiscoveryDelta(frontier, request, owner.Audience, 45);
             var (status, discovery) = await outward.OpenForSeatResponse(owner);
             Assert.Equal(HttpStatusCode.OK, status);
             var offer = Assert.Single(ParseOpen(discovery));
@@ -359,11 +491,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             return cold;
         }
     }
-    private static async Task AssertSuccessorReactionFog(OwnerHttpHarness outward, CampaignSeatCredential[] seats)
+    private static async Task AssertSuccessorReactionFog(OwnerHttpHarness outward, CampaignSeatCredential[] seats,
+        CampaignActionAudience reactingAudience)
     {
         foreach (var seat in seats)
         {
-            var reacting = seat.Audience == CampaignActionAudience.Axis;
+            var reacting = seat.Audience == reactingAudience;
             var (openStatus, discovery) = await outward.OpenForSeatResponse(seat);
             Assert.Equal(HttpStatusCode.OK, openStatus);
             var entries = ParseOpen(discovery);
@@ -378,8 +511,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var (status, observation) = await ReadObservation(outward, seat);
             Assert.Equal(HttpStatusCode.OK, status);
             using var view = JsonDocument.Parse(observation);
-            string[] own = reacting ? ["axis-infantry", "axis-truck"] : ["commonwealth-infantry", "commonwealth-truck"];
-            string[] hidden = reacting ? ["commonwealth-infantry", "commonwealth-truck"] : ["axis-infantry", "axis-truck"];
+            string[] own = seat.Audience == CampaignActionAudience.Axis ? ["axis-infantry", "axis-truck"] : ["commonwealth-infantry", "commonwealth-truck"];
+            string[] hidden = seat.Audience == CampaignActionAudience.Axis ? ["commonwealth-infantry", "commonwealth-truck"] : ["axis-infantry", "axis-truck"];
             Assert.Equal(own, view.RootElement.GetProperty("ownElements").EnumerateArray()
                 .Select(element => element.GetProperty("elementId").GetString()).Order(StringComparer.Ordinal));
             foreach (var opponent in hidden)

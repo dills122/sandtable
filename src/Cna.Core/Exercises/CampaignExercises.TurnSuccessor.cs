@@ -2,7 +2,6 @@ using System.Text.Json;
 using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises.Sequencing;
-using Cna.Core.Observations;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
 using Cna.Core.Visibility;
@@ -10,11 +9,30 @@ using Cna.Core.Visibility;
 namespace Cna.Core.Exercises;
 
 // Successor-turn play (Turn N+1 after End of Turn): Reserve Designation, Movement and Movement completion for the
-// first acting side. Every step derives its cut from the latest accepted event and replays from its predecessor
+// two acting sides. Every step derives its cut from the latest accepted event and replays from its predecessor
 // session; nothing here reads or writes an earlier turn's retained per-stage fields.
 public static partial class CampaignExercises
 {
     private const string TurnStartReservePosition = "land.position.operation-1.first-player.reserve-designation";
+
+    internal const string SecondReservePosition = "land.position.operation-1.second-player.reserve-designation";
+
+    private static bool AtSuccessorSecondReserve(ExerciseSession session) =>
+        session.CurrentHistory is { Count: > 0 }
+        && session.CurrentHistory[^1] is CampaignNativePostCombatPassV42 { NextPositionId: SecondReservePosition }
+        && !CampaignGameTurn.IsInitialTurn(session);
+
+    private static LandSide? SuccessorReserveOwner(ExerciseSession session, string positionId)
+    {
+        var order = session.CurrentHistory.FindLast(value => value is CampaignNativeInitiativeDeclarationV49)
+            as CampaignNativeInitiativeDeclarationV49;
+        return positionId switch
+        {
+            TurnStartReservePosition => order?.FirstSide,
+            SecondReservePosition => order?.SecondSide,
+            _ => null,
+        };
+    }
 
     private static LandSide? OwnerSide(CampaignActionAudience audience) => audience switch
     {
@@ -34,8 +52,17 @@ public static partial class CampaignExercises
                 throw new InvalidOperationException("Successor-turn event or World is missing.");
             return (retained, retainedWorld);
         }
+        if (AtSuccessorSecondReserve(session))
+            return (session.CurrentHistory[^1], SettledSuccessorWorld(session));
         var (repair, world) = QueryTurnStartReserve(session);
         return (repair, world);
+    }
+
+    private static CampaignWorldSnapshotV6 SettledSuccessorWorld(ExerciseSession session)
+    {
+        var owner = OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.PostCombatRead, out var repeat);
+        return repeat?.World ?? owner?.Runtime.Release?.World
+            ?? throw new InvalidOperationException("Post-Combat requires the settled successor World.");
     }
 
     private static (object Event, CampaignWorldSnapshotV6? World, CampaignContactJournal Contacts) ReplayTurnSuccessor(
@@ -89,16 +116,19 @@ public static partial class CampaignExercises
         return ExerciseStepResult.Accepted(next, new ExerciseStepEvidence(receipt, bytes, bytes));
     }
 
+    internal static ExerciseStepResult SubmitSuccessorReserve(ExerciseSession session, CampaignActionSubmission submission) =>
+        SubmitTurnStartReserve(session, submission) ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
+
     private static ExerciseStepResult? SubmitTurnStartReserve(ExerciseSession session, CampaignActionSubmission submission)
     {
-        if (session.CurrentHistory.Count == 0 || session.CurrentHistory[^1] is not (CampaignNativeNoObligationFleetRepairV54
+        if (session.CurrentHistory.Count == 0 || session.CurrentHistory[^1] is not (CampaignNativeNoObligationFleetRepairV54 or CampaignNativePostCombatPassV42 { NextPositionId: SecondReservePosition }
             or CampaignNativeSecondReserveV43 { Completed: false })
             || !Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
             return null;
         if (!CampaignActionContractValidator.IsValidSubmission(submission))
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidSubmission);
         var checkpoint = QueryCheckpoint(session);
-        if (checkpoint.PositionId != TurnStartReservePosition) return null;
+        if (SuccessorReserveOwner(session, checkpoint.PositionId) is not { } side) return null;
         if (submission.CampaignId != checkpoint.CampaignId)
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.CampaignMismatch);
         if (submission.ExpectedStateVersion != checkpoint.StateVersion)
@@ -107,14 +137,12 @@ public static partial class CampaignExercises
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.UnexpectedPosition);
         try
         {
-            var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
-            if (OwnerSide(submission.Audience) != declaration.FirstSide)
+            if (OwnerSide(submission.Audience) != side)
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
             var (source, world) = QueryTurnSuccessorSource(session);
-            var candidates = StageEntryReserveCandidates(session, world, declaration.FirstSide)
+            var candidates = StageEntryReserveCandidates(session, world, side)
                 .SingleOrDefault(value => value.ActionId == submission.ActionId);
             if (candidates is null) return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
-            var side = declaration.FirstSide;
             var (reserve, _) = CampaignNativeSecondReserveV43.Create(source, world, session.Context, TurnStartOrders(session),
                 side, candidates is DesignateReserveAction designated ? designated.ElementId : null,
                 CampaignGameTurn.CurrentGameTurn(session), session.CurrentContacts.AuthorityVersion);
@@ -128,9 +156,8 @@ public static partial class CampaignExercises
 
     internal static CampaignActionCandidate[] StageEntryReserveCandidates(ExerciseSession session,
         CampaignWorldSnapshotV6 world, LandSide side) =>
-        CampaignOwnElementProjection.ProjectPlaced(session.Context.ArtifactV6!.Definition.LegacyDefinition, world, side)
-            .Where(element => element.ReserveStatus == CampaignObservationReserveStatus.None
-                && element.VehicleBreakdownRisk is null)
+        session.Context.ArtifactV6!.Definition.LegacyDefinition.Elements
+            .Where(element => CampaignNativeSecondReserveV43.CanDesignate(world, element, side))
             .Select(element => (CampaignActionCandidate)new DesignateReserveAction(element.ElementId))
             .Append(new CompleteReserveDesignationAction()).ToArray();
 
@@ -142,14 +169,13 @@ public static partial class CampaignExercises
         var checkpoint = QueryCheckpoint(session);
         if (!Cna1979BreakdownSetupCatalog.AdmitsLaterTurnPasses(session.CurrentSnapshot.Setup))
             return CampaignLegalActionQueryResult.Rejected(CampaignLegalActionQueryRejectionReason.InvalidState);
-        if (checkpoint.PositionId != TurnStartReservePosition)
+        if (SuccessorReserveOwner(session, checkpoint.PositionId) is not { } side)
             return CampaignLegalActionQueryResult.Rejected(session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor
                 ? CampaignLegalActionQueryRejectionReason.UnsupportedOpening
                 : CampaignLegalActionQueryRejectionReason.InvalidState);
-        var declaration = session.CurrentHistory.OfType<CampaignNativeInitiativeDeclarationV49>().Last();
         var (_, world) = QueryTurnSuccessorSource(session);
-        var candidates = OwnerSide(audience) == declaration.FirstSide
-            ? StageEntryReserveCandidates(session, world, declaration.FirstSide) : [];
+        var candidates = OwnerSide(audience) == side
+            ? StageEntryReserveCandidates(session, world, side) : [];
         return CampaignLegalActionQueryResult.Success(new CampaignLegalActionSet(checkpoint.CampaignId,
             checkpoint.StateVersion, checkpoint.RulesetHash, checkpoint.PositionId, audience, candidates,
             CampaignLegalActionSet.CombatExercisePolicyId));

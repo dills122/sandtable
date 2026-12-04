@@ -38,6 +38,23 @@ public static partial class CampaignExercises
         CampaignActionAudience audience, string actionId, bool actFirst) =>
         CompleteTurnBoundary(session, "land.position.operation-1.initiative-declaration", audience, actionId, actFirst);
 
+    internal static CampaignNativePostCombatPassV42 QuerySuccessorStageDeclarationSource(ExerciseSession session)
+    {
+        if (session.PendingCheckpoint?.Key is not
+            {
+                Occurrence: CheckpointOccurrence.TurnSuccessor,
+                Mechanic: CheckpointMechanic.Assault or CheckpointMechanic.Repeat
+            }
+            || QueryLatestInitiativeDeclarationSource(session) is not
+            { NextPositionId: "land.position.operation-2.initiative-declaration" } pass)
+            throw new InvalidOperationException("Successor Stage 2 requires the terminal second-side pass.");
+        return pass;
+    }
+
+    internal static ExerciseStepResult CompleteSuccessorStagePreamble(ExerciseSession session, string position,
+        CampaignActionAudience audience = CampaignActionAudience.System, string? actionId = null, bool actFirst = true) =>
+        CompleteTurnBoundary(session, position, audience, actionId, actFirst);
+
     internal static ExerciseStepResult CompleteTurnStartWeather(ExerciseSession session) =>
         CompleteTurnBoundary(session, "land.position.operation-1.weather-determination");
 
@@ -67,7 +84,8 @@ public static partial class CampaignExercises
             var info = CampaignGameTurn.BoundaryInfo(campaignEvent);
             var bytes = CampaignCurrentEventSerializer.Serialize(campaignEvent, session.Context);
             var contacts = AdvanceTurnBoundaryContacts(session.CurrentContacts, campaignEvent);
-            var next = session.WithTurnEvent(CheckpointKey.TurnBoundary, campaignEvent, contacts);
+            var next = session.WithTurnEvent(CheckpointKey.TurnBoundary, campaignEvent, contacts,
+                SuccessorStageWorld(session, campaignEvent));
             var receipt = new CampaignActionAcceptanceReceipt(info.CampaignId, info.PriorStateVersion,
                 checked(info.PriorStateVersion + 1), info.NextPositionId, audience, actionId ?? Hash(bytes));
             return ExerciseStepResult.Accepted(next, new ExerciseStepEvidence(receipt, bytes, bytes));
@@ -80,6 +98,19 @@ public static partial class CampaignExercises
         {
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority);
         }
+    }
+
+    private static CampaignWorldSnapshotV6? SuccessorStageWorld(ExerciseSession predecessor, object campaignEvent)
+    {
+        if (campaignEvent is CampaignNativeInitiativeDeclarationV49 { OperationStage: 2 } declaration)
+        {
+            var world = SettledSuccessorWorld(predecessor);
+            if (CampaignNativeCombatPaidWorldV22.Hash(world) != declaration.WorldHash)
+                throw new InvalidOperationException("Successor declaration requires the settled second-side World.");
+            return world;
+        }
+        return predecessor.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
+            ? predecessor.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.World : null;
     }
 
     private static object CreateTurnBoundaryEvent(ExerciseSession session, bool actFirst, CampaignActionAudience audience)
@@ -97,13 +128,15 @@ public static partial class CampaignExercises
                 throw new InvalidOperationException("End of Turn requires the terminal pass.");
             return CampaignNativeEndOfTurnV55.Create(terminal, turn, version, session.Context.Scenario.End.GameTurn);
         }
-        if (session.PendingCheckpoint?.Key != CheckpointKey.TurnBoundary || !admitted)
+        var stageTwoDeclaration = position == "land.position.operation-2.initiative-declaration";
+        if (stageTwoDeclaration) QuerySuccessorStageDeclarationSource(session);
+        if ((!stageTwoDeclaration && session.PendingCheckpoint?.Key != CheckpointKey.TurnBoundary) || !admitted)
             throw new CampaignRuleNotImplementedException("Later-turn prelude requires explicit later-turn policy.");
         var predecessor = session.CurrentHistory[^1];
         var holder = CampaignGameTurn.LatestInitiativeHolder(session.CurrentHistory,
             session.CurrentSnapshot.InitiativeHolder ?? throw new InvalidOperationException("Missing initial holder."));
         var random = ExerciseSession.LatestCursor(session.CurrentSnapshot.RandomState, session.CurrentHistory);
-        if (position == "land.position.operation-1.initiative-declaration")
+        if (stageTwoDeclaration || position == "land.position.operation-1.initiative-declaration")
         {
             if (audience != (holder == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth))
                 throw new InvalidOperationException("Only the current initiative holder may declare.");
@@ -118,15 +151,15 @@ public static partial class CampaignExercises
             CampaignNativeTurnInitiativeV56 or CampaignNativeNoObligationTurnPhaseV57
                 when position is "land.position.naval-convoy.schedule" or "land.position.naval-convoy.tactical-shipping" =>
                 CampaignNativeNoObligationTurnPhaseV57.Create(predecessor, admitted, version),
-            CampaignNativeInitiativeDeclarationV49 declaration when position == "land.position.operation-1.weather-determination" =>
+            CampaignNativeInitiativeDeclarationV49 declaration when position is "land.position.operation-1.weather-determination" or "land.position.operation-2.weather-determination" =>
                 CampaignNativeWeatherDeterminationV50.Create(declaration, random, turn, version),
-            CampaignNativeWeatherDeterminationV50 weather when position == "land.position.operation-1.organization" =>
+            CampaignNativeWeatherDeterminationV50 weather when position is "land.position.operation-1.organization" or "land.position.operation-2.organization" =>
                 CampaignNativeNoObligationOrganizationV51.Create(weather, version),
-            CampaignNativeNoObligationOrganizationV51 organization when position == "land.position.operation-1.naval-convoy-arrival" =>
+            CampaignNativeNoObligationOrganizationV51 organization when position is "land.position.operation-1.naval-convoy-arrival" or "land.position.operation-2.naval-convoy-arrival" =>
                 CampaignNativeNoObligationNavalConvoyArrivalV52.Create(organization, session.Context, version),
-            CampaignNativeNoObligationNavalConvoyArrivalV52 arrival when position == "land.position.operation-1.commonwealth-fleet.assignment" =>
+            CampaignNativeNoObligationNavalConvoyArrivalV52 arrival when position is "land.position.operation-1.commonwealth-fleet.assignment" or "land.position.operation-2.commonwealth-fleet.assignment" =>
                 CampaignNativeNoObligationFleetAssignmentV53.Create(arrival, version),
-            CampaignNativeNoObligationFleetAssignmentV53 assignment when position == "land.position.operation-1.commonwealth-fleet.repair" =>
+            CampaignNativeNoObligationFleetAssignmentV53 assignment when position is "land.position.operation-1.commonwealth-fleet.repair" or "land.position.operation-2.commonwealth-fleet.repair" =>
                 CampaignNativeNoObligationFleetRepairV54.Create(assignment, version),
             _ => throw new InvalidOperationException("Turn prelude has no supported successor."),
         };
@@ -172,7 +205,9 @@ public static partial class CampaignExercises
             var regenerated = CreateTurnBoundaryEvent(predecessor, actFirst, audience);
             var replayed = CampaignCurrentEventSerializer.Serialize(regenerated, session.Context);
             var contacts = AdvanceTurnBoundaryContacts(predecessor.CurrentContacts, regenerated);
-            if (!expected.AsSpan().SequenceEqual(replayed) || session.CurrentContacts.AuthorityVersion != contacts.AuthorityVersion
+            if (!expected.AsSpan().SequenceEqual(replayed)
+                || session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.World != SuccessorStageWorld(predecessor, regenerated)
+                || session.CurrentContacts.AuthorityVersion != contacts.AuthorityVersion
                 || session.CurrentContacts.Records.Count != contacts.Records.Count
                 || session.CurrentContacts.Records.Zip(contacts.Records).Any(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)))
                 throw new InvalidCampaignHistoryException("Turn boundary differs from replay.");

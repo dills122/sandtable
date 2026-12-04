@@ -80,7 +80,7 @@ internal sealed record CampaignNativeCombatSuccessorV26(
             throw new InvalidOperationException("Combat successor lacks accepted result and custody authority.");
 
         var position = Cna1979LandSequenceV4.CreateTurn(
-            prior.CurrentPosition.SequenceContext.GameTurn).Single(value =>
+            selected.GameTurn).Single(value =>
             value.PositionId == disposition.PositionId);
         if (position.SegmentId != LandSegmentIds.Combat
             || position.StepId != LandStepIds.CloseAssault)

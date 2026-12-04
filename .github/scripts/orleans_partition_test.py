@@ -56,6 +56,26 @@ class PlanTests(unittest.TestCase):
         loads = [sum(weights[m] for m in s) for s in first]
         self.assertLessEqual(max(loads) - min(loads), 7)
 
+    def test_hosted_orleans_plan_fits_seventy_percent_of_shard_deadline(self):
+        # Weights already sum the measured row times for each method, including theories.
+        weights = json.loads(op.WEIGHTS.read_text())
+        shards = op.assign(dict.fromkeys(weights, 1), weights, op.SHARD_COUNT)
+        for shard in shards:
+            self.assertLessEqual(sum(weights[method] for method in shard), 0.70 * op.ATTEMPT_CAP)
+
+    def test_pr_matrix_execute_and_verify_share_configured_count(self):
+        with mock.patch('builtins.print') as output:
+            self.assertEqual(0, op.main(['matrix']))
+            self.assertEqual(list(range(1, op.SHARD_COUNT + 1)), json.loads(output.call_args.args[0]))
+        with mock.patch.object(op, 'execute') as execute:
+            op.main(['execute', '--shard', '1'])
+            execute.assert_called_once_with(1, op.SHARD_COUNT, 'artifacts/orleans-results', weights_path=None)
+        with mock.patch.object(op, 'verify', return_value={}) as verify, mock.patch('builtins.print'):
+            op.main(['verify', 'proof'])
+            verify.assert_called_once_with(['proof'], op.SHARD_COUNT)
+            op.main(['verify', '--total', '2', 'proof'])
+            verify.assert_called_with(['proof'], 2)
+
     def test_committed_weights_cover_known_shape(self):
         weights = json.loads(op.WEIGHTS.read_text())
         self.assertTrue(weights and all(k.startswith(op.ASSEMBLY + '.') and v >= 0 for k, v in weights.items()))
@@ -131,9 +151,12 @@ class ExecuteTests(unittest.TestCase):
         self.assertEqual(op.WEIGHTS.read_text(), '{}')
 
     def test_measured_slow_methods_have_weights(self):
-        weights = json.loads(Path(op.__file__).with_name('orleans-weights.json').read_text())
+        weights = json.loads((op.PLAN_FILE.parent / op.PR_PLAN['weights']).read_text())
         for method, measured in {
-            'LaterStageCombatSelectionRunsThroughHttp': 431.2,
+            'LaterStageCombatSelectionRunsThroughHttpStageTwoFirstSide': 152.479,
+            'LaterStageCombatSelectionRunsThroughHttpStageTwoSecondSide': 196.102,
+            'LaterStageCombatSelectionRunsThroughHttpStageThreeFirstSide': 252.755,
+            'LaterStageCombatSelectionRunsThroughHttpStageThreeSecondSide': 318.67,
             'FreshHttpCampaignReachesTurnTwoCheckpoint': 100.4,
             'TwoHttpSeatsCompleteStageThreeWithDiscoveryAndColdReplay': 88.3,
             'CombatTurnBoundaryOwnerRoundsReplayAndReachTurnTwo': 77.6,

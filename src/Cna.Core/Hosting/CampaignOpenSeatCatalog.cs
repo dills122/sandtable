@@ -124,7 +124,7 @@ public static class CampaignOpenSeatCatalog
         // Probing that position would offer the phasing route instead of the reacting seat.
         if (pending.Key.Mechanic == CheckpointMechanic.NativeReaction)
             return new CampaignOpenSeatCandidates(false, row.StageNames, null);
-        if (session.SuccessorRepeat?.Runtime is { Control.Choice: CampaignNativeCycleControlChoiceV28.Repeat } repeated)
+        if (OccurrenceAssaultOwnership.SelectSuccessorRepeat(session) is { Control.Choice: CampaignNativeCycleControlChoiceV28.Repeat } repeated)
         {
             if (repeated.Movement is null)
                 return new CampaignOpenSeatCandidates(false, ["repeat-movement"], null);
@@ -168,29 +168,10 @@ public static class CampaignOpenSeatCatalog
     internal static IReadOnlyList<string>? StagesAt(LandSequencePosition position, bool isFirstTurn)
     {
         if (position.PhaseId == LandPhaseIds.EndOfTurn) return [];
-        if (!isFirstTurn)
-            return position.OperationStage == 1 ? position.PhaseId switch
-            {
-                LandPhaseIds.InitiativeDeclaration => ["stage-entry-initiative-declaration"],
-                LandPhaseIds.ReserveDesignation when position.ActorRole == LandActorRole.FirstActingSide => ["stage-entry-reserve"],
-                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
-                    && position.SegmentId == LandSegmentIds.Movement => ["stage-entry-movement", "stage-entry-movement-completion"],
-                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
-                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.PositionDetermination => ["combat-selection"],
-                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
-                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.RetreatBeforeAssault => ["retreat-before-assault"],
-                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
-                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.ForceAssignment => ["force-assignment"],
-                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
-                    && position.SegmentId == LandSegmentIds.Combat && position.StepId == LandStepIds.CloseAssault => ["post-assault-retreat", "custody"],
-                LandPhaseIds.MovementAndCombat when position.ActorRole == LandActorRole.FirstActingSide
-                    && position.SegmentId == LandSegmentIds.ReserveRelease => ["reserve-release", "cycle-control"],
-                LandPhaseIds.TruckConvoyMovement when position.ActorRole == LandActorRole.FirstActingSide => ["truck-convoy-pass"],
-                LandPhaseIds.CommonwealthRailMovement or LandPhaseIds.Repair or LandPhaseIds.Patrol
-                    when position.ActorRole == LandActorRole.FirstActingSide => ["post-combat-pass"],
-                _ => [],
-            } : [];
-        if (position.OperationStage < 2) return null;
+        if (!isFirstTurn && position.OperationStage != 1)
+            return position is { OperationStage: 2, PhaseId: LandPhaseIds.InitiativeDeclaration }
+                ? ["stage-entry-initiative-declaration"] : [];
+        if (isFirstTurn && position.OperationStage < 2) return null;
         if (position.PhaseId == LandPhaseIds.InitiativeDeclaration) return ["stage-entry-initiative-declaration"];
         if (PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, isFirstTurn) is null) return [];
         return position.PhaseId switch
@@ -198,7 +179,7 @@ public static class CampaignOpenSeatCatalog
             LandPhaseIds.ReserveDesignation => ["stage-entry-reserve"],
             LandPhaseIds.MovementAndCombat => position.SegmentId switch
             {
-                LandSegmentIds.Movement => StageEntryMove,
+                LandSegmentIds.Movement => isFirstTurn ? StageEntryMove : ["stage-entry-movement", "stage-entry-movement-completion"],
                 LandSegmentIds.Combat when position.StepId == LandStepIds.PositionDetermination => ["combat-selection"],
                 LandSegmentIds.Combat when position.StepId == LandStepIds.RetreatBeforeAssault => ["retreat-before-assault"],
                 LandSegmentIds.Combat when position.StepId == LandStepIds.ForceAssignment => ["force-assignment"],

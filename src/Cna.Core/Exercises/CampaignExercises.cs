@@ -3974,8 +3974,7 @@ public static partial class CampaignExercises
             })
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
-            return SubmitTurnStartReserve(session, submission)
-                ?? ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
+            return SubmitSuccessorReserve(session, submission);
         return CampaignCombatExerciseActions.Submit(session, submission) ?? Submit(session, submission);
     }
 
@@ -8089,10 +8088,11 @@ public static partial class CampaignExercises
 
     internal static object QueryPostCombatPassSource(ExerciseSession session)
     {
-        if (session.SuccessorRepeat is not null)
+        var owner = OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.PostCombatRead, out var repeat);
+        if (repeat is not null)
             return session.CurrentHistory[^1] is CampaignNativeTruckConvoyPassV41 or CampaignNativePostCombatPassV42
                 ? session.CurrentHistory[^1] : throw new InvalidOperationException("Successor post-combat pass requires its convoy predecessor.");
-        if (OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.PostCombatRead) is { Runtime: var runtime })
+        if (owner is { Runtime: var runtime })
             return runtime.TruckConvoyPass is { } convoy
                 ? runtime.PostCombatPasses.Count > 0 ? runtime.PostCombatPasses[^1] : convoy
                 : throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.");
@@ -8103,11 +8103,13 @@ public static partial class CampaignExercises
             ?? throw new InvalidOperationException("Post-combat pass requires the completed convoy phase.");
     }
 
-    private static ExerciseSession WithTailEvent(ExerciseSession session, object campaignEvent, CampaignContactJournal contacts) =>
-        session.SuccessorRepeat is not null ? session.WithPostRepeatEvent(campaignEvent, contacts)
-        : OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.GuardedWrite) is { } owner
-            ? session.WithOccurrenceAssaultEvent(owner.Key, campaignEvent, contacts)
+    private static ExerciseSession WithTailEvent(ExerciseSession session, object campaignEvent, CampaignContactJournal contacts)
+    {
+        var owner = OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.GuardedWrite, out var repeat);
+        var key = repeat is null ? owner?.Key : CheckpointKey.TurnSuccessorRepeat;
+        return key is { } current ? session.WithOccurrenceAssaultEvent(current, campaignEvent, contacts)
             : session.WithLegacyTailEvent(campaignEvent, contacts);
+    }
 
     internal static ExerciseStepResult SubmitPostCombatPass(ExerciseSession session,
         CampaignActionAudience audience, string actionId)
@@ -8144,13 +8146,14 @@ public static partial class CampaignExercises
         QueryTruckConvoyPassSource(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.SuccessorRepeat?.Runtime is { } repeated)
+        var owner = OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.TruckConvoyRead, out var repeated);
+        if (repeated is not null)
         {
             if (session.CurrentHistory[^1] is not CampaignNativeCycleControlV28 { Choice: CampaignNativeCycleControlChoiceV28.Finish } finishedControl)
                 throw new InvalidOperationException("Successor convoy requires its finished cycle.");
             return (repeated.ActiveAssault?.Release ?? repeated.Release, finishedControl);
         }
-        if (OccurrenceAssaultOwnership.Select(session, OccurrenceAssaultSelection.TruckConvoyRead) is { Runtime: var runtime })
+        if (owner is { Runtime: var runtime })
         {
             if (runtime.TruckConvoyPass is not null)
                 throw new InvalidOperationException("Truck Convoy has already been passed.");
@@ -8219,7 +8222,7 @@ public static partial class CampaignExercises
             try
             {
                 control = CampaignNativeCycleControlV28.Create(release,
-                    session.Context, session.CurrentContacts, choice);
+                    session.Context, session.CurrentContacts, choice, session.CurrentHistory);
             }
             catch (CampaignRuleNotImplementedException)
             {
@@ -8403,7 +8406,7 @@ public static partial class CampaignExercises
         {
             var frame = CampaignCombatSelectionFrame.FromRepeat(
                 session.CurrentSnapshot, selected, world,
-                random);
+                random, session.SuccessorRepeat?.Runtime.Release.Position);
             var completion = CampaignNativeRepeatCombatNoAttackV32.Create(
                 selected, frame, session.Context);
             var contacts = session.CurrentContacts

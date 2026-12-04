@@ -669,7 +669,9 @@ internal sealed partial class CampaignDurableAuthorityJournal
                 TryInitializeSelectionRound(connection, transaction, breakdownHead, seat.CampaignId);
             }
         }
-        if (kind == CampaignOwnerOpeningKind.StageEntryMovementCompletion)
+        if (kind == CampaignOwnerOpeningKind.StageEntryMovementCompletion
+            || kind == CampaignOwnerOpeningKind.StageEntryInitiativeDeclaration
+                && CampaignHostAdapter.IsSuccessorStageTwoDeclaration(acceptedHead.Session))
             DrainPendingSystemSteps(connection, transaction, seat.CampaignId, acceptedHead);
         if (kind == CampaignOwnerOpeningKind.Custody)
         {
@@ -685,13 +687,12 @@ internal sealed partial class CampaignDurableAuthorityJournal
             RecordRoundClosed(CampaignRoundKind.Retreat);
             AppendWorldSettlement(connection, transaction, seat.CampaignId, acceptedHead);
         }
-        // #394 extra-3: guarded against a second-side session whose stale
-        // first-side CurrentCombatDecision happens to carry the same Choice
-        // string as the decision the second side actually just made --
-        // without this, this first-side-only check could alias onto a
-        // genuinely second-side submission and run the wrong continuation.
-        if (selectionSlot is CampaignCombatSelectionSlot.StageOneFirst
-                or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst or CampaignCombatSelectionSlot.SuccessorStageOneFirst
+        // The current selection slot determines which retained V47 owns the continuation.
+        // Both successor roles use the same native action kinds and their own occurrence addresses.
+        var usesNativeSelection = selectionSlot is CampaignCombatSelectionSlot.StageOneFirst
+            or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst
+            or CampaignCombatSelectionSlot.SuccessorStageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneSecond;
+        if (usesNativeSelection
             && CampaignHostAdapter.IsNativeCombatVoluntaryFinish(result.SuccessorSession!))
         {
             var noAttack = CampaignHostAdapter.CompleteNativeCombatNoAttack(result.SuccessorSession!);
@@ -747,10 +748,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
                 null, null, null, systemCommand, barrage);
             InitializeRbaRound(connection, transaction, barrageHead, seat.CampaignId);
         }
-        // Guarded so a stale first-side "select-contact-assault" pick can
-        // never alias onto a second-side submission.
-        else if (selectionSlot is CampaignCombatSelectionSlot.StageOneFirst
-                or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst or CampaignCombatSelectionSlot.SuccessorStageOneFirst
+        else if (usesNativeSelection
             && CampaignHostAdapter.IsNativeCombatSelectedAssault(result.SuccessorSession!))
         {
             var barrage = CampaignHostAdapter.CompleteNativeCombatBarrage(result.SuccessorSession!);

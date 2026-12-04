@@ -144,7 +144,7 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
     private static CampaignWorldSnapshotV6? CurrentWorld(ExerciseSession session)
     {
         if (session.NativeReaction is { } reaction) return reaction.World;
-        if (session.SuccessorRepeat?.Runtime is { } repeated) return AssaultWorld(repeated.ActiveAssault) ?? repeated.World;
+        if (OccurrenceAssaultOwnership.SelectSuccessorRepeat(session) is { } repeated) return AssaultWorld(repeated.ActiveAssault) ?? repeated.World;
         if (session.PendingCheckpoint?.Key is
             {
                 Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown
@@ -157,7 +157,8 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
             return session.RetainedTurnEvent(CheckpointKey.TurnSuccessor)?.World;
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
         {
-            return session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;
+            return session.RetainedTurnEvent(CheckpointKey.TurnBoundary)?.World
+                ?? session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;
         }
         return AssaultWorld(session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
             ?? session.RetainedState<CampaignNativeSecondCombatDecisionStateV47>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.CombatSelection)?.World

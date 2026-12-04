@@ -125,9 +125,9 @@ public sealed class CampaignOpenSeatCatalogTests
         const string first = "land.position.operation-1.first-player.";
         foreach (var position in Cna1979LandSequence.CreateTurn(gameTurn))
         {
-            var expected = position.PositionId switch
+            var expected = position.PositionId.Replace(".second-player.", ".first-player.", StringComparison.Ordinal) switch
             {
-                "land.position.operation-1.initiative-declaration" => new[] { "stage-entry-initiative-declaration" },
+                "land.position.operation-1.initiative-declaration" or "land.position.operation-2.initiative-declaration" => new[] { "stage-entry-initiative-declaration" },
                 first + "reserve-designation" => new[] { "stage-entry-reserve" },
                 first + "movement-and-combat.movement" => new[] { "stage-entry-movement", "stage-entry-movement-completion" },
                 first + "movement-and-combat.combat.position-determination" => new[] { "combat-selection" },

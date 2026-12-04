@@ -24,7 +24,13 @@ internal readonly record struct OccurrenceEventAddress(CheckpointKey Family, int
         }
         var turn = CampaignGameTurn.CurrentGameTurn(session);
         if (family != CheckpointKey.TurnSuccessor && family != CheckpointKey.TurnSuccessorReaction)
-            return new(family, turn);
+        {
+            // Runtime families span several event types. The accepted Reserve position
+            // identifies the role even when Cycle Control jumps back to Movement.
+            var reserve = session.CurrentHistory.FindLast(value => value is CampaignNativeSecondReserveV43)
+                as CampaignNativeSecondReserveV43;
+            return new(family, turn, reserve?.PositionId);
+        }
 
         // Trigger and overlay share the suspended movement position, but keep distinct families.
         // Thus the stage lookup still finds V44 after V59 or V60 becomes the accepted head.
@@ -47,8 +53,6 @@ internal readonly record struct OccurrenceEventStore
 
     private OccurrenceEventStore(ImmutableDictionary<OccurrenceEventAddress, RetainedOccurrenceEvent> entries) =>
         this.entries = entries;
-
-    internal bool ContainsFamily(CheckpointKey family) => entries?.Keys.Any(address => address.Family == family) == true;
 
     internal RetainedOccurrenceEvent? Find(CheckpointKey key) => Find(new OccurrenceEventAddress(key));
 

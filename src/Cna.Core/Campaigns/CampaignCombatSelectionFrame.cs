@@ -21,6 +21,9 @@ internal sealed record CampaignCombatSelectionFrame(
     byte[] CanonicalSelection,
     bool IsRepeat)
 {
+    // Native cuts carry their catalog occurrence separately from the frozen V11 snapshot.
+    internal LandSequencePosition? Occurrence { get; init; }
+    internal int GameTurn => Occurrence?.GameTurn ?? PriorSnapshot.CurrentPosition.SequenceContext.GameTurn;
     internal string CampaignId => PriorSnapshot.CampaignId;
 
     public static implicit operator CampaignCombatSelectionFrame(
@@ -41,7 +44,7 @@ internal sealed record CampaignCombatSelectionFrame(
         CampaignSnapshotV11 initial,
         CampaignNativeRepeatCombatDecisionV31 selected,
         CampaignWorldSnapshotV6 world,
-        RandomStreamState randomState)
+        RandomStreamState randomState, LandSequencePosition? occurrence = null)
     {
         if (selected.CampaignId != initial.CampaignId
             || selected.StateVersion <= initial.StateVersion
@@ -54,7 +57,8 @@ internal sealed record CampaignCombatSelectionFrame(
                 selected.ContactHandle, selected.ApparentLocationId,
                 selected.BoundRepresentationId, selected.ActionId,
                 selected.PositionId, selected.NextPositionId),
-            selected.SerializeCanonical(), true);
+            selected.SerializeCanonical(), true)
+        { Occurrence = occurrence };
     }
 
     internal byte[] SerializeCanonical() => CanonicalSelection;

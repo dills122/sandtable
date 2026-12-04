@@ -17,6 +17,13 @@ internal sealed record CampaignNativeSecondReserveV43(
     internal long StateVersion => checked(PriorStateVersion + 1);
     internal bool Completed => ElementId is null;
 
+    internal static bool CanDesignate(CampaignWorldSnapshotV6 world, ContentCombatElement element, LandSide side) =>
+        element.SideId == CampaignSnapshotSerializer.FormatSide(side)
+        && element.PlacementMode == ContentPlacementMode.Independent && element.BreakdownVehicleCohort is null
+        && world.Elements.Any(value => value.ElementId == element.ElementId && value.ReserveStatus == CampaignElementReserveStatus.None)
+        && world.Representations.Any(value => value.BindingKind == CampaignMapRepresentationBindingKind.IndependentElement
+            && value.BoundElementIds.Count == 1 && value.BoundElementIds[0] == element.ElementId);
+
     internal static (CampaignNativeSecondReserveV43 Event, CampaignWorldSnapshotV6 World) Create(
         object predecessor, CampaignWorldSnapshotV6 world, CampaignContentContext context,
         IReadOnlyList<CampaignOperationStageOrder> orders, LandSide side, string? elementId,
@@ -70,10 +77,7 @@ internal sealed record CampaignNativeSecondReserveV43(
         else
         {
             var content = artifact.Definition.LegacyDefinition.Elements.SingleOrDefault(value => value.ElementId == elementId);
-            if (content is null || content.SideId != CampaignSnapshotSerializer.FormatSide(side)
-                || content.PlacementMode != ContentPlacementMode.Independent || content.BreakdownVehicleCohort is not null
-                || !world.Representations.Any(value => value.BindingKind == CampaignMapRepresentationBindingKind.IndependentElement
-                    && value.BoundElementIds.Count == 1 && value.BoundElementIds[0] == elementId))
+            if (content is null || !CanDesignate(world, content, side))
                 throw new InvalidOperationException("Reserve selection is not an eligible own element.");
             resultWorld = CampaignWorldV6Factory.DesignateReserve(resultWorld, elementId);
         }

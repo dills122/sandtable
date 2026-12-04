@@ -53,12 +53,29 @@ internal static class TurnSuccessorViewGoldens
             "fe1888b82ffab100f2180badb937685dc8d3797403d7538cd0cd8e265477d7f3", "e675ca8fadfbc6b3e2afe2be3e10030ab2ce977ec8fa812972ff6c9bd67b3f3f"),
         };
 
+    // SHA-256 of the ordered raw checkpoint-record digests (live, then cold), from the
+    // first successor V46 through the terminal V42 in the archived #737 tail capture.
+    internal static void AssertArchivedTail(CampaignCreationRequest request, byte[] digests)
+    {
+        var expected = (request.CampaignId, request.Seed) switch
+        {
+            ("campaign-turn-boundary-combat-gt1-a2-runtime", 66UL) => "9146fa1dc13d7cd8cab42a866505a9e08a7821e5b53d9a379d13d1285a331013",
+            ("campaign-turn-boundary-gt1-a2-first-side", 2UL) => "12f078167104162ae626fac66033fee9e0b58de6977b939d2452702bda521579",
+            ("campaign-turn-boundary-gt1-a2-first-side", 3UL) => "5a2555b7d74ef967b69b93d705a59475f0a319f68c34f00a33a761a3f9949c1f",
+            ("campaign-turn-boundary-gt12-a2-first-side", 12345UL) => "8dff84b202b4402392dcd1309c782cd1dbd05b0449961c918dfacb25c92fbf8d",
+            ("campaign-turn-successor-contact-lab-a2-runtime", 100UL) => "8f2f6c2bafabd89f353816379445a5f675cc95ed7a24cc8adf853bb21a8ba3e3",
+            ("campaign-turn-successor-wells-v2-a2-first-side", 106UL) => "35d9ea6d032e99ac45b6a745150e2f13b32397f42a7f59010e442133e54758ed",
+            _ => throw new InvalidOperationException("Missing archived successor-tail fixture."),
+        };
+        Assert.Equal(expected, Hash(digests));
+    }
+
     private sealed record DiscoveryDelta(string CampaignId, ulong Seed, int Prefix,
         [property: JsonConverter(typeof(JsonStringEnumConverter<CampaignActionAudience>))] CampaignActionAudience Owner,
         string EventStreamHash, string Baseline, string Frontier, CampaignOpenSeatEntry[] OldOpen, CampaignOpenSeatEntry[] NewOpen);
 
     private static readonly Dictionary<(string CampaignId, ulong Seed, int Prefix, CampaignActionAudience Owner), DiscoveryDelta>
-        CompletionDiscoveryDeltas = LoadDiscoveryDeltas();
+        DiscoveryDeltas = LoadDiscoveryDeltas();
 
     private static Dictionary<(string, ulong, int, CampaignActionAudience), DiscoveryDelta> LoadDiscoveryDeltas()
     {
@@ -68,12 +85,12 @@ internal static class TurnSuccessorViewGoldens
             .ToDictionary(row => (row.CampaignId, row.Seed, row.Prefix, row.Owner));
     }
 
-    internal static CampaignOpenSeatEntry AssertCompletionDiscovery(ExerciseSession frontier, CampaignCreationRequest request,
-        CampaignActionAudience owner)
+    internal static CampaignOpenSeatEntry AssertDiscoveryDelta(ExerciseSession frontier, CampaignCreationRequest request,
+        CampaignActionAudience owner, int contractVersion)
     {
         var prefix = PendingOracleAssertions.HistoryCount(frontier) - 1;
-        var delta = CompletionDiscoveryDeltas[(request.CampaignId, request.Seed, prefix, owner)];
-        Assert.Equal(45, CampaignExercises.QueryCheckpoint(frontier).ContractVersion);
+        var delta = DiscoveryDeltas[(request.CampaignId, request.Seed, prefix, owner)];
+        Assert.Equal(contractVersion, CampaignExercises.QueryCheckpoint(frontier).ContractVersion);
         Assert.Equal(delta.EventStreamHash, CampaignExercises.Reconstruct(frontier).EventStreamHash);
         var discovery = CampaignDurableAuthorityJournal.DiscoverOpenForSeat(frontier, request.CampaignId, owner);
         Assert.Empty(delta.OldOpen);
@@ -100,7 +117,7 @@ internal static class TurnSuccessorViewGoldens
                 Assert.Equal(audience == CampaignActionAudience.Axis ? expected.AxisObservation : expected.CommonwealthObservation,
                     Hash(JsonSerializer.SerializeToUtf8Bytes(observation)));
                 var expectedDiscovery = audience == CampaignActionAudience.Axis ? expected.AxisDiscovery : expected.CommonwealthDiscovery;
-                if (CompletionDiscoveryDeltas.TryGetValue((discovery.CampaignId, seed, prefix, audience), out var delta))
+                if (DiscoveryDeltas.TryGetValue((discovery.CampaignId, seed, prefix, audience), out var delta))
                 {
                     Assert.Equal(delta.Baseline, expectedDiscovery);
                     expectedDiscovery = delta.Frontier;

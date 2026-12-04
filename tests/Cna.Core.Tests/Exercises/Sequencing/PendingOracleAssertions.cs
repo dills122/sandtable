@@ -52,6 +52,32 @@ public static class PendingOracleAssertions
         }
     }
 
+    public static void AssertRepeatTailGuards(ExerciseSession session)
+    {
+        var state = Assert.IsType<SuccessorRepeatState>(session.SuccessorRepeat);
+        var events = state.Runtime.Events.ToArray();
+        var convoy = Array.FindIndex(events, item => item is CampaignNativeTruckConvoyPassV41);
+        Assert.True(convoy > 0);
+        var pass = Assert.IsType<CampaignNativePostCombatPassV42>(events[convoy + 1]);
+        var finished = events.Take(convoy).ToArray();
+        Replay(finished, false);
+        foreach (var tail in new[] { events[convoy], pass })
+        {
+            var error = Assert.Throws<InvalidCampaignHistoryException>(() => Replay(finished.Append(tail), false));
+            Assert.Contains("Finished later cycle", error.Message);
+        }
+
+        var altered = pass with { WorldHash = "sha256:" + new string('0', 64) };
+        var tampered = Assert.Throws<InvalidCampaignHistoryException>(() =>
+            Replay(events.Take(convoy + 1).Append(altered), true));
+        Assert.Contains("post-combat pass differs", tampered.Message);
+
+        void Replay(IEnumerable<object> history, bool retainTail) =>
+            CampaignNativePostRepeatRuntime.ReplayAfterSecondAssault(session.CurrentSnapshot, session.Context,
+                state.AnchorRandom, state.AnchorRelease, state.AnchorControl, state.AnchorContacts, state.AnchorHistory,
+                history, retainTail);
+    }
+
     // The A2-1 seed-2 capture fixes the trigger, ten updates and closure independently
     // of the production cursor, retained-address selection and legacy compatibility oracle.
     public static void AssertArchivedReactionCut(ExerciseSession session, int prefix)
@@ -85,7 +111,10 @@ public static class PendingOracleAssertions
         && history.Reverse().TakeWhile(value => value is not CampaignNativeEndOfTurnV55)
             .Any(value => value is CampaignNativeSecondBreakdownV46);
 
-    public static void AssertNewSuccessorTailPair(ExerciseSession live, ExerciseSession cold, string address)
+    private static readonly System.Text.Json.JsonSerializerOptions ArchivedOptions = new() { IncludeFields = true };
+
+    public static void AssertNewSuccessorTailPair(ExerciseSession live, ExerciseSession cold, string address,
+        List<byte>? archived = null)
     {
         Assert.True(IsNewSuccessorTail(live));
         Assert.True(IsNewSuccessorTail(cold));
@@ -95,19 +124,42 @@ public static class PendingOracleAssertions
         // event retained by Repeat. Its V28 anchor still belongs to the first cycle.
         var mechanic = live.CurrentHistory[^1] switch
         {
+            CampaignNativeInitiativeDeclarationV49 or CampaignNativeWeatherDeterminationV50
+                or CampaignNativeNoObligationOrganizationV51 or CampaignNativeNoObligationNavalConvoyArrivalV52
+                or CampaignNativeNoObligationFleetAssignmentV53 or CampaignNativeNoObligationFleetRepairV54 => CheckpointMechanic.TurnBoundary,
+            CampaignNativeSecondMoveV44 { ReactionWindow: not null } or CampaignNativeReactionMoveV59
+                or CampaignNativeReactionClosedV60 { WindowAfter: not null } => CheckpointMechanic.NativeReaction,
+            CampaignNativeSecondReserveV43 or CampaignNativeSecondMoveV44 or CampaignNativeSecondMovementCompletedV45
+                or CampaignNativeReactionClosedV60 => CheckpointMechanic.TurnSuccessor,
             CampaignNativeSecondBreakdownV46 => CheckpointMechanic.Breakdown,
             CampaignNativeSecondCombatDecisionV47 => CheckpointMechanic.CombatSelection,
-            _ when live.CurrentHistory.Reverse().TakeWhile(e => e is not CampaignNativeEndOfTurnV55)
+            _ when live.CurrentHistory.Reverse().TakeWhile(e => e is not (CampaignNativeEndOfTurnV55 or CampaignNativeSecondReserveV43))
                 .Any(e => e is CampaignNativeRepeatMovementV29) => CheckpointMechanic.Repeat,
             _ => CheckpointMechanic.Assault,
         };
-        var expectedKey = new CheckpointKey(CheckpointOccurrence.TurnSuccessor, mechanic);
+        var expectedKey = mechanic == CheckpointMechanic.TurnBoundary ? CheckpointKey.TurnBoundary
+            : new CheckpointKey(CheckpointOccurrence.TurnSuccessor, mechanic);
         Assert.Equal(expectedKey, liveKey);
         Assert.Equal(expectedKey, coldKey);
         foreach (var session in new[] { live, cold })
         {
-            var pending = Assert.IsType<TurnSuccessorPending>(session.Pending);
-            Assert.Equal(session.CurrentHistory.Count - 1, pending.Predecessor!.CurrentHistory.Count);
+            PendingDecision pending = mechanic switch
+            {
+                CheckpointMechanic.TurnBoundary => Assert.IsType<TurnBoundaryPending>(session.Pending),
+                CheckpointMechanic.NativeReaction => Assert.IsType<NativeReactionPending>(session.Pending),
+                _ => Assert.IsType<TurnSuccessorPending>(session.Pending),
+            };
+            var previous = session.CurrentHistory.Count - 1;
+            if (session.CurrentHistory[^1] is CampaignNativeReactionClosedV60 { WindowAfter: null } closed)
+            {
+                var trigger = session.CurrentHistory.FindLastIndex(value => value is CampaignNativeSecondMoveV44 move
+                    && move.ReactionWindow?.WindowId == closed.WindowId);
+                Assert.InRange(trigger, 0, previous - 1);
+                Assert.Equal(trigger, pending.Predecessor!.CurrentHistory.Count);
+            }
+            else
+                Assert.Equal(previous, pending.Predecessor!.CurrentHistory.Count);
+            Assert.Equal(previous, session.ReconstructionCheckpoint!.Predecessor!.CurrentHistory.Count);
         }
         Assert.Equal((liveCheckpoint.ContractVersion, liveCheckpoint.CampaignId, liveCheckpoint.StateVersion,
                 liveCheckpoint.RulesetHash, liveCheckpoint.PositionId),
@@ -131,8 +183,9 @@ public static class PendingOracleAssertions
         Capture(live, liveCheckpoint, liveKey, liveReplay, "live");
         Capture(cold, coldCheckpoint, coldKey, coldReplay, "cold");
 
-        void Capture(ExerciseSession session, ExerciseCheckpoint checkpoint, CheckpointKey key, ExerciseReconstructionResult replay, string side) =>
-            S7cPrefixCapture.Write("checkpoint", $"{address}/{side}", new
+        void Capture(ExerciseSession session, ExerciseCheckpoint checkpoint, CheckpointKey key, ExerciseReconstructionResult replay, string side)
+        {
+            var value = new
             {
                 QueryKey = key,
                 ReplayKey = key,
@@ -147,7 +200,15 @@ public static class PendingOracleAssertions
                 replay.ReconstructedSnapshotBytes,
                 replay.EventStreamHash,
                 Snapshot = CampaignCurrentSnapshotSerializer.Serialize(session.CurrentSnapshot, session.Context),
-            });
+            };
+            var location = $"{address}/{side}";
+            S7cPrefixCapture.Write("checkpoint", location, value);
+            if (archived is not null)
+            {
+                var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { Address = location, Value = value }, ArchivedOptions);
+                archived.AddRange(System.Security.Cryptography.SHA256.HashData(bytes));
+            }
+        }
     }
 
     public static void AssertPendingPrefixParity(ExerciseSession live, ExerciseSession cold)
@@ -203,9 +264,30 @@ public static class PendingOracleAssertions
     {
         var release = CampaignExercises.QueryPendingNativeCycleControl(head);
         Assert.True(release.HasRetainedCombatRandomCursor);
-        var refused = CampaignExercises.SubmitNativeCycleControl(head, audience,
-            CampaignNativeCycleControlChoiceV28.Repeat, "sha256:" + new string('0', 64));
-        Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, refused.RejectionReason);
+        AssertRepeatOfferMatchesSubmission(head, audience, -1);
+    }
+
+    public static void AssertRepeatOfferMatchesSubmission(ExerciseSession head, CampaignActionAudience audience, int repeatIndex)
+    {
+        var before = head.CurrentHistory;
+        var offered = repeatIndex >= 0;
+        var actionId = offered ? CampaignHostAdapter.QueryNativeCycleControlOwnerDraft(head, audience).PrivateActionIds[repeatIndex]
+            : "sha256:" + new string('0', 64);
+        var trial = CampaignExercises.SubmitNativeCycleControl(head, audience, CampaignNativeCycleControlChoiceV28.Repeat, actionId);
+        Assert.Equal(offered, trial.IsAccepted);
+        Assert.Same(before, head.CurrentHistory);
+        if (offered)
+        {
+            AssertAcceptedRepeat(trial.SuccessorSession!);
+            Assert.Single(trial.Evidence!.EventRecords);
+            return;
+        }
+        var position = CampaignExercises.QueryPendingNativeCycleControl(head).Position;
+        if (position.ActorRole == LandActorRole.SecondActingSide
+            && (position.OperationStage != 1 || !before.Any(value => value is CampaignNativeEndOfTurnV55)))
+            Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, trial.RejectionReason);
+        Assert.Null(trial.SuccessorSession);
+        Assert.Null(trial.Evidence);
     }
 
     public static void AssertAcceptedRepeat(ExerciseSession session)

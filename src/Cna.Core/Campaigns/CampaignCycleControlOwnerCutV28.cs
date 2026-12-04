@@ -41,7 +41,7 @@ internal sealed class CampaignCycleControlOwnerCutV28
     internal static CampaignCycleControlOwnerCutV28 Project(
         CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context,
-        CampaignContactJournal contacts, LandSide side)
+        CampaignContactJournal contacts, LandSide side, IReadOnlyList<object>? history = null)
     {
         ArgumentNullException.ThrowIfNull(release);
         ArgumentNullException.ThrowIfNull(context);
@@ -50,14 +50,11 @@ internal sealed class CampaignCycleControlOwnerCutV28
             || contacts.AuthorityVersion != release.StateVersion)
             throw new InvalidOperationException("Cycle control belongs to the completed owner cut.");
         var choices = new List<CampaignNativeCycleControlChoiceV28>();
-        if (release.CycleOrdinal >= 1
-            && release.HasRetainedCombatRandomCursor
-            && CampaignCycleContinuationMovementWitnessV28.Find(
-                release, context, contacts) is not null)
+        if (CampaignNativeCycleControlV28.RepeatWitness(release, context, contacts) is not null)
             choices.Add(CampaignNativeCycleControlChoiceV28.Repeat);
         choices.Add(CampaignNativeCycleControlChoiceV28.Finish);
         return new(release.CampaignId, side, release.CycleOrdinal, choices,
-            repeatSupported: release.Position.ActorRole != LandActorRole.SecondActingSide);
+            repeatSupported: CampaignNativeCycleControlV28.SupportsRepeatRole(release, history));
     }
 
     private byte[] SerializeVisible(bool lowercaseSide, IReadOnlyList<CampaignNativeCycleControlChoiceV28> choices)

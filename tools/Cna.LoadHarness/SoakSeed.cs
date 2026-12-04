@@ -215,6 +215,7 @@ internal static class SoakSeed
         "stage2" => turn == 1 && position == InProcessDriver.Boundary,
         "turn2-reserve" => turn == 2 && position == "land.position.operation-1.first-player.reserve-designation",
         "turn2-movement-complete" => turn == 2 && position == "land.position.operation-1.first-player.movement-and-combat.breakdown-determination",
+        "turn2-stage2-preamble-complete" => turn == 2 && position == "land.position.operation-2.first-player.reserve-designation",
         "turn2-first-side-complete" => turn == 2 && position == "land.position.operation-1.second-player.reserve-designation",
         "game-end" => false,
         _ => throw new ArgumentException("Unknown stop point."),

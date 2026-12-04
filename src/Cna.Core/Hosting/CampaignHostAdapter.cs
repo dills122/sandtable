@@ -1318,7 +1318,9 @@ public static class CampaignHostAdapter
         ArgumentNullException.ThrowIfNull(session);
         return session.PendingCheckpoint?.Key switch
         {
-            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Repeat } => CampaignCombatSelectionSlot.SuccessorStageOneFirst,
+            { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Repeat } key =>
+                OccurrenceEventAddress.ForKey(session, key).PositionId == CampaignExercises.SecondReservePosition
+                    ? CampaignCombatSelectionSlot.SuccessorStageOneSecond : CampaignCombatSelectionSlot.SuccessorStageOneFirst,
             { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageOneSecond,
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoFirst,
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoSecond,
@@ -1358,14 +1360,14 @@ public static class CampaignHostAdapter
     // unrelated Combat's initial Selection timeout is never misrouted to
     // CompleteNativeRepeatCombatNoAttack.
     public static bool IsNativeRepeatCombatNoAttackPending(ExerciseSession session) =>
-        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
+        OccurrenceAssaultOwnership.CanQueryRepeat(session)
         && (session.CurrentPostRepeat?.Selection
             ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "finish-combat-without-attack"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
 
     public static bool IsNativeRepeatCombatSelectedAssault(ExerciseSession session) =>
-        (session.PendingCheckpoint is null || session.SuccessorRepeat is not null)
+        OccurrenceAssaultOwnership.CanQueryRepeat(session)
         && (session.CurrentPostRepeat?.Selection ?? session.CurrentRepeatCombatSelection) is { } selection
         && selection.Choice == "select-contact-assault"
         && selection.StateVersion == session.CurrentContacts.AuthorityVersion;
@@ -1904,11 +1906,12 @@ public static class CampaignHostAdapter
         var turn = CampaignGameTurn.CurrentGameTurn(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var position = Cna1979LandSequence.CreateTurn(turn).SingleOrDefault(p => p.PositionId == checkpoint.PositionId);
-        if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor
-            && position is { OperationStage: 1, ActorRole: LandActorRole.FirstActingSide }
+        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor }
+            && position is { OperationStage: 1 }
+            && PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, false) is not null
             && position.PhaseId == phase && position.SegmentId == segment
             && (phase == LandPhaseIds.ReserveDesignation || phase == LandPhaseIds.MovementAndCombat && segment == LandSegmentIds.Movement))
-            return (1, false);
+            return (1, position.ActorRole == LandActorRole.SecondActingSide);
         if (!CampaignGameTurn.IsInitialTurn(session)
             || position is not { OperationStage: 2 or 3 } || position.PhaseId != phase || position.SegmentId != segment
             || PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, true) is null)
@@ -1916,13 +1919,19 @@ public static class CampaignHostAdapter
         return (position.OperationStage, position.ActorRole == LandActorRole.SecondActingSide);
     }
 
+    public static bool IsSuccessorStageTwoDeclaration(ExerciseSession session) =>
+        session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
+        && session.CurrentHistory[^1] is CampaignNativeInitiativeDeclarationV49 { OperationStage: 2 };
+
     /// <summary>Deterministic native System transitions, including the later-turn prelude.</summary>
     public static (string Kind, ExerciseStepResult Result)? TryCompleteStageEntrySystemStep(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
             || session.PendingCheckpoint?.Key == new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
-            return CampaignExercises.QueryCheckpoint(session).PositionId switch
+        {
+            var position = CampaignExercises.QueryCheckpoint(session).PositionId;
+            return position switch
             {
                 "land.position.end-of-turn" => (CampaignHostAcceptedStep.NativeEndOfTurnKind, CampaignExercises.CompleteEndOfTurn(session)),
                 "land.position.initiative-determination" => (CampaignHostAcceptedStep.NativeTurnInitiativeKind, CampaignExercises.CompleteTurnInitiative(session)),
@@ -1933,8 +1942,14 @@ public static class CampaignHostAdapter
                 "land.position.operation-1.naval-convoy-arrival" => (CampaignHostAcceptedStep.NativeTurnStartConvoyArrivalKind, CampaignExercises.CompleteTurnStartConvoyArrival(session)),
                 "land.position.operation-1.commonwealth-fleet.assignment" => (CampaignHostAcceptedStep.NativeTurnStartFleetAssignmentKind, CampaignExercises.CompleteTurnStartFleetAssignment(session)),
                 "land.position.operation-1.commonwealth-fleet.repair" => (CampaignHostAcceptedStep.NativeTurnStartFleetRepairKind, CampaignExercises.CompleteTurnStartFleetRepair(session)),
+                "land.position.operation-2.weather-determination" => (CampaignHostAcceptedStep.NativeStageEntryWeatherKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-2.organization" => (CampaignHostAcceptedStep.NativeStageEntryOrganizationKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-2.naval-convoy-arrival" => (CampaignHostAcceptedStep.NativeStageEntryNavalConvoyArrivalKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-2.commonwealth-fleet.assignment" => (CampaignHostAcceptedStep.NativeStageEntryFleetAssignmentKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-2.commonwealth-fleet.repair" => (CampaignHostAcceptedStep.NativeStageEntryFleetRepairKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
                 _ => null,
             };
+        }
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnSuccessor
             && session.CurrentHistory[^1] is CampaignNativeSecondMovementCompletedV45)
             return (CampaignHostAcceptedStep.NativeStageEntryBreakdownKind, CampaignExercises.CompleteTurnSuccessorBreakdown(session));
@@ -1987,7 +2002,7 @@ public static class CampaignHostAdapter
         };
         var cut = slot switch
         {
-            (1, false) => CampaignExercises.QueryTurnSuccessorMovementCut(session, side, elementId),
+            (1, _) => CampaignExercises.QueryTurnSuccessorMovementCut(session, side, elementId),
             (2, false) => CampaignExercises.QueryStageEntryMovementCut(session, side, elementId),
             (2, true) => CampaignExercises.QueryStageEntrySecondMovementCut(session, side, elementId),
             (3, false) => CampaignExercises.QueryThirdStageMovementCut(session, side, elementId),
@@ -2024,7 +2039,7 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
         return StageEntrySlot(session, LandPhaseIds.MovementAndCombat, LandSegmentIds.Movement) switch
         {
-            (1, false) => CampaignExercises.SubmitTurnSuccessorMovement(session, submission.Audience, submission.ActionId, elementId),
+            (1, _) => CampaignExercises.SubmitTurnSuccessorMovement(session, submission.Audience, submission.ActionId, elementId),
             (2, false) => CampaignExercises.SubmitStageEntryMovement(session, submission.Audience, submission.ActionId, elementId),
             (2, true) => CampaignExercises.SubmitStageEntrySecondMovement(session, submission.Audience, submission.ActionId, elementId),
             (3, false) => CampaignExercises.SubmitThirdStageMovement(session, submission.Audience, submission.ActionId, elementId),
@@ -2046,7 +2061,7 @@ public static class CampaignHostAdapter
         };
         var (predecessor, world) = slot switch
         {
-            (1, false) => CampaignExercises.QueryTurnSuccessorSource(session),
+            (1, _) => CampaignExercises.QueryTurnSuccessorSource(session),
             (2, false) => CampaignExercises.QueryStageEntryMovementSource(session),
             (2, true) => CampaignExercises.QueryStageEntrySecondMovementSource(session),
             (3, false) => CampaignExercises.QueryThirdStageMovementSource(session),
@@ -2096,7 +2111,7 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
         return StageEntrySlot(session, LandPhaseIds.MovementAndCombat, LandSegmentIds.Movement) switch
         {
-            (1, false) => CampaignExercises.CompleteTurnSuccessorMovement(session, submission.Audience, submission.ActionId),
+            (1, _) => CampaignExercises.CompleteTurnSuccessorMovement(session, submission.Audience, submission.ActionId),
             (2, false) => CampaignExercises.CompleteStageEntryMovement(session, submission.Audience, submission.ActionId),
             (2, true) => CampaignExercises.CompleteStageEntrySecondMovement(session, submission.Audience, submission.ActionId),
             (3, false) => CampaignExercises.CompleteThirdStageMovement(session, submission.Audience, submission.ActionId),
@@ -2119,7 +2134,7 @@ public static class CampaignHostAdapter
         };
         (object predecessor, CampaignWorldSnapshotV6 world) = slot switch
         {
-            (1, false) => CampaignExercises.QueryTurnSuccessorSource(session),
+            (1, _) => CampaignExercises.QueryTurnSuccessorSource(session),
             (2, false) => CampaignExercises.QueryStageEntryReserveSource(session),
             (2, true) => CampaignExercises.QueryStageEntrySecondReserveSource(session),
             (3, false) => CampaignExercises.QueryThirdStageReserveSource(session),
@@ -2177,8 +2192,8 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.UnexpectedPosition);
         var action = cut.Actions.SingleOrDefault(value => value.ActionId == submission.ActionId);
         if (action is null) return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
-        if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
-            return CampaignExercises.SubmitWithCombat(session, submission);
+        if (session.PendingCheckpoint?.Key.Occurrence is CheckpointOccurrence.TurnBoundary or CheckpointOccurrence.TurnSuccessor)
+            return CampaignExercises.SubmitSuccessorReserve(session, submission);
         var elementId = action is DesignateReserveAction designated ? designated.ElementId : null;
         return StageEntrySlot(session, LandPhaseIds.ReserveDesignation) switch
         {
@@ -2311,6 +2326,8 @@ public static class CampaignHostAdapter
         {
             var prior = checkpoint.PositionId switch
             {
+                "land.position.operation-2.initiative-declaration" when session.PendingCheckpoint?.Key.Occurrence == CheckpointOccurrence.TurnSuccessor =>
+                    CampaignExercises.QuerySuccessorStageDeclarationSource(session),
                 "land.position.operation-2.initiative-declaration" => CampaignExercises.QueryStageEntryInitiativeDeclarationSource(session),
                 "land.position.operation-3.initiative-declaration" => CampaignStageThreePreambleAuthority.QueryStageThreeInitiativeDeclarationSource(session),
                 _ => throw new InvalidOperationException("Stage Entry opening is not available at this position."),
@@ -2370,6 +2387,9 @@ public static class CampaignHostAdapter
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary)
             return CampaignExercises.SubmitStageOneDeclaration(session, submission.Audience,
                 submission.ActionId, action is ActFirstAction);
+        if (session.PendingCheckpoint?.Key.Occurrence == CheckpointOccurrence.TurnSuccessor)
+            return CampaignExercises.CompleteSuccessorStagePreamble(session, checkpoint.PositionId,
+                submission.Audience, submission.ActionId, action is ActFirstAction);
         return checkpoint.PositionId == "land.position.operation-3.initiative-declaration"
             ? CampaignStageThreePreambleAuthority.SubmitStageThreeInitiativeDeclaration(session, submission.Audience,
                 submission.ActionId, action is ActFirstAction)
@@ -2882,7 +2902,7 @@ public static class CampaignHostAdapter
         };
         var release = CampaignExercises.QueryPendingNativeCycleControl(session);
         var cut = CampaignCycleControlOwnerCutV28.Project(release,
-            session.Context, session.CurrentContacts, side);
+            session.Context, session.CurrentContacts, side, session.CurrentHistory);
         return new CampaignHostCycleControlOwnerDraft(release.StateVersion,
             cut.VisibleBytes, cut.ActionIds);
     }
@@ -2902,7 +2922,7 @@ public static class CampaignHostAdapter
                 _ => throw new InvalidOperationException("Cycle control needs an owner side."),
             };
             cut = CampaignCycleControlOwnerCutV28.Project(release,
-                session.Context, session.CurrentContacts, side);
+                session.Context, session.CurrentContacts, side, session.CurrentHistory);
         }
         catch (Exception exception) when (exception is ArgumentException
             or InvalidOperationException)
@@ -2939,7 +2959,7 @@ public static class CampaignHostAdapter
         };
         var release = CampaignExercises.QueryNativeReserveReleaseState(session);
         // Legacy repeat or the current chronological successor repeat runtime.
-        if (session.PendingCheckpoint is not null && session.SuccessorRepeat is null)
+        if (!OccurrenceAssaultOwnership.CanQueryRepeat(session))
             throw new InvalidOperationException("Repeated Movement is unavailable.");
         if ((session.CurrentPostRepeat?.Movement is not null
                 || session.CurrentPostRepeat is null
@@ -4535,7 +4555,7 @@ public enum CampaignHostQueryRejectionReason { None, InvalidAudience, InvalidSta
 /// <summary>The (stage, side) occurrence a native Combat Selection belongs to.</summary>
 public enum CampaignCombatSelectionSlot
 {
-    StageOneFirst, StageOneSecond, StageTwoFirst, StageTwoSecond, StageThreeFirst, StageThreeSecond, SuccessorStageOneFirst,
+    StageOneFirst, StageOneSecond, StageTwoFirst, StageTwoSecond, StageThreeFirst, StageThreeSecond, SuccessorStageOneFirst, SuccessorStageOneSecond,
 }
 
 // Host-private source data. These records must never be returned from an HTTP endpoint.

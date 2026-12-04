@@ -348,7 +348,7 @@ internal static class CampaignCombatExerciseActions
     {
         var release = CampaignExercises.QueryNativeReserveReleaseState(session);
         if (release.ActingSide != side) return [];
-        var cut = CampaignCycleControlOwnerCutV28.Project(release, session.Context, session.CurrentContacts, side);
+        var cut = CampaignCycleControlOwnerCutV28.Project(release, session.Context, session.CurrentContacts, side, session.CurrentHistory);
         return cut.Choices.Zip(cut.ActionIds, (choice, actionId) => ((CampaignActionCandidate)
                 new CombatExerciseOwnerChoiceAction(CombatExerciseOwnerChoiceAction.CycleControlStage,
                     Kebab(choice.ToString()), CombatExerciseOwnerChoiceAction.CycleControlStage, actionId),
