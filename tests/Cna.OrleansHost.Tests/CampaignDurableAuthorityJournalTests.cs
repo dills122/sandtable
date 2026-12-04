@@ -2457,7 +2457,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
         private bool UseMartenBackend => !forceSqlite && UsesMarten;
 
-        internal JournalFixture ForkSqliteOpening()
+        internal bool UsesSqlite => !UseMartenBackend;
+
+        internal JournalFixture ForkSqliteOpening(string? campaignId = null, int sequence = 0)
         {
             if (UseMartenBackend) throw new InvalidOperationException("This probe requires a SQLite opening.");
             var copy = new JournalFixture(forceSqlite: true);
@@ -2471,6 +2473,23 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 source.Open();
                 target.Open();
                 source.BackupDatabase(target);
+                if (campaignId is not null)
+                {
+                    // Only rewind the System-only tail after the Stage 2 declaration, on this private fork.
+                    using var tx = target.BeginTransaction();
+                    using var trim = target.CreateCommand();
+                    trim.Transaction = tx;
+                    trim.CommandText = """
+                        UPDATE campaigns SET head_sequence=$seq,
+                          head_hash=(SELECT record_hash FROM accepted_steps WHERE campaign_id=$id AND sequence=$seq)
+                          WHERE campaign_id=$id AND head_sequence BETWEEN $seq+1 AND $seq+5;
+                        DELETE FROM accepted_steps WHERE campaign_id=$id AND sequence>$seq AND owner_public_ref IS NULL;
+                        """;
+                    trim.Parameters.AddWithValue("$id", campaignId);
+                    trim.Parameters.AddWithValue("$seq", sequence);
+                    Assert.InRange(trim.ExecuteNonQuery(), 2, 6);
+                    tx.Commit();
+                }
                 return copy;
             }
             catch

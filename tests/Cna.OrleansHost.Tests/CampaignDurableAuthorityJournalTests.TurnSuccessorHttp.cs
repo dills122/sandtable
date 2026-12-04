@@ -360,7 +360,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                                 }
                             });
                         Assert.Empty(livePreamble);
-                        await AssertHistoricalReserveAccepted(outward, fixture, request, session, seats, 54);
+                        await AssertHistoricalReserveAccepted(outward, fixture, clock, request, session, seats, 54);
                         VerifyReplay();
                         return;
                     }
@@ -394,7 +394,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         }
                         AssertCheckpointTamper(session, terminalRecords[^1]);
                         await fixture.AssertEveryPersistedPendingPrefix(request, session, "a2-first-side", allowNewSuccessorTail: true);
-                        await AssertHistoricalReserveAccepted(outward, fixture, request, session, seats, 42);
+                        await AssertHistoricalReserveAccepted(outward, fixture, clock, request, session, seats, 42);
                         VerifyReplay();
                         return;
                     }
