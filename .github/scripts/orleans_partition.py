@@ -7,6 +7,7 @@ proves, at aggregate time, that the shards ran every discovered row exactly once
 
 Subcommands (run from the repository root):
   matrix                        print the configured PR shard indices
+  check-plan                    require measured method weights and predicted headroom
   execute --shard I [--total N]   discover, run shard I (bounded retry on a
                                 pre-row timeout), then check its own report
   verify  [--total N] DIR...      require shards 1..N, one identical plan, a
@@ -16,6 +17,7 @@ Subcommands (run from the repository root):
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import os
 import re
@@ -113,6 +115,36 @@ def build_plan(rows, weights, total):
             'plan_sha256': digest({'counts': counts, 'shards': shards})}
 
 
+def check_plan(rows, weights, total, fraction=0.70):
+    """Preflight the ordinary CI matrix using its actual method-level allocation."""
+    require(0 < fraction <= 1, 'Budget fraction must be in (0, 1]')
+    active = [row for row in rows if method_of(row) not in EXCLUDED]
+    missing = sorted(row for row in active if method_of(row) not in weights)
+    require(not missing, 'Missing Orleans method weight for rows: ' + ', '.join(missing))
+    methods = {method_of(row) for row in active}
+    invalid = sorted(m for m in methods if type(weights[m]) not in (int, float)
+                     or not math.isfinite(weights[m]) or weights[m] < 0)
+    require(not invalid, 'Invalid Orleans weight for: ' + ', '.join(invalid))
+
+    plan = build_plan(rows, weights, total)
+    loads = [math.fsum(weights[m] for m in shard) for shard in plan['shards']]
+    slowest = loads.index(max(loads))
+    budget = ATTEMPT_CAP * fraction
+    if loads[slowest] > budget:
+        oversized = sorted(m for m in plan['counts'] if weights[m] > budget)
+        units = [f'{method} ({weights[method]:.2f}s): '
+                 + ', '.join(sorted(row for row in active if method_of(row) == method)) for method in oversized]
+        rows_on_shard = sorted(row for row in active if method_of(row) in plan['shards'][slowest])
+        message = (f'Orleans shard {slowest + 1} predicts {loads[slowest]:.2f}s, '
+                   f'exceeding {budget:g}s ({fraction:.1%} of {ATTEMPT_CAP}s). '
+                   f'Planned rows: {", ".join(rows_on_shard)}')
+        if units:
+            message += '\nIndividual methods over budget:\n' + '\n'.join(units)
+        raise ValueError(message)
+    return {'shard_ids': list(range(1, plan['total_shards'] + 1)), 'shard_seconds': loads,
+            'budget_seconds': budget}
+
+
 def check_report(directory, expected_counts):
     """One passing xUnit XML whose rows exactly match the expected per-method counts."""
     reports = list(Path(directory).glob('*.xml'))
@@ -134,6 +166,10 @@ def check_report(directory, expected_counts):
 
 
 def verify(directories, total):
+    directories = list(directories)
+    timeouts = [path.read_text().strip() for directory in directories
+                if (path := Path(directory) / 'orleans-timeout.txt').is_file()]
+    require(not timeouts, '\n'.join(timeouts))
     plans = {}
     for directory in directories:
         plan = json.loads((Path(directory) / 'orleans-plan.json').read_text())
@@ -170,6 +206,7 @@ class RowProgress:
 
     def __init__(self):
         self.active = {}
+        self.finished = set()
         self.started = False
         self.pending = None
 
@@ -190,6 +227,7 @@ class RowProgress:
             return f'START {name}'
         if outcome != 'InProgress' and uid in self.active:
             name, start = self.active.pop(uid)
+            self.finished.add(name)
             return f'FINISH {name} ({now - start:.1f}s, {outcome})'
         return None
 
@@ -213,7 +251,8 @@ def stop_process(process):
         process.wait()
 
 
-def run_attempt(command, log_path, cap=ATTEMPT_CAP, bootstrap_cap=BOOTSTRAP_CAP, row_cap=ROW_CAP):
+def run_attempt(command, log_path, cap=ATTEMPT_CAP, bootstrap_cap=BOOTSTRAP_CAP, row_cap=ROW_CAP,
+                *, shard=None, planned_rows=()):
     """Flush runner and row lifecycle logs while bounding bootstrap, each row and the shard."""
     # MTP trace messages include row UIDs and state transitions even when dotnet test
     # buffers console output. A unique directory keeps old attempts out of the watchdog.
@@ -254,38 +293,50 @@ def run_attempt(command, log_path, cap=ATTEMPT_CAP, bootstrap_cap=BOOTSTRAP_CAP,
                 now = time.monotonic()
                 expired = progress.expired(now, row_cap)
                 if expired:
-                    emit(f'::error::Row exceeded {row_cap}s: {", ".join(expired)}')
+                    reason = f'Row exceeded {row_cap}s: {", ".join(expired)}'
                     status = ROW_TIMEOUT
                 elif not progress.started and now - start >= bootstrap_cap:
-                    emit(f'::error::No row started within {bootstrap_cap}s; test runner or fixture bootstrap timed out.')
+                    reason = f'No row started within {bootstrap_cap}s'
                     status = BOOTSTRAP_TIMEOUT
                 elif now - start >= cap:
-                    emit(f'::error::Shard exceeded {cap}s; active rows: {", ".join(name for name, _ in progress.active.values()) or "none"}')
+                    reason = f'Shard exceeded {cap}s'
                     status = ROW_TIMEOUT
                 else:
                     time.sleep(0.25)
                     continue
-                stop_process(process)
+                active = sorted(name for name, _ in progress.active.values())
+                unfinished = sorted(set(planned_rows) - progress.finished)
+                detail = (f'Orleans shard {shard}: {reason}. Active rows: {", ".join(active) or "none"}. '
+                          f'Unfinished rows: {", ".join(unfinished) or "none"}.')
+                try:
+                    emit('::error::' + detail)
+                    (log_path.parent / 'orleans-timeout.txt').write_text(detail + '\n')
+                finally:
+                    stop_process(process)
                 drain()
                 return status
 
 
 def execute(shard, total, results, runner=run_attempt, discoverer=discover, attempts=ATTEMPTS, weights_path=None):
     weights = json.loads(Path(weights_path or WEIGHTS).read_text())
-    plan = build_plan(discoverer(), weights, total)
+    rows = discoverer()
+    plan = build_plan(rows, weights, total)
     require(1 <= shard <= total, 'Shard out of range')
     methods = plan['shards'][shard - 1]
     require(methods, 'Empty shard')
+    planned_rows = [row for row in rows if method_of(row) in methods]
     results = Path(results)
     results.mkdir(parents=True, exist_ok=True)
     (results / 'orleans-plan.json').write_text(json.dumps({**plan, 'shard': shard, 'methods': methods}, indent=1, sort_keys=True))
     status = 1
     for attempt in range(1, attempts + 1):
+        (results / 'orleans-timeout.txt').unlink(missing_ok=True)
         for stale in results.glob('*.xml'):
             stale.unlink()
         command = ['dotnet', 'test', '--project', PROJECT, '--configuration', 'Release', '--no-build', '--no-restore',
                    '--report-xunit-xml', '--results-directory', str(results), '--filter-method', *methods]
-        status = runner(command, results / f'console-attempt-{attempt}.log')
+        log = results / f'console-attempt-{attempt}.log'
+        status = runner(command, log, shard=shard, planned_rows=planned_rows)
         if status == 0:
             break
         if status != BOOTSTRAP_TIMEOUT or list(results.glob('*.xml')):
@@ -309,6 +360,9 @@ def main(argv):
     run.add_argument('--total', type=int, default=SHARD_COUNT)
     run.add_argument('--results', default='artifacts/orleans-results')
     run.add_argument('--weights', type=Path, default=None, help='Optional timing hints (default: PR CI weights)')
+    preflight = sub.add_parser('check-plan')
+    preflight.add_argument('--weights', type=Path, help='Check a candidate instead of the configured weights')
+    preflight.add_argument('--budget-fraction', type=float, default=os.getenv('ORLEANS_PLAN_BUDGET_FRACTION') or '0.70')
     check = sub.add_parser('verify')
     check.add_argument('--total', type=int, default=SHARD_COUNT)
     check.add_argument('directories', nargs='+')
@@ -318,9 +372,16 @@ def main(argv):
         return 0
     if args.command == 'execute':
         return execute(args.shard, args.total, args.results, weights_path=args.weights)
-    print(json.dumps(verify(args.directories, args.total), sort_keys=True))
+    if args.command == 'check-plan':
+        weights = json.loads((args.weights or WEIGHTS).read_text())
+        print(json.dumps(check_plan(discover(), weights, SHARD_COUNT, args.budget_fraction)))
+    else:
+        print(json.dumps(verify(args.directories, args.total), sort_keys=True))
     return 0
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except ValueError as error:
+        sys.exit(str(error))
