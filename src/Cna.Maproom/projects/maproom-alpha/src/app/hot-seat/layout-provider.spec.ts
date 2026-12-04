@@ -1,6 +1,6 @@
+import { FixtureLayoutProvider } from './fixture-layout-provider';
 import { describe, expect, it } from 'vitest';
 import {
-  FixtureLayoutProvider,
   projectLayout,
   validateLayout,
   validateScenario,

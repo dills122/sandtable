@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 
 test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async ({ page }) => {
   page.setDefaultTimeout(15000);
@@ -30,13 +31,23 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
       else rejected++;
     }
   });
-  await page.goto('/hot-seat');
+  const launchFile = process.env['MAPROOM_DEMO_LAUNCH_FILE'];
+  await page.goto(launchFile ? pathToFileURL(launchFile).href : '/hot-seat', {
+    waitUntil: 'commit',
+  });
+  if (launchFile) {
+    await expect(page.getByRole('heading', { name: /Pass the device/ })).toBeVisible();
+    expect(new URL(page.url()).hash.length).toBe(0);
+    // A refreshed tab must still support the original local file picker.
+    if (process.env['MAPROOM_DEMO_RESUME'] === '1') await page.reload();
+  }
   const mask = await page.addStyleTag({
     content:
       'html::after { content: "Maproom · preparing private local session"; position:fixed; inset:0; background:#161d23; color:white; display:grid; place-items:center; font:24px system-ui; z-index:2147483647; pointer-events:none; } textarea,input { -webkit-text-security:disc !important; }',
   });
   if (process.env['MAPROOM_DEMO_BASE_URL']) {
-    await page.getByLabel('Open local seat file').setInputFiles(path);
+    if (!launchFile || process.env['MAPROOM_DEMO_RESUME'] === '1')
+      await page.getByLabel('Open local seat file').setInputFiles(path);
   } else {
     for (const seat of seats) {
       // Browser-local assignment keeps credentials out of Playwright fill failure messages.

@@ -1,3 +1,4 @@
+import { FixtureLayoutProvider } from './fixture-layout-provider';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CampaignV2Client } from '../v2/campaign-v2.client';
@@ -8,7 +9,7 @@ import {
   OpeningView,
   SeatCredential,
 } from '../v2/types';
-import { LAYOUT_PROVIDER, LayoutProvider, FixtureLayoutProvider } from './layout-provider';
+import { LAYOUT_PROVIDER, LayoutProvider } from './layout-provider';
 import { postCombatPhases } from './forced-step';
 import { HotSeatSession } from './hot-seat.session';
 

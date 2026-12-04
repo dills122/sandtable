@@ -1,5 +1,6 @@
 # .NET build and generated output
 /artifacts/
+/dist/
 __pycache__/
 *.pyc
 **/[Bb]in/

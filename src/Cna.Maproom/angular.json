@@ -52,6 +52,15 @@
               ],
               "outputHashing": "all"
             },
+            "preview": {
+              "assets": [],
+              "fileReplacements": [
+                {
+                  "replace": "projects/maproom-alpha/src/app/app.routes.ts",
+                  "with": "projects/maproom-alpha/src/app/app.routes.preview.ts"
+                }
+              ]
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,

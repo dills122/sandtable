@@ -1,5 +1,6 @@
 import { isDevMode } from '@angular/core';
-import { LAYOUT_PROVIDER, FixtureLayoutProvider } from './hot-seat/layout-provider';
+import { FixtureLayoutProvider } from './hot-seat/fixture-layout-provider';
+import { LAYOUT_PROVIDER } from './hot-seat/layout-provider';
 import { Routes } from '@angular/router';
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./workspace').then((m) => m.Workspace) },

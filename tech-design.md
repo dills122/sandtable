@@ -68,6 +68,8 @@ implemented the storage and scheduling parts:
   The [local play launcher](docs/work/embedded-local-play.md) uses that store and one HTTP origin
   for production Maproom assets and v2 owner requests. Seat setup runs under the save lock.
   PostgreSQL is the production journal backend.
+  [Preview packaging](docs/work/technical-preview-bundles.md) bundles that same Host with
+  a hot-seat-only Maproom build and the native SQLite library.
 - Outside Development, Orleans clustering and reminders run against Postgres through AdoNet
   (PR #444), so the Host is no longer limited to a single dev machine for clustering. Development
   keeps localhost clustering.

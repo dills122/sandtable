@@ -1,0 +1,12 @@
+<Project>
+  <!-- Imported only by the packaging script, into an isolated SDK output tree. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Cna.Core'">
+    <EmbeddedResource Remove="../../docs/specs/**/*" />
+  </ItemGroup>
+  <Target Name="CheckPreviewEmbeddedResources" BeforeTargets="PrepareResourceNames" Condition="'$(MSBuildProjectName)' == 'Cna.Core'">
+    <ItemGroup>
+      <_UnexpectedPreviewResource Include="@(EmbeddedResource)" Exclude="Content/Fixtures/*.json;Content/HistoricalMap/*.json" />
+    </ItemGroup>
+    <Error Condition="'@(_UnexpectedPreviewResource)' != ''" Text="Unexpected preview resource: @(_UnexpectedPreviewResource)" />
+  </Target>
+</Project>
