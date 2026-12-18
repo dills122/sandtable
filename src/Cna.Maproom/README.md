@@ -135,12 +135,10 @@ deadline when the Host exposes them. If the observation fails without a seat
 authorization error, opening-specific facts remain available and are labelled
 as such. Missing data is never inferred from proposed choices.
 
-The T6 observation is coordinate-free: it includes visible location IDs,
-labels, topology, own-element locations and audience-safe contact summaries,
-but no stable tile coordinates. Maproom retains the display fields for the active seat. A map
-requires an audience-safe layout resource; no decorative or guessed positions
-are substituted. Regular `/hot-seat` uses the unavailable provider and remains
-read-only for geography. No Host route or hidden-state projection is changed.
+On current Hosts, the T6 observation carries visible location IDs and labels without
+coordinates. Maproom retains the read-only panel when inline layout data is absent or
+invalid. It never guesses positions. On the normal `/hot-seat` route, an authorized
+inline layout enables the map. Own strength appears in State of play even without a map.
 
 ### Mock Wells hot-seat (development only)
 
@@ -161,10 +159,12 @@ from last-known information. The decision form remains available alongside the
 map. Selecting an own counter highlights explicitly offered movement, retreat
 or contact-target hexes. Reviewing a hex preserves each alternative's action ref.
 
-#### Contract gaps
+#### Inline observation adapter
 
 The Host follow-up is tracked in [issue #748](https://github.com/dills122/sandtable/issues/748).
-A seat-authorized reader can replace the `LAYOUT_PROVIDER` binding once these facts are available.
+See `projects/maproom-alpha/src/app/hot-seat/layout-provider.ts` for `ScenarioFields` and
+`inlineScenario`. Send `layoutVersion: 1`, `layoutHash`, `layout`, optional `tally` and optional
+`turnCard` alongside the existing observation fields. Each envelope carries its own binding.
 
 - **Layout identity.** Bind `layoutVersion` and `layoutHash` to the observation's
   `campaignId`, `audience` and `observationRevision`. The layout envelope uses
@@ -177,7 +177,7 @@ A seat-authorized reader can replace the `LAYOUT_PROVIDER` binding once these fa
   completed `history[]` and nullable `endSummary` under the same binding.
   Each row contains `turn` and both sides' `wellsHeld` and `cumulativeLosses`.
   Core supplies the derived tally.
-- **Own strength.** The map accepts optional numeric `HexUnit.strength`.
+- **Own strength.** The map and seat panel accept nonnegative finite numbers, including zero.
   The Host still needs to define the source and unit for an optional
   `ownElements[].strength` wire field. An absent value means unknown.
 

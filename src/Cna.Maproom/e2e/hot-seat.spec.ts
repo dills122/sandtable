@@ -98,6 +98,18 @@ async function fakeHost(
       json: { contractVersion: 2, code: 'unavailable', requestId: 'rq' },
     };
     if (kind === 'observation') {
+      const inline = fullBoard && !wells;
+      const binding = {
+        version: 1,
+        campaignId,
+        audience: body.credential.audience,
+        observationRevision: (axisInitiativeDone ? 'b' : 'a').repeat(64),
+      };
+      const totals = {
+        turn: 1,
+        axis: { wellsHeld: 1, cumulativeLosses: 0 },
+        commonwealth: { wellsHeld: 0, cumulativeLosses: 2 },
+      };
       await route.fulfill({
         json: {
           contractVersion: 2,
@@ -114,13 +126,37 @@ async function fakeHost(
               : null,
           observationRevision: (axisInitiativeDone ? 'b' : 'a').repeat(64),
           position: {
-            gameTurn: 1,
+            gameTurn: inline ? 2 : 1,
             operationStage: 1,
             positionId: 'mock-position',
             activeSide: body.credential.audience,
           },
           worldAvailable: true,
           deadline: null,
+          ...(inline
+            ? {
+                layoutVersion: 1,
+                layoutHash: geography.layoutHash,
+                layout: { ...binding, ...geography },
+                tally: {
+                  ...binding,
+                  wells: geography.markers.map(({ hexId }, i) => ({
+                    hexId,
+                    holder: ['axis', 'unknown', 'unheld'][i],
+                  })),
+                  current: totals,
+                  history: [totals],
+                  endSummary: null,
+                },
+                turnCard: {
+                  ...binding,
+                  turn: 2,
+                  totalTurns: 3,
+                  initiative: 'Axis',
+                  weather: 'Clear',
+                },
+              }
+            : {}),
           ownElements: [
             ...(fullBoard
               ? northStart.slice(1).map((currentLocationId, i) => ({
@@ -131,13 +167,16 @@ async function fakeHost(
               : []),
             {
               elementId: body.credential.audience + '-own',
-              currentLocationId: wells
-                ? axisInitiativeDone && body.credential.audience === 'axis'
-                  ? 'c02-r04'
-                  : fullBoard
-                    ? northStart[0]
-                    : 'c01-r01'
-                : 'mock-location',
+              ...(inline ? { strength: 7 } : {}),
+              currentLocationId: inline
+                ? northStart[0]
+                : wells
+                  ? axisInitiativeDone && body.credential.audience === 'axis'
+                    ? 'c02-r04'
+                    : fullBoard
+                      ? northStart[0]
+                      : 'c01-r01'
+                  : 'mock-location',
               displayLabel: fullBoard ? 'Foot-01' : body.credential.audience + '-own',
             },
           ],
@@ -517,6 +556,43 @@ test('ending the session forgets the credentials', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Start a hot-seat session' })).toBeVisible();
   expect(await page.content()).not.toContain(AXIS_SECRET);
   expect(seen.every((request) => request.kind === 'discovery')).toBe(true);
+});
+
+test('normal hot-seat renders inline seat geography, wells and own strength', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await fakeHost(page, false, false, true);
+  await startSession(page);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  const map = page.getByRole('region', { name: 'Seat map', exact: true });
+  await expect(map.locator('.coordinate')).toHaveCount(156);
+  await expect(map.locator('.ridge')).toHaveCount(40);
+  await expect(map.locator('.track')).toHaveCount(6);
+  await expect(map.locator('.road')).toHaveCount(2);
+  await expect(map.locator('.marker')).toHaveText([
+    /Well 1 · Axis/,
+    /Well 2 · unknown/,
+    /Well 3 · unheld/,
+  ]);
+  await map.getByRole('button', { name: /Foot-01, own unit.*strength 7/ }).press('Enter');
+  await expect(map.getByText(/Selected: Foot-01.*strength 7/)).toBeVisible();
+  await expect(page.locator('.state-summary')).toContainText('Strength 7');
+  const panel = page.getByRole('region', { name: 'Race to the Wells' });
+  await expect(panel).not.toContainText('Mock scenario');
+  await expect(panel).toContainText('Axis: 1/3 wells');
+  await expect(panel).toContainText('Commonwealth: 0/3 wells');
+  await panel.getByText('Completed turns').press('Enter');
+  await expect(panel.getByRole('table')).toContainText('2 lost');
+  expect((await axe(page)).violations).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('map.png'), fullPage: true });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(panel.getByRole('table')).toBeVisible();
+  await expect(page.locator('.state-summary')).toContainText('Strength 7');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByRole('button', { name: /hand the device to the Commonwealth/ }).click();
+  await expect(page.getByRole('heading', { name: /Pass the device/ })).toBeVisible();
+  expect(await page.content()).not.toMatch(/Foot-01|Strength 7|Running tally|Well 1/);
 });
 
 test('technical preview draws the full v2 board from mocked seat facts', async ({

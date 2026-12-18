@@ -396,6 +396,10 @@ export class HotSeatSession {
         return;
       }
       this.observation.set(observation);
+      if (observation.scenario) {
+        this.scenario.set(observation.scenario);
+        return;
+      }
       try {
         const response = await this.layoutProvider.load(observation, credential);
         if (generation !== this.#generation || this.observation() !== observation) return;

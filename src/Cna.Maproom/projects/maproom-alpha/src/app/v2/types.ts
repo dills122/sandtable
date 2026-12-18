@@ -93,7 +93,9 @@ export interface ObservationView {
   } | null;
   readonly deadline: number | null;
   readonly worldAvailable: boolean;
+  readonly scenario?: import('../hot-seat/layout-provider').LayoutResponse;
   readonly ownElements: readonly {
+    readonly strength?: number;
     readonly elementId: string;
     readonly currentLocationId: string;
     readonly displayLabel: string;
