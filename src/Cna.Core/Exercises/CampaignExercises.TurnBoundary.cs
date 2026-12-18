@@ -248,7 +248,7 @@ public static partial class CampaignExercises
 
         // Only the original rollover predates a boundary entry carrying the settled World.
         var world = entry.World;
-        if (world is null && repair.OperationStage == 1)
+        if (world is null && repair.OperationStage == 1 && ClosesInitialTurn(RolloverInto(session, repair.GameTurn)))
             world = session.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World;
         if (world is null || CampaignNativeCombatPaidWorldV22.Hash(world) != repair.WorldHash)
             throw new InvalidOperationException("Reserve requires the completed prelude's settled World.");

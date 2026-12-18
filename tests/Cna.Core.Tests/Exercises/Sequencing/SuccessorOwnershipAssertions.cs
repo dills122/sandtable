@@ -55,8 +55,45 @@ public static class SuccessorOwnershipAssertions
             }
             Assert.Equal("land.position.operation-1.first-player.reserve-designation", CampaignExercises.QueryCheckpoint(fork).PositionId);
             Assert.True(CampaignExercises.Reconstruct(fork).IsVerified);
-            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, holder));
-            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, waiting));
+            var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(fork.CurrentHistory[^1]);
+            var owner = repair.FirstSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
+            var other = owner == holder ? waiting : holder;
+            var opening = CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, owner);
+            Assert.NotEmpty(opening.PrivateActionIds);
+            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, other));
+            foreach (var id in opening.PrivateActionIds)
+            {
+                var reserve = new CampaignActionSubmission(1, repair.CampaignId, repair.StateVersion, repair.NextPositionId, owner, id);
+                var accepted = CampaignHostAdapter.SubmitStageEntryReserve(fork, reserve);
+                Assert.True(accepted.IsAccepted);
+                Assert.True(CampaignExercises.Reconstruct(accepted.SuccessorSession!).IsVerified);
+                Assert.False(CampaignHostAdapter.SubmitStageEntryReserve(fork, reserve with { Audience = other }).IsAccepted);
+            }
+
+            var rollover = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, repair.GameTurn - 1,
+                "land.position.initiative-determination");
+            var prior = rollover with { GameTurn = rollover.GameTurn - 1 };
+            var entry = Assert.IsType<RetainedOccurrenceEvent>(fork.RetainedEvents.Find(rollover));
+            var initial = Assert.IsType<RetainedOccurrenceEvent>(fork.RetainedEvents.Find(prior));
+            Refuses(rollover, entry with { Predecessor = null });
+            Refuses(rollover, entry with { Predecessor = session });
+            Refuses(rollover, initial);
+            Refuses(prior, initial with { Predecessor = null });
+            var address = OccurrenceEventAddress.ForKey(fork, CheckpointKey.TurnBoundary);
+            Refuses(address, fork.RetainedEvents.Find(address)! with { World = null });
+
+            void Refuses(OccurrenceEventAddress key, RetainedOccurrenceEvent invalid)
+            {
+                var broken = SessionTamper.Clone(fork);
+                SessionTamper.Set(broken, nameof(ExerciseSession.RetainedEvents), fork.RetainedEvents.Set(key, invalid));
+                Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(broken, holder));
+                Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(broken, waiting));
+                var attempt = CampaignHostAdapter.SubmitStageEntryReserve(broken, new CampaignActionSubmission(1,
+                    repair.CampaignId, repair.StateVersion, repair.NextPositionId, owner, new CompleteReserveDesignationAction().ActionId));
+                Assert.Equal(CampaignActionSubmissionRejectionReason.InvalidAuthority, attempt.RejectionReason);
+                Assert.Null(attempt.SuccessorSession);
+                Assert.Null(attempt.Evidence);
+            }
         }
     }
 
@@ -107,9 +144,19 @@ public static class SuccessorOwnershipAssertions
         }
     }
 
-    public static void AssertCompletedStageAddresses(ExerciseSession session, int turn)
+    public static void AssertTurnThreeStageOne(ExerciseSession session)
     {
-        foreach (var stage in new[] { 1, 2, 3 })
+        AssertCompletedStageAddresses(session, 3, 1);
+        var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(session.CurrentHistory[^1]);
+        Assert.Equal(3, repair.GameTurn);
+        Assert.Equal(2, repair.OperationStage);
+        foreach (var seat in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
+            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(session, seat));
+    }
+
+    public static void AssertCompletedStageAddresses(ExerciseSession session, int turn, int lastStage = 3)
+    {
+        foreach (var stage in Enumerable.Range(1, lastStage))
         {
             foreach (var role in new[] { "first-player", "second-player" })
             {
