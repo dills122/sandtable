@@ -98,6 +98,16 @@ input[type='password'] {
 .with-map {
   max-width: 90rem;
 }
+.with-map header p {
+  margin-block: var(--space-xs);
+}
+.with-map .notice:empty {
+  position: absolute;
+  min-height: 0;
+}
+.with-map .state-summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
 .map-column,
 .play-area {
   display: grid;

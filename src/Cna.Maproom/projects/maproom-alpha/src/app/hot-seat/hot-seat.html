@@ -164,9 +164,6 @@
               [busy]="session.busy()"
               (confirmed)="confirmMap($event)"
             />
-            @if (session.scenario(); as scenario) {
-              <mr-scenario-panel [tally]="scenario.tally" [card]="scenario.turnCard" />
-            }
           </div>
         }
         <div class="decision-with-state">
@@ -196,6 +193,13 @@
               }
             }
           </div>
+          @if (session.map() && session.scenario(); as scenario) {
+            <mr-scenario-panel
+              [fixture]="wellsPreview"
+              [tally]="scenario.tally"
+              [card]="scenario.turnCard"
+            />
+          }
           @if (state(); as state) {
             <fa-panel heading="State of play" eyebrow="Read only">
               <dl class="state-summary">
@@ -216,7 +220,12 @@
                 <dt>Own element locations</dt>
                 <dd>
                   @for (item of state.locations; track $index) {
-                    <div>{{ item.element }} — {{ item.location }}</div>
+                    <div>
+                      {{ item.element }} — {{ item.location }}
+                      @if (item.strength !== undefined) {
+                        <strong> · Strength {{ item.strength }}</strong>
+                      }
+                    </div>
                   } @empty {
                     Not exposed
                   }
