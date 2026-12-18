@@ -38,7 +38,9 @@ from a `--campaigns 1` run. The output directory must not already exist.
   `--until turn2-stage2-preamble-complete` (in-process only) verifies the second
   declaration of the successor turn and the Stage 2 first-side Reserve checkpoint.
   With `--until turn2-complete`, Wells v2 and contact-lab stop at Turn 3's first
-  initiative declaration before the owner submits it. The standard and combat GT1
+  initiative declaration before the owner submits it. Use `--until turn3-stage1-complete`
+  with `random-legal-full` to continue both sides to Turn 3's Stage 2 declaration.
+  The standard and combat GT1
   fixtures end at Turn 2 Stage 3. Use `--until turn2-end-of-turn` to verify their
   final Patrol pass and the resulting End of Turn position. Both stops require
   in-process replay, the chronological game turn and the exact catalog position.
