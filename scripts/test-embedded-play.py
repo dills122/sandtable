@@ -117,6 +117,17 @@ def browser_run(address, save, resume=False, wells=False):
     })
 
 
+def check_unknown_scenario(launcher, desktop, save):
+    result = subprocess.run(
+        [launcher], cwd=save.parent, capture_output=True, timeout=30,
+        env={**os.environ, "PATH": str(desktop), "SANDTABLE_LOCAL_PLAY_DATA": str(save),
+             "SANDTABLE_PREVIEW_SCENARIO": "wells-v1"},
+    )
+    assert result.returncode != 0
+    assert b"SANDTABLE_PREVIEW_SCENARIO" in result.stderr
+    assert not save.exists()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--launcher", type=Path, help="Check an extracted native bundle")
@@ -138,6 +149,7 @@ def main():
             installed = HOST
             for name in ("bash", "dotnet"):
                 (desktop / name).symlink_to(shutil.which(name))
+        check_unknown_scenario(launcher, desktop, Path(tmp) / "invalid")
         wells = Path(tmp) / "wells"
         with launch(wells, Path(tmp) / "wells.log", launcher, desktop) as (address, _):
             browser_run(address, wells, wells=True)
