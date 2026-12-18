@@ -125,6 +125,31 @@ describe('HotSeatSession', () => {
     client.open = { ['axis:' + stage]: ownerOpening };
   }
 
+  it('uses the sole second-player reserve completion and stops for the next choice', async () => {
+    const positionId = 'land.position.operation-1.second-player.reserve-designation';
+    client.positionId = positionId;
+    client.open['axis:second-reserve'] = {
+      ...opening('axis', 'second-reserve', 'unused'),
+      actingElementId: 'land.second-reserve',
+      visibleCut: {
+        campaignId: 'c1',
+        positionId,
+        side: 'Axis',
+        choices: [{ kind: 'complete', elementId: null }],
+      },
+    };
+    const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, current, ref) => {
+      offer('combat-selection', 'attack', ['attack']);
+      return { kind: 'accepted', openingRevision: current.revision, publicActionRef: ref };
+    });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0][2]).toBe('ref-axis-second-reserve');
+    expect(session.advanceNotes()).toEqual(['Second reserve']);
+    expect(session.openings()[0].opening.stage).toBe('combat-selection');
+  });
+
   it('auto-submits only the advertised ref, then stops at Reaction', async () => {
     offer('cycle-control', 'movement-and-combat.reserve-release', ['Finish']);
     const submit = vi.spyOn(client, 'submitAction').mockImplementation(async (_, opening, ref) => {

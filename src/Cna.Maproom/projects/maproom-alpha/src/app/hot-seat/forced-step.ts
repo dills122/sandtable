@@ -51,9 +51,16 @@ export function forcedStep(opening: OpeningView, observation: ObservationView | 
       if (phase !== 'movement-and-combat.movement' || cut['choice'] !== 'complete-movement')
         return null;
       break;
+    case 'second-reserve':
     case 'stage-entry-reserve':
     case 'reserve-designation':
       if (
+        (opening.stage === 'second-reserve' &&
+          (match[2] !== 'second-player' ||
+            position.operationStage !== 1 ||
+            position.gameTurn !== 1 ||
+            opening.actingElementId !== 'land.second-reserve' ||
+            cut['side'] !== (opening.audience === 'axis' ? 'Axis' : 'Commonwealth'))) ||
         phase !== 'reserve-designation' ||
         !only ||
         typeof only !== 'object' ||

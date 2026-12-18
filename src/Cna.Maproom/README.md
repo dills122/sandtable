@@ -69,6 +69,11 @@ Two fresh connected runs reached the open Turn 2 Reserve checkpoint. Both picked
 open form. The first-option run kept the singleton Second reserve confirmation manual.
 Each phase review authorized four individually accepted submissions.
 
+Maproom now also submits that single Second reserve completion in Turn 1, operation
+stage 1 when the second player has one matching owner form, one completion and one
+reference. Any designation alternative still requires a player choice. The connected
+measurements above predate this change.
+
 | Selected option | Accepted submissions | Manual choices | Phase reviews | Seat changes | Find clicks | Total clicks before → after |
 | --------------- | -------------------- | -------------- | ------------- | ------------ | ----------- | --------------------------- |
 | Last            | 60                   | 19             | 6             | 8            | 0           | 210 → 54                    |

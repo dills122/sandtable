@@ -685,3 +685,85 @@ test('two automatic choices and one phase review leave combat for the player', a
   await expect(page.locator('body')).toHaveAttribute('data-actions', '3');
   await expect(page.getByRole('button', { name: 'Submit choice' })).toBeDisabled();
 });
+
+test('sole Second reserve completion uses its advertised ref without a player click', async ({
+  page,
+}, testInfo) => {
+  const campaignId = 'campaign-local-simulator';
+  const envelope = { contractVersion: 2, campaignId, audience: 'axis' };
+  const stage = 'second-reserve';
+  const actingElementId = 'land.second-reserve';
+  const positionId = 'land.position.operation-1.second-player.reserve-designation';
+  const submissions: string[] = [];
+  await page.route('**/api/v2/campaigns/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const body = request.postDataJSON();
+    if (path.endsWith('/openings/open')) {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          audience: body.credential.audience,
+          open: submissions.length
+            ? []
+            : [
+                {
+                  openingStage: stage,
+                  actionStage: stage,
+                  actingElementIds: [actingElementId],
+                  ruleNotImplemented: false,
+                },
+              ],
+        },
+      });
+    } else if (path.endsWith('/observation')) {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          observationRevision: (submissions.length ? 'b' : 'a').repeat(64),
+          position: {
+            positionId: submissions.length ? 'movement' : positionId,
+            gameTurn: 1,
+            operationStage: 1,
+            activeSide: 'axis',
+          },
+          deadline: null,
+          worldAvailable: false,
+          ownElements: [],
+          visibleLocations: [],
+        },
+      });
+    } else if (path.endsWith('/actions')) {
+      expect(body.stage).toBe(stage);
+      expect(body.openingRevision).toBe(8);
+      expect(body.credential.secret).toBe(AXIS_SECRET);
+      submissions.push(body.publicActionRef);
+      await route.fulfill({
+        json: { contractVersion: 2, accepted: true, openingRevision: 8, publicActionRef: AXIS_REF },
+      });
+    } else {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          stage,
+          actingElementId,
+          revision: 8,
+          visibleCutBase64: cut({
+            campaignId,
+            side: 'Axis',
+            positionId,
+            choices: [{ kind: 'complete', elementId: null }],
+          }),
+          publicActionRefs: [AXIS_REF],
+        },
+      });
+    }
+  });
+  await startSession(page);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  await expect(page.getByText('Automatically completed: Second reserve.')).toBeVisible();
+  await expect(page.getByText('Waiting for Axis: operation stage 1')).toBeVisible();
+  await expect(page.locator('mr-opening-form')).toHaveCount(0);
+  expect(submissions).toEqual([AXIS_REF]);
+  await page.screenshot({ path: testInfo.outputPath('second-reserve.png'), fullPage: true });
+});
