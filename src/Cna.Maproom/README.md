@@ -57,6 +57,11 @@ the screen clears before asking that player to take the device. While waiting, M
 checks read-only discovery every three seconds. Host rejection pauses advancement and
 offers a manual retry. Unsupported openings show a warning.
 
+An optional seat observation `terminal` carries `result`, `axisWells`, `commonwealthWells` and
+`turn`. Maproom clears private facts and credentials and shows the shared Host verdict, even
+when scores tie. **Start new game** returns to setup for another campaign. It leaves the
+existing save intact. The provisional result mapping lives in `v2/terminal-result.ts`.
+
 For the Technical Preview, Maproom automatically submits a traced forced choice only when
 discovery advertises one form and its owner cut contains one matching option. Cycle Finish,
 truck convoy pass, and eligible reserve and movement completions use the ordinary owner
