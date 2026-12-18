@@ -5,12 +5,11 @@
 
 ## Which game am I playing?
 
-**The current launcher starts a synthetic combat demo.** Two players can share one browser,
-play through Turn 1 and resume at the first Turn 2 Reserve choice. Both launchers use
-the [same demo setup](../src/Cna.OrleansHost/Embedded/EmbeddedDemoFixture.cs).
-There is no scenario picker. The three-turn Wells game is still in progress.
+Both launchers start **Race to the Wells v2** (`tp.race-to-the-wells.v2`, seed 100).
+Two players share one browser. Set `SANDTABLE_PREVIEW_SCENARIO=combat-gt1` for the
+original synthetic combat demo. Its save folder is separate. The three-turn Wells
+game is still in progress.
 
-**Race to the Wells v2** (`tp.race-to-the-wells.v2`) is the Technical Preview target.
 The [scenario generator](../tools/race-to-the-wells/README.md#version-2) supplies invented
 terrain, counters, starting positions, combat and retreat data. No published scenario,
 historical map or real order of battle supplies those inputs. The older Wells v1 and
