@@ -81,6 +81,7 @@ export class CampaignV2Error extends Error {
 
 /** Read-only outward observation; only display fields consumed by Maproom are retained. */
 export interface ObservationView {
+  readonly terminal?: import('./terminal-result').TerminalResult | 'unavailable';
   readonly campaignId: string;
   readonly audience: Audience;
   readonly observationRevision: string;
@@ -92,7 +93,9 @@ export interface ObservationView {
   } | null;
   readonly deadline: number | null;
   readonly worldAvailable: boolean;
+  readonly scenario?: import('../hot-seat/layout-provider').LayoutResponse;
   readonly ownElements: readonly {
+    readonly strength?: number;
     readonly elementId: string;
     readonly currentLocationId: string;
     readonly displayLabel: string;

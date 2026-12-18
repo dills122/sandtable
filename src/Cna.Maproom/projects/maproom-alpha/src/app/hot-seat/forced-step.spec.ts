@@ -2,14 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { JsonValue, ObservationView, OpeningView } from '../v2/types';
 import { forcedStep } from './forced-step';
 
-const prefix = 'land.position.operation-1.first-player.';
-function candidate(stage: string, phase: string, cut: Record<string, JsonValue>, refs = ['one']) {
-  const positionId = prefix + phase;
+function candidate(
+  stage: string,
+  phase: string,
+  cut: Record<string, JsonValue>,
+  refs = ['one'],
+  player = 'first-player',
+  actingElementId = 'seat',
+) {
+  const positionId = 'land.position.operation-1.' + player + '.' + phase;
   const opening: OpeningView = {
     stage,
     audience: 'axis',
     campaignId: 'game',
-    actingElementId: 'seat',
+    actingElementId,
     revision: 1,
     publicActionRefs: refs,
     visibleCut: { campaignId: 'game', positionId, ...cut },
@@ -27,6 +33,39 @@ function candidate(stage: string, phase: string, cut: Record<string, JsonValue>,
   return forcedStep(opening, observation);
 }
 describe('traced singleton eligibility', () => {
+  it('only completes Second reserve for the matching second player and single completion', () => {
+    const complete = { kind: 'complete', elementId: null };
+    const designate = { kind: 'designate', elementId: 'other' };
+    const single = { side: 'Axis', choices: [complete] };
+    const trySecond = (cut: Record<string, JsonValue>, refs = ['one']) =>
+      candidate(
+        'second-reserve',
+        'reserve-designation',
+        cut,
+        refs,
+        'second-player',
+        'land.second-reserve',
+      );
+    expect(trySecond(single)).toBeTruthy();
+    expect(trySecond({ ...single, side: 'Commonwealth' })).toBeNull();
+    expect(trySecond({ ...single, choices: [designate] })).toBeNull();
+    expect(trySecond({ ...single, choices: [designate, complete] })).toBeNull();
+    expect(trySecond(single, ['one', 'two'])).toBeNull();
+    expect(
+      candidate(
+        'second-reserve',
+        'reserve-designation',
+        single,
+        ['one'],
+        'first-player',
+        'land.second-reserve',
+      ),
+    ).toBeNull();
+    expect(
+      candidate('second-reserve', 'reserve-designation', single, ['one'], 'second-player'),
+    ).toBeNull();
+  });
+
   it.each(['stage-entry-reserve', 'reserve-designation'])(
     'accepts only an offered completion for %s',
     (stage) => {

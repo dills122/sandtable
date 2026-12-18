@@ -42,6 +42,36 @@ export interface LayoutResponse {
   readonly tally?: ScenarioTally;
   readonly turnCard?: TurnCard;
 }
+/**
+ * #748 inline v2 observation fields. Bind layout, tally and turnCard separately to the
+ * outer campaignId, audience and observationRevision. layoutHash must match layout.layoutHash.
+ * The Ledge is a ridge hexside. Only ownElements carry optional, nonnegative strength.
+ */
+export interface ScenarioFields extends LayoutResponse {
+  readonly layoutVersion: 1;
+  readonly layoutHash: string;
+  readonly ownElements: ObservationView['ownElements'];
+}
+
+export function ownStrength(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/** Keep the coordinate-free observation usable when optional scenario data is missing or invalid. */
+export function inlineScenario(
+  raw: Record<string, unknown>,
+  observation: ObservationView,
+): LayoutResponse | undefined {
+  if (raw['layoutVersion'] !== 1 || !id(raw['layoutHash'])) return undefined;
+  const layout = validateLayout(raw['layout'], observation);
+  if (!layout || layout.layoutHash !== raw['layoutHash']) return undefined;
+  const facts = validateScenario(
+    { layout, tally: raw['tally'], turnCard: raw['turnCard'] },
+    observation,
+  );
+  return { layout, ...facts };
+}
+
 export interface LayoutProvider {
   load(observation: ObservationView, credential: SeatCredential): Promise<LayoutResponse | null>;
 }
@@ -168,7 +198,7 @@ export function projectLayout(
         return {
           ...m,
           label: holder
-            ? `${m.label} · ${holder === 'axis' ? 'North' : holder === 'commonwealth' ? 'South' : holder}`
+            ? `${m.label} · ${holder === 'axis' ? 'Axis' : holder === 'commonwealth' ? 'Commonwealth' : holder}`
             : m.label,
         };
       }),
@@ -188,6 +218,7 @@ export function projectLayout(
         side: observation.audience,
         label: e.displayLabel,
         formationId: e.parentFormationId,
+        strength: e.strength,
       })),
   };
 }
@@ -212,12 +243,20 @@ function tallyRow(value: unknown): value is TallyRow {
     totals(value['commonwealth'])
   );
 }
+// Do not retain extra Host fields on the live observation.
+function displayRow({ turn, axis, commonwealth }: TallyRow): TallyRow {
+  const side = ({ wellsHeld, cumulativeLosses }: SideTotals) => ({ wellsHeld, cumulativeLosses });
+  return { turn, axis: side(axis), commonwealth: side(commonwealth) };
+}
+
 export function validateScenario(
-  response: LayoutResponse,
+  response: { layout: LayoutEnvelope; tally?: unknown; turnCard?: unknown },
   observation: ObservationView,
 ): Pick<LayoutResponse, 'tally' | 'turnCard'> {
-  const tally: unknown = response.tally;
-  const card: unknown = response.turnCard;
+  const { campaignId, audience, observationRevision } = observation;
+  const binding = { version: 1 as const, campaignId, audience, observationRevision };
+  const tally = response.tally;
+  const card = response.turnCard;
   const turn = observation.position?.gameTurn;
   const visible = new Set(observation.visibleLocations.map((l) => l.locationId));
   const wells = new Set(response.layout.markers.map((m) => m.hexId));
@@ -251,7 +290,15 @@ export function validateScenario(
       )
     ) {
       const typed = tally as unknown as ScenarioTally;
-      validTally = { ...typed, wells: typed.wells.filter((w) => visible.has(w.hexId)) };
+      validTally = {
+        ...binding,
+        wells: typed.wells
+          .filter((w) => visible.has(w.hexId))
+          .map(({ hexId, holder }) => ({ hexId, holder })),
+        current: displayRow(typed.current),
+        history: typed.history.map(displayRow),
+        endSummary: typed.endSummary,
+      };
     }
   }
   if (
@@ -265,7 +312,13 @@ export function validateScenario(
     id(card['initiative']) &&
     id(card['weather'])
   ) {
-    validCard = card as unknown as TurnCard;
+    validCard = {
+      ...binding,
+      turn,
+      totalTurns: 3,
+      initiative: card['initiative'],
+      weather: card['weather'],
+    };
   }
   return { tally: validTally, turnCard: validCard };
 }

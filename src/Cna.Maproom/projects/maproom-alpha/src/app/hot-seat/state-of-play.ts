@@ -7,7 +7,7 @@ export interface StateOfPlay {
   readonly positionId: string | null;
   readonly owner: string;
   readonly element: string | null;
-  readonly locations: readonly { element: string; location: string }[];
+  readonly locations: readonly { element: string; location: string; strength?: number }[];
   readonly deadlineUnixMs: number | null;
 }
 
@@ -75,6 +75,7 @@ export function observedStateOfPlay(observation: ObservationView): StateOfPlay {
     element: null,
     locations: observation.ownElements.map((element) => ({
       element: element.displayLabel,
+      strength: element.strength,
       location: labels.get(element.currentLocationId) ?? element.currentLocationId,
     })),
     deadlineUnixMs: observation.deadline,

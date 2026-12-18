@@ -57,6 +57,11 @@ the screen clears before asking that player to take the device. While waiting, M
 checks read-only discovery every three seconds. Host rejection pauses advancement and
 offers a manual retry. Unsupported openings show a warning.
 
+An optional seat observation `terminal` carries `result`, `axisWells`, `commonwealthWells` and
+`turn`. Maproom clears private facts and credentials and shows the shared Host verdict, even
+when scores tie. **Start new game** returns to setup for another campaign. It leaves the
+existing save intact. The provisional result mapping lives in `v2/terminal-result.ts`.
+
 For the Technical Preview, Maproom automatically submits a traced forced choice only when
 discovery advertises one form and its owner cut contains one matching option. Cycle Finish,
 truck convoy pass, and eligible reserve and movement completions use the ordinary owner
@@ -68,6 +73,11 @@ seat change, or change in expected position or options. The seat sees a completi
 Two fresh connected runs reached the open Turn 2 Reserve checkpoint. Both picked the last
 open form. The first-option run kept the singleton Second reserve confirmation manual.
 Each phase review authorized four individually accepted submissions.
+
+Maproom now also submits that single Second reserve completion in Turn 1, operation
+stage 1 when the second player has one matching owner form, one completion and one
+reference. Any designation alternative still requires a player choice. The connected
+measurements above predate this change.
 
 | Selected option | Accepted submissions | Manual choices | Phase reviews | Seat changes | Find clicks | Total clicks before → after |
 | --------------- | -------------------- | -------------- | ------------- | ------------ | ----------- | --------------------------- |
@@ -130,12 +140,10 @@ deadline when the Host exposes them. If the observation fails without a seat
 authorization error, opening-specific facts remain available and are labelled
 as such. Missing data is never inferred from proposed choices.
 
-The T6 observation is coordinate-free: it includes visible location IDs,
-labels, topology, own-element locations and audience-safe contact summaries,
-but no stable tile coordinates. Maproom retains the display fields for the active seat. A map
-requires an audience-safe layout resource; no decorative or guessed positions
-are substituted. Regular `/hot-seat` uses the unavailable provider and remains
-read-only for geography. No Host route or hidden-state projection is changed.
+On current Hosts, the T6 observation carries visible location IDs and labels without
+coordinates. Maproom retains the read-only panel when inline layout data is absent or
+invalid. It never guesses positions. On the normal `/hot-seat` route, an authorized
+inline layout enables the map. Own strength appears in State of play even without a map.
 
 ### Mock Wells hot-seat (development only)
 
@@ -156,10 +164,12 @@ from last-known information. The decision form remains available alongside the
 map. Selecting an own counter highlights explicitly offered movement, retreat
 or contact-target hexes. Reviewing a hex preserves each alternative's action ref.
 
-#### Contract gaps
+#### Inline observation adapter
 
 The Host follow-up is tracked in [issue #748](https://github.com/dills122/sandtable/issues/748).
-A seat-authorized reader can replace the `LAYOUT_PROVIDER` binding once these facts are available.
+See `projects/maproom-alpha/src/app/hot-seat/layout-provider.ts` for `ScenarioFields` and
+`inlineScenario`. Send `layoutVersion: 1`, `layoutHash`, `layout`, optional `tally` and optional
+`turnCard` alongside the existing observation fields. Each envelope carries its own binding.
 
 - **Layout identity.** Bind `layoutVersion` and `layoutHash` to the observation's
   `campaignId`, `audience` and `observationRevision`. The layout envelope uses
@@ -172,7 +182,7 @@ A seat-authorized reader can replace the `LAYOUT_PROVIDER` binding once these fa
   completed `history[]` and nullable `endSummary` under the same binding.
   Each row contains `turn` and both sides' `wellsHeld` and `cumulativeLosses`.
   Core supplies the derived tally.
-- **Own strength.** The map accepts optional numeric `HexUnit.strength`.
+- **Own strength.** The map and seat panel accept nonnegative finite numbers, including zero.
   The Host still needs to define the source and unit for an optional
   `ownElements[].strength` wire field. An absent value means unknown.
 
