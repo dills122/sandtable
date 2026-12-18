@@ -71,7 +71,9 @@ export class HotSeat {
           ? `Maproom · ${seatLabel(seat)} seat`
           : phase === 'handoff'
             ? 'Maproom · hand-off'
-            : 'Maproom · hot-seat setup';
+            : phase === 'result'
+              ? 'Maproom · game over'
+              : 'Maproom · hot-seat setup';
       // Move focus to the new screen's heading so keyboard and screen-reader users land on it.
       untracked(() =>
         afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector }),

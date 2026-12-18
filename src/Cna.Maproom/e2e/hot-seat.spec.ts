@@ -55,6 +55,13 @@ async function fakeHost(
   wells = false,
   rejectMove = false,
   fullBoard = false,
+  final?: {
+    result: string;
+    axisWells: number;
+    commonwealthWells: number;
+    turn: number;
+    seat: string;
+  },
 ): Promise<Seen[]> {
   const seen: Seen[] = [];
   let axisInitiativeDone = false;
@@ -96,6 +103,15 @@ async function fakeHost(
           contractVersion: 2,
           campaignId,
           audience: body.credential.audience,
+          terminal:
+            axisInitiativeDone && final?.seat === body.credential.audience
+              ? {
+                  result: final.result,
+                  turn: final.turn,
+                  axisWells: final.axisWells,
+                  commonwealthWells: final.commonwealthWells,
+                }
+              : null,
           observationRevision: (axisInitiativeDone ? 'b' : 'a').repeat(64),
           position: {
             gameTurn: 1,
@@ -333,6 +349,51 @@ async function startSession(page: Page, wells = false) {
         : cwCredential,
     );
   await page.getByRole('button', { name: 'Start session' }).click();
+}
+
+for (const final of [
+  { seat: 'axis', result: 'axis', title: 'Axis win', axisWells: 2, commonwealthWells: 1 },
+  {
+    seat: 'commonwealth',
+    result: 'commonwealth',
+    title: 'Commonwealth win',
+    axisWells: 0,
+    commonwealthWells: 2,
+  },
+  { seat: 'axis', result: 'draw', title: 'Draw', axisWells: 1, commonwealthWells: 1 },
+]) {
+  test('shared final score for ' + final.title, async ({ page }, testInfo) => {
+    const seen = await fakeHost(page, false, false, false, { ...final, turn: 3 });
+    await startSession(page);
+    await page.getByRole('button', { name: /I am the Axis player/ }).click();
+    await page.getByRole('radio', { name: 'act-first' }).check();
+    await page.getByRole('button', { name: 'Submit choice' }).click();
+    if (final.seat === 'commonwealth') {
+      await expect(page.getByText('Waiting for Axis: operation stage 1')).toBeVisible();
+      await page.getByRole('button', { name: /hand the device to the Commonwealth/ }).click();
+      await page.getByRole('button', { name: /I am the Commonwealth player/ }).click();
+    }
+    await expect(page.getByRole('heading', { name: final.title })).toBeFocused();
+    await expect(page.getByText(/Game over · Turn 3/)).toBeVisible();
+    await expect(page.locator('dt')).toHaveText(['Axis', 'Commonwealth']);
+    await expect(page.locator('dd')).toHaveText([
+      String(final.axisWells),
+      String(final.commonwealthWells),
+    ]);
+    await expect(page.getByRole('button')).toHaveCount(1);
+    await expect(page.locator('mr-opening-form, mr-seat-map, input')).toHaveCount(0);
+    expect(await page.content()).not.toMatch(
+      /axis-own|commonwealth-own|act-first|Choice accepted|Waiting for/,
+    );
+    expect(seen.filter((r) => r.kind === 'actions')).toHaveLength(1);
+    if (final.result === 'axis') {
+      expect((await axe(page)).violations).toEqual([]);
+      await page.screenshot({ path: testInfo.outputPath('result.png') });
+    }
+    await page.getByRole('button', { name: 'Start new game' }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Start a hot-seat session' })).toBeFocused();
+    await expect(page.getByLabel('Axis seat credential (JSON)')).toHaveValue('');
+  });
 }
 
 test('setup, hand-off and seat screens have no WCAG A/AA violations', async ({ page }) => {

@@ -220,6 +220,28 @@ describe('HotSeatSession', () => {
     expect(session.openings()).toEqual([]);
   });
 
+  it('stops automatic play and polling when the observation ends the game', async () => {
+    vi.useFakeTimers();
+    offer('truck-convoy-pass', 'truck-convoy-movement', 'pass');
+    const terminal = { result: 'Axis win', axisWells: 2, commonwealthWells: 1, turn: 3 } as const;
+    const read = client.queryObservation.bind(client);
+    client.queryObservation = async (credential) => ({ ...(await read(credential)), terminal });
+    await session.configure(cred('axis'), cred('commonwealth'));
+    await session.reveal();
+    expect(session.phase()).toBe('result');
+    expect(session.terminal()).toEqual(terminal);
+    expect(session.observation()).toBeNull();
+    expect(session.seat()).toBeNull();
+    expect(session.campaignId()).toBeNull();
+    expect(session.openings()).toEqual([]);
+    const calls = client.discoveries.length;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(client.discoveries).toHaveLength(calls);
+    expect(client.submitted).toEqual([]);
+    session.reset();
+    expect(session.terminal()).toBeUndefined();
+  });
+
   it('polls only discovery while waiting, then loads a new own opening and stops', async () => {
     vi.useFakeTimers();
     await session.configure(cred('axis'), cred('commonwealth'));

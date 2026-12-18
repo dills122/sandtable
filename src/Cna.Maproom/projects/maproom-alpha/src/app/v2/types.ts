@@ -81,6 +81,7 @@ export class CampaignV2Error extends Error {
 
 /** Read-only outward observation; only display fields consumed by Maproom are retained. */
 export interface ObservationView {
+  readonly terminal?: import('./terminal-result').TerminalResult | 'unavailable';
   readonly campaignId: string;
   readonly audience: Audience;
   readonly observationRevision: string;

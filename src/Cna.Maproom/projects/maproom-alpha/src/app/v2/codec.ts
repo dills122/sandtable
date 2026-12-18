@@ -1,3 +1,4 @@
+import { terminalResult } from './terminal-result';
 import {
   Audience,
   ActionOutcome,
@@ -187,6 +188,7 @@ export function parseObservation(raw: unknown, credential: SeatCredential): Obse
     campaignId,
     audience: seat,
     observationRevision,
+    terminal: terminalResult(o['terminal']),
     position,
     deadline,
     worldAvailable,
