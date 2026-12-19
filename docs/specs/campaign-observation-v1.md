@@ -8,8 +8,8 @@
 
 **Rules target:** `cna-1979.1`
 
-**Predecessors:** Content Pack v1 (archived: `docs/specs/content-pack-v1.md`),
-Campaign World v1 (archived: `docs/specs/campaign-world-v1.md`)
+**Predecessors:** [Content Pack v1](content-pack-v1.md),
+[Campaign World v1](campaign-world-v1.md)
 
 **Research decision:**
 Observation and Fog Boundary Spike (archived: `docs/research/observation-and-fog-boundary-spike.md`)
@@ -23,8 +23,8 @@ presence. It adds strict, non-authoritative canonical readback and preserves the
 hidden-force boundary. The contract, implementation, verification, and independent review are
 complete. `MOV-TASK-006` now consumes this value through a pure dormant candidate deriver without
 changing Observation version, policy, fields, or canonical bytes. See
-Reserve Designation v1 (archived: `docs/specs/reserve-designation-v1.md`) and
-Movement Foundation v1 (archived: `docs/specs/movement-foundation-v1.md`).
+[Reserve Designation v1](reserve-designation-v1.md) and
+[Movement Foundation v1](movement-foundation-v1.md).
 
 `ZOR-TASK-004C` applies the accepted persistent-transcript declassification rule to dormant
 Observation 6 without changing active contract 5. Reacting output publishes registered current

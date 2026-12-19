@@ -234,7 +234,7 @@ candidate before selection. Full source, receipts and Movement-end proof authent
 initial synthetic content-origin labels remain unchanged. C3a/Result2 consumption, repeat,
 public activation and parent017–019 completion remain separate gates.
 
-Task019F0 freezes the private actual-selection executable contract (archived: `docs/specs/combat-actual-selection-v1.md`)
+Task019F0 freezes the private [actual-selection executable contract](../../docs/specs/combat-actual-selection-v1.md)
 for those two original entry histories. Its positive path reaches Force Assignment after defender
 decline; seven fallback variants per owner reach Reserve Release without an attack. Replay requires
 an independently supplied trusted input ledger. Native execution and production actor/clock/store
@@ -265,17 +265,17 @@ The approved high-level path to a playable game is:
 The serial-Maneuver portion of Exercise Harness v1 now provides validated local multi-run regression
 evidence without adding game rules. The implemented Operation-Stage Entry package retains its
 research (archived: `docs/research/operation-stage-entry-spike.md`),
-specification (archived: `docs/specs/operation-stage-entry-v1.md`), and
+[specification](../../docs/specs/operation-stage-entry-v1.md), and
 technical design (archived: `docs/design/operation-stage-entry-v1.md`). Reserve Designation is the latest
 completed player-action vertical before Movement. Its
 research (archived: `docs/research/reserve-designation-spike.md`),
-specification (archived: `docs/specs/reserve-designation-v1.md`), and
+[specification](../../docs/specs/reserve-designation-v1.md), and
 technical design (archived: `docs/design/reserve-designation-v1.md`) define an incremental designation flow
 that stops at Movement. Rules, state, owner projection, legal candidates, command mapping,
 designation/completion events, finite checkpoint validation, replay, and checked harness evidence
 are implemented. The completed engine package is the approved Movement Foundation
 research (archived: `docs/research/movement-foundation-spike.md`),
-specification (archived: `docs/specs/movement-foundation-v1.md`), and
+[specification](../../docs/specs/movement-foundation-v1.md), and
 technical design (archived: `docs/design/movement-foundation-v1.md`). It defines a fog-safe apparent-presence
 gate followed by exact CP/Cohesion state, normalized lab terrain and stacking, repeatable
 non-contact moves, and explicit completion to Breakdown Determination. The plan is owner-approved;

@@ -2145,7 +2145,7 @@ records the integrated evidence and safe next actions.
 Authorized at merged baseline96596dde after S1a/S2 independent set1/pass1 Ready and
 PR158/159 exact-head green CI. Binding coordinator dependency disposition at b86c062
 admits S1a's16 exact actual-entry dependencies and defers S1b's20-file maintenance closure.
-Five primary files only: actual-selection specification (archived: `docs/specs/combat-actual-selection-v1.md`),
+Five primary files only: [actual-selection specification](../specs/combat-actual-selection-v1.md),
 ordered inventory, literal fixture, Python oracle, and this plan; dated administrative
 review/handoff evidence is separate. No existing reader/pin/runtime/host/transport/Snapshot/
 Exercise/UI edit or native consumer is included.

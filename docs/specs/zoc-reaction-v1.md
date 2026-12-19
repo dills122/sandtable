@@ -10,7 +10,7 @@
 
 **Rules target:** `cna-1979.1`
 
-**Predecessor:** Movement Foundation v1 (archived: `docs/specs/movement-foundation-v1.md`)
+**Predecessor:** [Movement Foundation v1](movement-foundation-v1.md)
 
 **Research:** [Contact, Reaction, and ZOC ruling lock](../research/contact-reaction-zoc-source-ruling-lock.md),
 Contact, Reaction, and ZOC spike (archived: `docs/research/contact-reaction-zoc-spike.md`), and

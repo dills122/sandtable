@@ -733,7 +733,7 @@
   },
   "CONTRIBUTING.md": {
     "reason": "Original provenance/engineering guidance; baseline inventory META, not rights clearance",
-    "sha256": "45e56c86dd0d4f8170a818b03d950f0a013e88b15579d27b75e41095fecf4787"
+    "sha256": "baffa2e379912676e31f6a9669f7ee62f5bbfe844375d143e0c6389bee6a15d6"
   },
   "NOTICE": {
     "reason": "Original provenance/engineering guidance; baseline inventory META, not rights clearance",
@@ -749,7 +749,7 @@
   },
   "docs/design/combat-cycle-implementation-plan.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
-    "sha256": "6b2ec7e5ce74e012722f3b8712238ce60e241b6c759b03fdcb65f5894489358b"
+    "sha256": "d1fdbec8dadb82e1364ae500725527989b160f3aea0ae49d09c330e96e7e7ff8"
   },
   "docs/design/combat-cycle-policy-reconciliation.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
@@ -773,11 +773,11 @@
   },
   "docs/research/2026-10-05-first-release-audit.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
-    "sha256": "645a41534edf0fe78608e1e8c81d4ae1d5b1a64e65a22f9aceb6a9130ec0b690"
+    "sha256": "d435019541d918bdf314cb40c49a9069152e1cf7dbc05fa7bb620f70b609af34"
   },
   "docs/research/combat-content-static-schema-spike.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
-    "sha256": "90f56189fafe84882840c1ddbc9ad20db15810de97d07a19561764aa68e63167"
+    "sha256": "855d8506e06e115e8f5490677bc30b8141bed1c93e24a17e67d9bfda0fbd2138"
   },
   "docs/research/combat-cycle-source-inventory.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
@@ -801,7 +801,7 @@
   },
   "docs/research/contact-reaction-zoc-source-ruling-lock.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
-    "sha256": "bd0f253d92273ed3ad652dabda12ef0f2dd88cd656411aafff86b85b0f84bf92"
+    "sha256": "a060126962cf480bcdb19bf230c6f82a59d29eff4175d0efd244a71ed1e6d5c5"
   },
   "docs/research/continual-cycle-identity-and-history-decision.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
@@ -817,7 +817,7 @@
   },
   "docs/research/reserve-release-history-spike.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
-    "sha256": "e94dc28f3358542ee59a446a211b3c619da59f1a8ccd12e5044ccf30fc484b4a"
+    "sha256": "b975f7bbcf4314224a76430a6fb4d648ee1df804a4f14c8e881c382dcc443b8b"
   },
   "docs/research/verify-combat-rng.py": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
@@ -846,6 +846,10 @@
   "docs/specs/campaign-source-creation-v1.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
     "sha256": "d49f3f46728cf66a07d163f6e15ac12381a1fb8f6d81e68a89676ff2a7cf1cc8"
+  },
+  "docs/specs/campaign-world-v1.md": {
+    "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
+    "sha256": "8581b7f4decf1c33ec1217f6246b90f0c866925e105de0c79049ceecc8964c89"
   },
   "docs/specs/combat-actual-moved-assault-v1.schema.json": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
@@ -922,6 +926,10 @@
   "docs/specs/combat-world-settlement-v1.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
     "sha256": "1e6b0e5f02e0c90211a3a9436ae3f849f0828f4f6f7ec4452bb80ebc382fb87f"
+  },
+  "docs/specs/content-pack-v1.md": {
+    "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
+    "sha256": "642f74c6636a335832b6af085959a597bf55d6e8b022c407fb61ae16599d397c"
   },
   "docs/specs/fixtures/combat-actual-assault-v1.json": {
     "reason": "Source or mixed fixture candidate; baseline inventory FIXTURE, not rights clearance",
@@ -1319,6 +1327,18 @@
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
     "sha256": "b692f1e4f4bf38d2cddb7d7c26b9012faed034f532d5f7a18d356c66ac16cb46"
   },
+  "docs/specs/initiative-determination.md": {
+    "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
+    "sha256": "f4c5fbff0b8a12fc27d7dc809114ac02cd00f34330d244a452be7efbe8d92d78"
+  },
+  "docs/specs/legal-actions-v1.md": {
+    "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
+    "sha256": "d2442e2f2e3828f03cbc989dd407b1af751e87cc8867ce39ed90d3d92fb30b6b"
+  },
+  "docs/specs/movement-foundation-v1.md": {
+    "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
+    "sha256": "59ebdac7d6690a664e89d30561c265152bc37185458853d939b00aab986659a8"
+  },
   "docs/specs/test-combat-p01-source-conditions-v1.py": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
     "sha256": "ea94495a48970dfcdf4c40ed5e1df469237bf1c54e6992e93285c936ac650b9f"
@@ -1455,9 +1475,21 @@
     "reason": "Review packet or source-plan candidate; baseline inventory PACKET, not rights clearance",
     "sha256": "10331564e02b93e4d1e7a2df6fc809666478a3a7675b9d50d327dd80acd8b0f6"
   },
+  "docs/work/plans/2026-11-17-graziani-rights-contact.md": {
+    "reason": "Review packet or source-plan candidate; baseline inventory PACKET, not rights clearance",
+    "sha256": "ae4ef7dab5da5ed175f5e69a576cd4a283dd28825414418a8661629daf527d88"
+  },
+  "docs/work/plans/2026-11-17-graziani-rights-independent.md": {
+    "reason": "Review packet or source-plan candidate; baseline inventory PACKET, not rights clearance",
+    "sha256": "b9aeb063390cc08dbe96f074365319a350fb1d138653d73507411870b40dedd5"
+  },
   "docs/work/plans/2026-11-17-graziani-source-material-research-tasks.md": {
     "reason": "Review packet or source-plan candidate; baseline inventory PACKET, not rights clearance",
     "sha256": "c58a301163f8d879f5bb5ba3663dccfaaac42ca85e709a16907ac095c7905654"
+  },
+  "docs/work/plans/2026-11-17-graziani-source-rights-status.md": {
+    "reason": "Review packet or source-plan candidate; baseline inventory PACKET, not rights clearance",
+    "sha256": "393cc792d612bb57c890ad39ef182cc8cdcd196c0d04eba87e0291ad5f630708"
   },
   "docs/work/plans/2026-11-18-campaign-replay-snapshotting-design.md": {
     "reason": "Provenance, rule-note or shape candidate; baseline inventory DOC, not rights clearance",
@@ -1493,7 +1525,7 @@
   },
   "docs/work/plans/2026-11-25-rights-and-provenance-memo.md": {
     "reason": "Original provenance/engineering guidance; baseline inventory META, not rights clearance",
-    "sha256": "12a08424a0b2019a90517f920be2be4a5796645add8597bdd3591fa3a5e41550"
+    "sha256": "4df02c94300b0de4f2dbea22d850f11f2f16d169040d900d19aac5b9e0e73974"
   },
   "docs/work/plans/graziani-arrival-review/manifest.json": {
     "reason": "Review packet or source-plan candidate; baseline inventory PACKET, not rights clearance",

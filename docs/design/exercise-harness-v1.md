@@ -831,9 +831,9 @@ the bounded post-review patch received a separate Ready code-quality verdict.
 Task 015 paired comparison is a separate implemented track and is not a dependency of Reserve
 engine work. The delivered Stage Entry engine track is documented in the
 Operation-Stage Entry research (archived: `docs/research/operation-stage-entry-spike.md`),
-specification (archived: `docs/specs/operation-stage-entry-v1.md`), and
+[specification](../specs/operation-stage-entry-v1.md), and
 technical design (archived: `docs/design/operation-stage-entry-v1.md`), followed by the
-Reserve Designation specification (archived: `docs/specs/reserve-designation-v1.md`) and
+[Reserve Designation specification](../specs/reserve-designation-v1.md) and
 technical design (archived: `docs/design/reserve-designation-v1.md`). The checked Reserve-terminal regression profile and
 the 12-step Reserve Designation profile prove the path through canonical first-side Movement using
 the unchanged harness authority boundary. Movement Foundation Tasks 001-010 now provide the merged

@@ -387,7 +387,7 @@ during projection. Legal Actions v1 adds only mechanic-specific successors; a hu
 Chronicle display belongs to the later Maproom slice.
 
 Implementation and acceptance evidence are tracked in the
-Initiative Determination specification (archived: `docs/specs/initiative-determination.md`) and
+[Initiative Determination specification](../specs/initiative-determination.md) and
 technical design (archived: `docs/design/initiative-determination.md`).
 
 ## Cross-cutting developer instrumentation: Exercise Harness v1
@@ -429,7 +429,7 @@ the independent-review gate recorded in PR evidence. Any side-safe export, model
 persistence index, or parallel/distributed scheduler requires separate authorization and does not
 block the authoritative gameplay dependency graph. The implemented engine work retains the
 Operation-Stage Entry research (archived: `docs/research/operation-stage-entry-spike.md`),
-specification (archived: `docs/specs/operation-stage-entry-v1.md`), and
+[specification](../specs/operation-stage-entry-v1.md), and
 technical design (archived: `docs/design/operation-stage-entry-v1.md`), followed by the implemented
 Reserve Designation package (archived: `docs/design/reserve-designation-v1.md`). Public observation-derived
 non-contact Movement and completion to Breakdown Determination are implemented in `MOV-TASK-008`;
@@ -466,7 +466,7 @@ This track attaches to demonstrated gameplay decisions rather than preceding the
    requires the separate evidence gate below and must not block rules, campaign, or Maproom delivery.
 
 The reviewed research (archived: `docs/research/player-intent-input-and-needle-feasibility.md`),
-specification (archived: `docs/specs/player-intent-composer-v1.md`), and
+[specification](../specs/player-intent-composer-v1.md), and
 technical delivery plan (archived: `docs/design/player-intent-composer-v1.md`) govern this future track. Its
 private drafts and parser are not Core authority, autonomous commander `DecisionProposal` values, or
 an alternate Intelligence submission path.
@@ -477,7 +477,7 @@ an alternate Intelligence submission path.
 
 Content Pack v1 is governed by the
 research packet (archived: `docs/research/content-pack-v1-spike.md`),
-specification (archived: `docs/specs/content-pack-v1.md`), and
+[specification](../specs/content-pack-v1.md), and
 technical design (archived: `docs/design/content-pack-v1.md`). The owner-approved Content Pack v1, original rules
 laboratory, campaign admission, side-safe observation boundary, and Legal Actions v1 are delivered.
 Sprint 2 is complete for the current synthetic path; later mechanics must extend the same boundaries
@@ -520,7 +520,7 @@ initial entity positions through authoritative creation history.
   world state using the matching historical executable and content bytes.
 
 Requirements, contract migration, implementation checkpoints, and acceptance evidence are defined
-in the Campaign World v1 specification (archived: `docs/specs/campaign-world-v1.md`) and
+in the [Campaign World v1 specification](../specs/campaign-world-v1.md) and
 technical design (archived: `docs/design/campaign-world-v1.md`).
 
 ### Task 2.4 - Side-safe observation projection
@@ -563,7 +563,7 @@ no-obligation resolutions for both mandatory Naval Convoy checkpoints and stops 
 
 The source boundary, synthetic no-obligation ruling, and explicit deferrals are defined in the
 turn-preamble action research (archived: `docs/research/turn-preamble-action-boundary-spike.md`). The corrected
-behavioral contract is in the Legal Actions v1 specification (archived: `docs/specs/legal-actions-v1.md`).
+behavioral contract is in the [Legal Actions v1 specification](../specs/legal-actions-v1.md).
 
 ### Sprint 2 demonstration
 
@@ -671,7 +671,7 @@ checked Exercise/Maneuver runs through the ordinary legal-action path, and the f
 
 The implemented boundary is documented in the
 research packet (archived: `docs/research/reserve-designation-spike.md`),
-specification (archived: `docs/specs/reserve-designation-v1.md`), and
+[specification](../specs/reserve-designation-v1.md), and
 technical design (archived: `docs/design/reserve-designation-v1.md`).
 
 ### Sprint 3 demonstration
@@ -693,7 +693,7 @@ Engaged state.
 Sprint 4 is complete for the certified synthetic profile. Its first bounded package has an approved source inventory,
 exact command/event/state contracts, and task-sized implementation plan in the Movement Foundation
 research (archived: `docs/research/movement-foundation-spike.md`),
-specification (archived: `docs/specs/movement-foundation-v1.md`), and
+[specification](../specs/movement-foundation-v1.md), and
 technical design (archived: `docs/design/movement-foundation-v1.md`). The project owner approved the
 apparent-presence visibility ruling, exact CP representation, non-contact boundary, Breakdown
 terminal, and task graph on 2026-08-25. The source/ruling lock, exact amount/table foundation, and
@@ -741,7 +741,7 @@ later Sprint 4/5 slices rather than hidden additions to the first Movement resol
 | 4E — ZOC/Reaction interruption | accepted `CONTACT-001` and approved `ZOR-TASK-002A`-`007B` plan | Adjacency-triggered phasing Movement opens an opponent decision, exact Reaction/decline resolves, and Movement resumes deterministically | `ZOR-TASK-002A`-`006C` implement and activate the Core Rules/Content/Campaign/Observation/action/replay vertical; `007A` checked Runner adoption is implemented; `007B` verification and independent review are complete; Contact/Engaged remain Sprint 5 |
 
 Owner accepted `BRK-DEC-004`–`007` after BRK-RSH-002 (archived: `docs/research/breakdown-adjudication-spike.md`).
-BRK-TASK-001 (archived: `docs/specs/breakdown-adjudication-v1.md`) freezes exact contracts, finite continuations
+[BRK-TASK-001](../specs/breakdown-adjudication-v1.md) freezes exact contracts, finite continuations
 and fixture migration. Task 002 dormant outcomes (archived: `docs/research/breakdown-outcome-rules.md`) are implemented
 with a passing full gate and independent review Ready. Task 003 campaign contracts and certified Truck fixture (archived: `docs/research/breakdown-campaign-contracts.md`)
 are implemented. Task 004 move accounting/replay (archived: `docs/research/breakdown-move-accounting.md`) is implemented. Task 005 stop/check authority (archived: `docs/research/breakdown-stop-adjudication.md`) is implemented. Task 006 activates certified public authority; Task 007 (archived: `docs/research/breakdown-runner-closeout.md`) implements checked successors and strict evidence, with review 5 (archived: `docs/reviews/brk-followup-review-5.md`) accepting the AC-009 transcript follow-up and completing bounded Tasks 006–007.
@@ -1253,7 +1253,7 @@ The evidence and source classifications behind this roadmap are retained in the
 source-material spike (archived: `docs/research/cna-source-material-spike.md`). Each implementation sprint must
 link its tests and adopted rulings back to the governing requirement IDs above. Content Pack v1
 requirements and deferrals are traced in its
-specification (archived: `docs/specs/content-pack-v1.md`) and
+[specification](../specs/content-pack-v1.md) and
 technical design (archived: `docs/design/content-pack-v1.md`).
 The accepted web-play decisions, independent-review reconciliation, and `WEB-017` through
 `WEB-022` consequences are retained in the
@@ -1262,7 +1262,7 @@ web-play shape spike (archived: `docs/research/sandtable-web-play-shape-spike.md
 roadmap evidence gate for `WEB-022`.
 The reviewed Player Intent Composer direction, requirement/acceptance IDs, staged tasks, and parser
 gates are retained in its research (archived: `docs/research/player-intent-input-and-needle-feasibility.md`),
-specification (archived: `docs/specs/player-intent-composer-v1.md`), and
+[specification](../specs/player-intent-composer-v1.md), and
 technical design (archived: `docs/design/player-intent-composer-v1.md`). `INTENT-PARSER-EVAL-001` maps to the
 specification's parser-adoption thresholds and begins only after deterministic Maproom play.
 The accepted `CONTACT-001` rulings are retained in the
@@ -1271,7 +1271,7 @@ The accepted `CONTACT-001` rulings are retained in the
 [ZOC/Reaction specification](../specs/zoc-reaction-v1.md) and
 [technical design](../design/zoc-reaction-v1.md); the package is implemented and verified through
 `007B`. Next is the Breakdown decision packet (archived: `docs/research/breakdown-adjudication-spike.md`) and
-governing specification (archived: `docs/specs/breakdown-adjudication-v1.md`): decisions accepted and Task 001
+[governing specification](../specs/breakdown-adjudication-v1.md): decisions accepted and Task 001
 contract freeze complete; Task 002 dormant outcome rules implemented with a passing full gate, independent review
 Ready. Tasks 003–005 dormant campaign contracts, certified Truck fixture, shared move accounting/replay,
 stop/check authority and exact RNG replay are implemented. Task 006 public activation (archived: `docs/research/breakdown-public-activation.md`)
@@ -1288,7 +1288,7 @@ publication completed in PR157. This does not close parent017–019;
 C3a/Result2 consumption, later-II/consumed lineage, repeat and public activation remain open.
 
 
-Task019F0 freezes the private actual-selection executable contract (archived: `docs/specs/combat-actual-selection-v1.md`)
+Task019F0 freezes the private [actual-selection executable contract](../specs/combat-actual-selection-v1.md)
 for both actual opening owners: defender decline followed by Force Assignment without completion,
 and seven no-attack Reserve Release fallbacks per owner. Replay requires a separately trusted
 input ledger; event bytes do not authenticate production actors, clocks or stores.

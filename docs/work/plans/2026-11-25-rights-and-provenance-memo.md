@@ -17,7 +17,7 @@ It does not decide which option to pursue. The owner's 2026-11-25 decision is th
 ## 2. Current stated position
 
 - VERIFIED: `LICENSE` is Apache-2.0 and the README section "Material not licensed under Apache-2.0" states a provisional, conservative position: Apache-2.0 covers original code and original engineering writing; it does **not** cover material that reproduces or closely restates the published game's charts, tables, rosters, scenario setups or map, nor related research notes. The README says rights-holder review has not been completed, that no license is granted to view, copy, redistribute or reuse that material, and that public visibility in the repository does not change this. The README itself calls this "not legal advice".
-- DOC: The project's own rights notes say ownership chain is unverified and that no inquiry has been confirmed sent (source rights status (archived: `docs/work/plans/2026-11-17-graziani-source-rights-status.md`), contact status (archived: `docs/work/plans/2026-11-17-graziani-rights-contact.md`)). A draft permission inquiry exists and is explicitly "not sent".
+- DOC: The project's own rights notes say ownership chain is unverified and that no inquiry has been confirmed sent ([source rights status](2026-11-17-graziani-source-rights-status.md), [contact status](2026-11-17-graziani-rights-contact.md)). A draft permission inquiry exists and is explicitly "not sent".
 - DOC: The repository has no scans, page images, box art, logos, counter art, fonts or VASSAL files in the current tree or in any ref in history (IP audit section 3, section 4.1, section 7).
 
 ## 3. Inventory of source-derived material

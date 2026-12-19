@@ -12,7 +12,7 @@ post-adoption paired lowest-cost controller instrument is implemented and verifi
 
 **Rules target:** `cna-1979.1`
 
-**Predecessors:** Legal Actions v1 (archived: `docs/specs/legal-actions-v1.md`),
+**Predecessors:** [Legal Actions v1](legal-actions-v1.md),
 [Weather Determination v1](weather-determination-v1.md)
 
 **Technical design:** [Exercise Harness v1](../design/exercise-harness-v1.md)
@@ -23,9 +23,9 @@ persistence/index, or parallel/distributed work requires separate authorization 
 gameplay-engine work
 
 **Delivered engine track:** Operation-Stage Entry research (archived: `docs/research/operation-stage-entry-spike.md`),
-specification (archived: `docs/specs/operation-stage-entry-v1.md`), and
+[specification](operation-stage-entry-v1.md), and
 technical design (archived: `docs/design/operation-stage-entry-v1.md`), followed by the
-Reserve Designation specification (archived: `docs/specs/reserve-designation-v1.md`) and
+[Reserve Designation specification](reserve-designation-v1.md) and
 technical design (archived: `docs/design/reserve-designation-v1.md`). Movement Foundation Tasks 001-008 provide
 the merged authoritative non-contact Movement vertical. Merged `MOV-TASK-009` adopts that public
 vertical into checked Exercise/Maneuver evidence without changing Core semantics or existing
