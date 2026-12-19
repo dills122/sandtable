@@ -71,9 +71,14 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             runners: new() { ["north-rifle-02"] = "c06-r07", ["south-rifle-03"] = "c10-r07" });
 
     [Fact]
-    public Task WellsV2CommonwealthHolderPlaysToADraw() =>
+    public Task WellsV2CommonwealthDrawThroughTurnThreeStageTwoDeclaration() => WellsCommonwealthDraw(TerminalLeg.Prefix);
+
+    [Fact]
+    public Task WellsV2CommonwealthHolderPlaysToADraw() => WellsCommonwealthDraw(TerminalLeg.Result);
+
+    private static Task WellsCommonwealthDraw(TerminalLeg leg) =>
         DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("Draw", 1, 1, 3), TerminalAudit.StageThree,
-            runners: new() { ["north-rifle-02"] = "c06-r07", ["south-rifle-03"] = "c10-r07" });
+            runners: new() { ["north-rifle-02"] = "c06-r07", ["south-rifle-03"] = "c10-r07" }, leg: leg);
 
     // The contact lab is the slowest journey on hosted runners. Its two result rows walk to the
     // result with the shared setup loop, and one row carries the Turn 3 Combat block.
@@ -82,8 +87,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         DriveToTerminal(100, CampaignActionAudience.Axis, new("CommonwealthWin", 0, 1, 3), TerminalAudit.ResultOnly, contactLab: true);
 
     [Fact]
-    public Task ContactLabCommonwealthHolderPlaysToTheFinalResult() =>
-        DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("CommonwealthWin", 0, 1, 3), TerminalAudit.ResultOnly, contactLab: true);
+    public Task ContactLabCommonwealthResultThroughTurnThreeStageTwoDeclaration() => ContactLabCommonwealthResult(TerminalLeg.Prefix);
+
+    [Fact]
+    public Task ContactLabCommonwealthHolderPlaysToTheFinalResult() => ContactLabCommonwealthResult(TerminalLeg.Result);
+
+    private static Task ContactLabCommonwealthResult(TerminalLeg leg) =>
+        DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("CommonwealthWin", 0, 1, 3), TerminalAudit.ResultOnly, contactLab: true, leg: leg);
 
     [Fact]
     public Task ContactLabAxisHolderFightsInTurnThreeStageTwo() =>
@@ -92,10 +102,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     private static Task DriveToTerminal(ulong seed, CampaignActionAudience holder, CampaignHostTerminal expected,
         TerminalAudit audit, bool contactLab = false, Dictionary<string, string>? runners = null,
-        LaterContactBlock? combat = null, bool auditPrefixTail = false) =>
+        LaterContactBlock? combat = null, bool auditPrefixTail = false, TerminalLeg leg = TerminalLeg.Whole) =>
         RunSuccessorFirstMovementHttp(1, seed, !contactLab, false, !contactLab, completeFirstSide: true,
             completeStageTwoPreamble: true, laterStages: new(contactLab, holder, Audit: LaterAudit.FromStageTwo,
-                Terminal: new(expected, audit, runners ?? [], combat, auditPrefixTail)));
+                Terminal: new(expected, audit, runners ?? [], combat, auditPrefixTail)), leg: leg);
 
     // FromEntry audits Turn 3 Stage 1 and FromStageTwo audits the rest of Turn 3. Both first
     // repeat the earlier HTTP prefix, which the ThroughEntry and FromEntry rows already audit.
