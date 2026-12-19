@@ -4,6 +4,19 @@ using Cna.Core.Rules;
 
 namespace Cna.Core.Campaigns;
 
+// The typed choice of one Reaction option (#726 L2). A move names its frozen opportunity and
+// source-legal destination; a close names its kind and, for a completion, the active participant.
+internal abstract record CampaignNativeReactionChoice
+{
+    private CampaignNativeReactionChoice() { }
+
+    internal sealed record Move(CampaignFrozenReactionOpportunity Opportunity, ObservedReactionMoveOption Option)
+        : CampaignNativeReactionChoice;
+
+    internal sealed record Close(CampaignNativeReactionCloseKind Kind, CampaignReactionOpportunityId? OpportunityId)
+        : CampaignNativeReactionChoice;
+}
+
 // The caller supplies the current turn and weather derived from accepted history. No legacy
 // snapshot or initial setup cursor participates in this cut.
 internal sealed record CampaignNativeReactionCut(string CampaignId, long Version, string PriorEventHash,

@@ -60,6 +60,15 @@ bindings. Runtime successor proofs match the predecessor's owning key, without c
 command or receipt serialization. Legacy first-side storage and pending types remain separate
 follow-on work.
 
+A `DecisionCut` (`Cna.Core/Legality`, issue #726, slice L2) is the one legality predicate of a
+decision at one head: its executable options are what is advertised, and `Admit` is the only way to
+obtain the `AdmittedOption` a player-decision event factory takes, so a factory has no parameter
+through which an unoffered choice can arrive. A source-legal option the engine does not implement
+stays in the cut with `RuleNotImplemented` support and is neither advertised nor admitted. Native
+Reaction is the first migrated kind: `CampaignNativeReactionDecisionCut` serves the query, the
+submission and replay of the V59 move and V60 close, with unchanged action ids, option order and
+event bytes.
+
 ## Proposed multi-server campaign hosting
 
 The [architecture record](docs/design/durable-orleans-campaign-hosting.md) and

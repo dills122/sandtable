@@ -16,7 +16,7 @@ public sealed class CampaignNativeReactionEventTests
         var (trigger, world, context, rulesetHash, weather) = Fixture();
         var window = trigger.ReactionWindow!;
         var opportunity = Assert.Single(window.FrozenOpportunities);
-        var (move, result) = CampaignNativeReactionMoveV59.Create(trigger, world, context,
+        var (move, result) = NativeReactionTestEvents.Move(trigger, world, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, opportunity.OpportunityId, "south");
         var bytes = CampaignCurrentEventSerializer.Serialize(move);
         Assert.Equal(move, CampaignCurrentEventSerializer.Deserialize(bytes));
@@ -31,7 +31,7 @@ public sealed class CampaignNativeReactionEventTests
         Assert.Equal(before.OperationalState.LedgerOperationStage, after.OperationalState.LedgerOperationStage);
         Assert.Equal(before.OperationalState.CapabilityPointsExpended + move.Cost.TotalCost,
             after.OperationalState.CapabilityPointsExpended);
-        var close = CampaignNativeReactionClosedV60.Create(move, result, context,
+        var close = NativeReactionTestEvents.Close(move, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId,
             CampaignNativeReactionCloseKind.ParticipantCompleted, opportunity.OpportunityId);
         Assert.Equal(60, close.ContractVersion);
@@ -60,7 +60,7 @@ public sealed class CampaignNativeReactionEventTests
             .Replay(trigger, world, context, weather.GameTurn, rulesetHash, weather));
         Assert.Throws<InvalidOperationException>(() => (close with { ResumePositionId = "wrong-position" })
             .Replay(move, result, context, weather.GameTurn, rulesetHash, weather));
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(close, result, context,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Move(close, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, opportunity.OpportunityId, "south-west"));
     }
 
@@ -69,12 +69,12 @@ public sealed class CampaignNativeReactionEventTests
     {
         var (trigger, world, context, rulesetHash, weather) = Fixture();
         var window = trigger.ReactionWindow!;
-        var close = CampaignNativeReactionClosedV60.Create(trigger, world, context,
+        var close = NativeReactionTestEvents.Close(trigger, world, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, CampaignNativeReactionCloseKind.PlayerDecline);
         Assert.Null(close.WindowAfter);
         Assert.Equal(close.PriorWorldHash, close.ResultWorldHash);
         Assert.Same(world, close.Replay(trigger, world, context, weather.GameTurn, rulesetHash, weather));
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionClosedV60.Create(trigger, world, context,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Close(trigger, world, context,
             weather.GameTurn, rulesetHash, weather, new(CampaignBreakdownCodec.EmptyHash), CampaignNativeReactionCloseKind.PlayerDecline));
     }
 
@@ -92,7 +92,7 @@ public sealed class CampaignNativeReactionEventTests
         var (trigger, world, context, rulesetHash, weather) = Fixture(turn, stage, role);
         var window = trigger.ReactionWindow!;
         var opportunity = Assert.Single(window.FrozenOpportunities);
-        var (move, result) = CampaignNativeReactionMoveV59.Create(trigger, world, context,
+        var (move, result) = NativeReactionTestEvents.Move(trigger, world, context,
             turn, rulesetHash, weather, window.WindowId, opportunity.OpportunityId, "south");
         var reactor = result.Elements.Single(x => x.ElementId == move.ElementId).OperationalState;
         Assert.Equal(turn, reactor.LedgerGameTurn);
@@ -100,7 +100,7 @@ public sealed class CampaignNativeReactionEventTests
         Assert.Equal(move.Cost.TotalCost, reactor.CapabilityPointsExpended);
         Assert.Equal(world.Elements.Where(x => x.ElementId != move.ElementId),
             result.Elements.Where(x => x.ElementId != move.ElementId));
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(trigger, world, context,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Move(trigger, world, context,
             turn, rulesetHash, weather, window.WindowId, opportunity.OpportunityId, "west"));
         Assert.Throws<InvalidOperationException>(() => (move with { ResultWorldHash = CampaignBreakdownCodec.EmptyHash })
             .Replay(trigger, world, context, turn, rulesetHash, weather));
@@ -121,11 +121,11 @@ public sealed class CampaignNativeReactionEventTests
                     x.OperationalState.VehicleBreakdownState, x.OperationalState.MovementEnded), x.Components)),
             world.Representations, world.BrokenVehicleLots);
         trigger = trigger with { ResultWorldHash = CampaignNativeCombatPaidWorldV22.Hash(exhausted) };
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(trigger, exhausted, context,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Move(trigger, exhausted, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, opportunity.OpportunityId, "south"));
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionClosedV60.Create(trigger, exhausted, context,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Close(trigger, exhausted, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, CampaignNativeReactionCloseKind.PlayerDecline));
-        var close = CampaignNativeReactionClosedV60.Create(trigger, exhausted, context,
+        var close = NativeReactionTestEvents.Close(trigger, exhausted, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, CampaignNativeReactionCloseKind.NoEligibleReactor);
         Assert.Null(close.WindowAfter);
         Assert.Equal(close.PriorWorldHash, close.ResultWorldHash);
@@ -137,7 +137,7 @@ public sealed class CampaignNativeReactionEventTests
         var (trigger, _, context, rulesetHash, weather) = Fixture(1, 3);
         var (_, wrongScope, _, _, _) = Fixture(1, 2);
         trigger = trigger with { ResultWorldHash = CampaignNativeCombatPaidWorldV22.Hash(wrongScope) };
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionClosedV60.Create(trigger, wrongScope,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Close(trigger, wrongScope,
             context, weather.GameTurn, rulesetHash, weather, trigger.ReactionWindow!.WindowId,
             CampaignNativeReactionCloseKind.PlayerDecline));
     }
@@ -146,7 +146,7 @@ public sealed class CampaignNativeReactionEventTests
     public void NoWindowCannotCreateAReactionEvent()
     {
         var (trigger, world, context, rulesetHash, weather) = Fixture();
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionClosedV60.Create(
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Close(
             trigger with { ReactionWindow = null }, world, context, weather.GameTurn, rulesetHash, weather,
             trigger.ReactionWindow!.WindowId, CampaignNativeReactionCloseKind.PlayerDecline));
     }
@@ -176,6 +176,70 @@ public sealed class CampaignNativeReactionEventTests
     }
 
     [Fact]
+    public void DecisionCutAdmitsExactlyItsAdvertisedOptions()
+    {
+        // #726 L2: the offer and the admission read one option list, and only admission mints the
+        // option the V59/V60 factories take.
+        var (trigger, world, context, rulesetHash, weather) = MultiParticipantFixture();
+        var window = trigger.ReactionWindow!;
+        var b = window.FrozenOpportunities.Single(x => x.ReactingRepresentation.BoundElementIds.Single() == "commonwealth-reactor-b");
+        var (move, result) = NativeReactionTestEvents.Move(trigger, world, context,
+            weather.GameTurn, rulesetHash, weather, window.WindowId, b.OpportunityId, "reactor-b-end");
+        foreach (var (predecessor, predecessorWorld) in new (object, CampaignWorldSnapshotV6)[] { (trigger, world), (move, result) })
+        {
+            var cut = CampaignNativeReactionCut.Bind(predecessor, predecessorWorld, context, weather.GameTurn,
+                rulesetHash, weather, window.WindowId);
+            var owner = CampaignNativeReactionDecisionCut.Bind(cut, CampaignActionAudience.Commonwealth);
+            var system = CampaignNativeReactionDecisionCut.Bind(cut, CampaignActionAudience.System);
+            Assert.Empty(CampaignNativeReactionDecisionCut.Bind(cut, CampaignActionAudience.Axis).Options);
+            foreach (var decision in new[] { owner, system })
+            {
+                Assert.Equal(Cna.Core.Legality.DecisionKind.Reaction, decision.Kind);
+                Assert.Equal(cut.Version, decision.AuthorityVersion);
+                Assert.NotEmpty(decision.AdvertisedActionIds);
+                Assert.Equal(decision.Candidates.Select(x => x.ActionId), decision.AdvertisedActionIds);
+                Assert.Equal(CampaignNativeReactionActions.Derive(cut, decision.Audience), decision.Candidates);
+                foreach (var actionId in decision.AdvertisedActionIds)
+                {
+                    var admission = decision.Admit(actionId);
+                    Assert.Equal(Cna.Core.Legality.AdmissionOutcome.Admitted, admission.Outcome);
+                    Assert.Same(decision, admission.Option!.Cut);
+                    Assert.Equal(actionId, admission.Option.ActionId);
+                }
+                var forged = decision.Admit("sha256:" + new string('0', 64));
+                Assert.Equal(Cna.Core.Legality.AdmissionOutcome.NotOffered, forged.Outcome);
+                Assert.Null(forged.Option);
+            }
+            // Neither audience's cut admits the other's options.
+            Assert.All(system.AdvertisedActionIds, id =>
+                Assert.Equal(Cna.Core.Legality.AdmissionOutcome.NotOffered, owner.Admit(id).Outcome));
+            Assert.All(owner.AdvertisedActionIds, id =>
+                Assert.Equal(Cna.Core.Legality.AdmissionOutcome.NotOffered, system.Admit(id).Outcome));
+        }
+
+        // The active participant's move back would open another window (#716): the option exists in the
+        // cut with explicit support, is not advertised and is not admitted.
+        var active = CampaignNativeReactionDecisionCut.Bind(CampaignNativeReactionCut.Bind(move, result, context,
+            weather.GameTurn, rulesetHash, weather, window.WindowId), CampaignActionAudience.Commonwealth);
+        var unsupported = Assert.Single(active.Options, x => x.Support == Cna.Core.Legality.OptionSupport.RuleNotImplemented);
+        Assert.IsType<CampaignNativeReactionChoice.Move>(unsupported.Choice);
+        Assert.DoesNotContain(unsupported.ActionId, active.AdvertisedActionIds);
+        var refused = active.Admit(unsupported.ActionId);
+        Assert.Equal(Cna.Core.Legality.AdmissionOutcome.RuleNotImplemented, refused.Outcome);
+        Assert.Null(refused.Option);
+
+        // A factory refuses an admitted option of the other shape.
+        var complete = active.Admit(Assert.Single(active.AdvertisedActionIds)).Option!;
+        Assert.IsType<CampaignNativeReactionChoice.Close>(complete.Choice);
+        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(complete));
+        var first = CampaignNativeReactionDecisionCut.Bind(CampaignNativeReactionCut.Bind(trigger, world, context,
+            weather.GameTurn, rulesetHash, weather, window.WindowId), CampaignActionAudience.Commonwealth);
+        var moveOption = first.Admit(first.Options.First(x => x.Choice is CampaignNativeReactionChoice.Move
+            && x.Support == Cna.Core.Legality.OptionSupport.Executable).ActionId).Option!;
+        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionClosedV60.Create(moveOption));
+    }
+
+    [Fact]
     public void CompletingParticipantKeepsOtherOpportunityAndRejectsReopening()
     {
         var (trigger, world, context, rulesetHash, weather) = MultiParticipantFixture();
@@ -183,32 +247,32 @@ public sealed class CampaignNativeReactionEventTests
         Assert.Equal(2, window.FrozenOpportunities.Count);
         var b = window.FrozenOpportunities.Single(x => x.ReactingRepresentation.BoundElementIds.Single() == "commonwealth-reactor-b");
         var a = window.FrozenOpportunities.Single(x => x != b);
-        var (move, result) = CampaignNativeReactionMoveV59.Create(trigger, world, context,
+        var (move, result) = NativeReactionTestEvents.Move(trigger, world, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, b.OpportunityId, "reactor-b-end");
-        Assert.Throws<CampaignRuleNotImplementedException>(() => CampaignNativeReactionMoveV59.Create(move, result, context,
+        Assert.Throws<CampaignRuleNotImplementedException>(() => NativeReactionTestEvents.Move(move, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, b.OpportunityId, "reactor-b-start"));
         var cut = CampaignNativeReactionCut.Bind(move, result, context, weather.GameTurn,
             rulesetHash, weather, window.WindowId);
         var offers = CampaignNativeReactionActions.Derive(cut, CampaignActionAudience.Commonwealth);
         var complete = Assert.IsType<CompleteReactionParticipantAction>(Assert.Single(offers));
         Assert.Equal(b.OpportunityId.Value, complete.OpportunityId);
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(move, result, context,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Move(move, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, a.OpportunityId, "reactor-a-end"));
-        var close = CampaignNativeReactionClosedV60.Create(move, result, context,
+        var close = NativeReactionTestEvents.Close(move, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, CampaignNativeReactionCloseKind.ParticipantCompleted, b.OpportunityId);
         Assert.NotNull(close.WindowAfter);
         Assert.Null(close.WindowAfter.ActiveOpportunityId);
         Assert.Equal(b.OpportunityId, Assert.Single(close.WindowAfter.ResolvedOpportunityIds));
         Assert.Equal(close, CampaignCurrentEventSerializer.Deserialize(close.SerializeCanonical()));
-        Assert.Throws<InvalidOperationException>(() => CampaignNativeReactionMoveV59.Create(close, result, context,
+        Assert.Throws<InvalidOperationException>(() => NativeReactionTestEvents.Move(close, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, b.OpportunityId, "reactor-b-start"));
-        var decline = CampaignNativeReactionClosedV60.Create(close, result, context,
+        var decline = NativeReactionTestEvents.Close(close, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, CampaignNativeReactionCloseKind.PlayerDecline);
         Assert.Null(decline.WindowAfter);
         Assert.Same(result, decline.Replay(close, result, context, weather.GameTurn, rulesetHash, weather));
-        var (next, nextWorld) = CampaignNativeReactionMoveV59.Create(close, result, context,
+        var (next, nextWorld) = NativeReactionTestEvents.Move(close, result, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, a.OpportunityId, "reactor-a-end");
-        var last = CampaignNativeReactionClosedV60.Create(next, nextWorld, context,
+        var last = NativeReactionTestEvents.Close(next, nextWorld, context,
             weather.GameTurn, rulesetHash, weather, window.WindowId, CampaignNativeReactionCloseKind.ParticipantCompleted, a.OpportunityId);
         Assert.Null(last.WindowAfter);
     }
