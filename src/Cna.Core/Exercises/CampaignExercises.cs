@@ -8204,7 +8204,7 @@ public static partial class CampaignExercises
 
     internal static ExerciseStepResult SubmitNativeCycleControl(
         ExerciseSession session, CampaignActionAudience audience,
-        CampaignNativeCycleControlChoiceV28 choice, string actionId)
+        CampaignNativeCycleControlChoiceV28 choice, string actionId, bool retained = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         try
@@ -8222,7 +8222,7 @@ public static partial class CampaignExercises
             try
             {
                 control = CampaignNativeCycleControlV28.Create(release,
-                    session.Context, session.CurrentContacts, choice, session.CurrentHistory);
+                    session.Context, session.CurrentContacts, choice, session.CurrentHistory, retained);
             }
             catch (CampaignRuleNotImplementedException)
             {

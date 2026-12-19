@@ -30,7 +30,7 @@ internal record CampaignNativeCycleControlV28(
         CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context,
         CampaignContactJournal contacts,
-        CampaignNativeCycleControlChoiceV28 choice, IReadOnlyList<object>? history = null)
+        CampaignNativeCycleControlChoiceV28 choice, IReadOnlyList<object>? history = null, bool retained = false)
     {
         ArgumentNullException.ThrowIfNull(release);
         ArgumentNullException.ThrowIfNull(context);
@@ -48,7 +48,7 @@ internal record CampaignNativeCycleControlV28(
         string? witnessActionId = null;
         if (choice == CampaignNativeCycleControlChoiceV28.Repeat)
         {
-            if (!SupportsRepeatRole(release, history))
+            if (!SupportsRepeatRole(release, history) && !(retained && AcceptedRepeatRoleBeforeNarrowing(release, history)))
                 throw new CampaignRuleNotImplementedException(
                     "This occurrence does not support Repeat.");
             var witness = RepeatWitness(release, context, contacts)
@@ -83,13 +83,22 @@ internal record CampaignNativeCycleControlV28(
             next.PositionId, witnessActionId);
     }
 
-    // The one answer to "can this occurrence continue after Repeat": the offer, the submission and
-    // replay all read it. A turn entered by rollover continues either role in any stage. The initial
+    // The one answer to "can this occurrence continue after Repeat": the offer and every new
+    // submission read it. A turn entered by rollover continues either role in any stage. The initial
     // turn has a repeated cycle only for Stage 1's first acting side (#779).
     internal static bool SupportsRepeatRole(CampaignNativeReserveReleaseStateV27 release, IReadOnlyList<object>? history) =>
         release.Position is { ActorRole: LandActorRole.FirstActingSide or LandActorRole.SecondActingSide, OperationStage: 1 or 2 or 3 }
         && (history?.OfType<CampaignNativeEndOfTurnV55>().LastOrDefault()?.NextGameTurn == release.Position.GameTurn
             || release.Position is { ActorRole: LandActorRole.FirstActingSide, OperationStage: 1 });
+
+    // Replay and import only (#789). Before #784 narrowed SupportsRepeatRole, a Repeat was accepted
+    // for every first acting side, including the initial turn's Stages 2 and 3. Such a retained,
+    // accepted event must still replay byte for byte; it is never offered or accepted anew. This is
+    // exactly the predicate that accepted it, so replay admits nothing that was not once accepted.
+    internal static bool AcceptedRepeatRoleBeforeNarrowing(CampaignNativeReserveReleaseStateV27 release, IReadOnlyList<object>? history) =>
+        release.Position.ActorRole == LandActorRole.FirstActingSide
+        || release.Position is { ActorRole: LandActorRole.SecondActingSide, OperationStage: 1 or 2 or 3 }
+            && history?.OfType<CampaignNativeEndOfTurnV55>().LastOrDefault()?.NextGameTurn == release.Position.GameTurn;
 
     internal static MoveElementAction? RepeatWitness(CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context, CampaignContactJournal contacts) =>
@@ -108,7 +117,7 @@ internal record CampaignNativeCycleControlV28(
                 timeout.ConfigurationHash, timeout.OpenedAtUnixMilliseconds,
                 timeout.DeadlineUnixMilliseconds, timeout.HighWaterUnixMilliseconds,
                 timeout.CancelledAtUnixMilliseconds, timeout.Reason)
-            : Create(release, context, contacts, parsed.Choice, history);
+            : Create(release, context, contacts, parsed.Choice, history, retained: true);
         if (!canonicalEvent.Span.SequenceEqual(expected.SerializeCanonical()))
             throw new InvalidCampaignHistoryException(
                 "Cycle control differs from completed Reserve Release authority.");
