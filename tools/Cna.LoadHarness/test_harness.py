@@ -637,6 +637,11 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual((outputs[0] / 'campaigns/0.jsonl').read_bytes(),
                              (outputs[1] / 'campaigns/0.jsonl').read_bytes())
 
+    def test_record_legality_fixture_help(self):
+        help_text = subprocess.check_output(['dotnet', str(DLL), '--help'], text=True, timeout=60)
+        usage = next(line for line in help_text.splitlines() if '--record-legality-fixture' in line)
+        self.assertIn('game-end', usage)
+
     def test_record_legality_fixture(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = pathlib.Path(tmp) / 'walk.json.gz'

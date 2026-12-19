@@ -22,7 +22,7 @@ namespace Cna.LoadHarness;
 internal static class LegalityFixtureRecorder
 {
     internal const string Usage = "--record-legality-fixture <wells-v2|contact> <seed> "
-        + "<stage2|turn2-reserve|turn2-movement-complete|turn2-first-side-complete|turn2-stage2-preamble-complete|turn2-complete|frontier> "
+        + "<stage2|turn2-reserve|turn2-movement-complete|turn2-first-side-complete|turn2-stage2-preamble-complete|turn2-complete|game-end|frontier> "
         + "<random|advance> <max-steps> <output.json.gz>";
 
     private static readonly string[] MovementStages = ["movement", "second-movement", "stage-entry-movement", "repeat-movement"];
@@ -69,12 +69,17 @@ internal static class LegalityFixtureRecorder
             }
             if (offers.Count == 0)
             {
-                // Neither seat is offered anything and no boundary was declared. The history so far is
-                // still written, so the stuck head can be examined.
-                var stuck = await driver.LiveSessionAsync(id);
-                var where = CampaignHostObservation.Query(stuck, CampaignActionAudience.Axis).Position;
+                var session = await driver.LiveSessionAsync(id);
+                if (CampaignHostAdapter.QueryTerminal(session) is not null)
+                {
+                    status = "game-end";
+                    break;
+                }
+
+                // Preserve the history and diagnostics for a genuinely stuck head.
+                var where = CampaignHostObservation.Query(session, CampaignActionAudience.Axis).Position;
                 Console.WriteLine($"{id}: no owner opening is advertised at game turn {where?.GameTurn} {where?.PositionId}; "
-                    + $"catalog: {CampaignOpenSeatCatalog.CandidatesFor(stuck).ExceptionReason ?? "no reason"}.");
+                    + $"catalog: {CampaignOpenSeatCatalog.CandidatesFor(session).ExceptionReason ?? "no reason"}.");
                 status = "no-opening-advertised";
                 break;
             }

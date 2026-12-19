@@ -34,7 +34,7 @@ namespace Cna.Core.Tests.Legality;
 // New decision sites are covered by recording a fixture that reaches them:
 //   dotnet build tools/Cna.LoadHarness/Cna.LoadHarness.csproj -c Release -m:1
 //   dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll --record-legality-fixture \
-//     wells-v2 66 turn2-complete advance 700 tests/Cna.Core.Tests/Legality/Fixtures/legality-walk-<key>.json.gz
+//     wells-v2 66 game-end advance 700 tests/Cna.Core.Tests/Legality/Fixtures/legality-walk-<key>.json.gz
 // and adding <key> as an InlineData row below.
 public sealed class OfferedEqualsAcceptedTests(ITestOutputHelper output)
 {
@@ -66,7 +66,7 @@ public sealed class OfferedEqualsAcceptedTests(ITestOutputHelper output)
         public override string ToString() => $"[{Kind}] row {Row} at {Position}: {Audience} {Stage}/{Element}: {Detail}";
     }
 
-    private sealed record Fixture(string SetupId, ulong Seed, string CampaignId, bool IsCompleteWalk, string?[][] Rows);
+    private sealed record Fixture(string SetupId, ulong Seed, string CampaignId, string? Status, string?[][] Rows);
 
     private sealed record Advertised(CampaignActionAudience Audience, OwnerDecisionRow Row, string Element, OwnerDecisionDraft Draft);
 
@@ -125,12 +125,14 @@ public sealed class OfferedEqualsAcceptedTests(ITestOutputHelper output)
         // step, so the final head must offer a decision to a seat, have a System step to run, or carry
         // the scenario's explicit terminal result.
         // (The #713 prefixes are cuts taken mid-continuation, so their tails are not decision heads.)
-        if (fixture.IsCompleteWalk)
+        var terminal = CampaignHostAdapter.QueryTerminal(session);
+        if (fixture.Status is not null)
         {
+            Assert.Equal(fixture.Status == "game-end", terminal is not null);
             var position = CampaignExercises.QueryCheckpoint(session).PositionId;
             var system = CampaignHostAdapter.QuerySystem(session);
             if (Discover(session, fixture.Rows.Length, position, findings).Count == 0
-                && CampaignHostAdapter.QueryTerminal(session) is null
+                && terminal is null
                 && CampaignHostAdapter.TryCompleteStageEntrySystemStep(session) is null
                 && !(system.IsSuccessful && system.ActionSet is { Candidates.Count: > 0 }))
                 findings.Add(new("dead-end-after-accepted-decision", fixture.Rows.Length, position, "-",
@@ -138,7 +140,7 @@ public sealed class OfferedEqualsAcceptedTests(ITestOutputHelper output)
                     $"no opening is advertised to either seat and no System step is pending; "
                     + $"catalog candidates: [{string.Join(", ", CampaignOpenSeatCatalog.CandidatesFor(session).Stages)}]"));
         }
-        if (CampaignHostAdapter.QueryTerminal(session) is not null) output.WriteLine($"{path}: the walk ends at the scenario's terminal result.");
+        if (terminal is not null) output.WriteLine($"{path}: the walk ends at the scenario's terminal result.");
         output.WriteLine($"{path}: {fixture.Rows.Length} accepted steps, {heads} owner decisions, {options} options submitted, "
             + $"{reconstructed} successors reconstructed, {timeouts} Selection timeout siblings.");
         output.WriteLine("Advertised openings: " + string.Join(", ", stages.Select(pair => $"{pair.Key}={pair.Value}")));
@@ -404,13 +406,14 @@ public sealed class OfferedEqualsAcceptedTests(ITestOutputHelper output)
         using var json = JsonDocument.Parse(gzip);
         if (json.RootElement.ValueKind == JsonValueKind.Object)
             return new(json.RootElement.GetProperty("setupId").GetString()!, json.RootElement.GetProperty("seed").GetUInt64(),
-                json.RootElement.GetProperty("campaignId").GetString()!, true,
+                json.RootElement.GetProperty("campaignId").GetString()!,
+                json.RootElement.GetProperty("status").GetString() ?? throw new InvalidDataException($"Missing status in {path}."),
                 json.RootElement.GetProperty("rows").Deserialize<string?[][]>()!);
         // The #713 contact-lab prefixes are a bare row array; their seed is in the file name and the
         // campaign id is the load harness ordinal each was captured under.
         var seed = ulong.Parse(Path.GetFileNameWithoutExtension(path).Split('-')[^1].Split('.')[0], System.Globalization.CultureInfo.InvariantCulture);
         var ordinal = seed switch { 110 => 0, 130 => 0, 131 => 1, 132 => 2, _ => throw new InvalidOperationException($"Unknown contact-lab fixture seed {seed}.") };
-        return new(Cna1979BreakdownSetupCatalog.RaceToTheWellsContactLabSetupId, seed, $"load-campaign-{ordinal}", false,
+        return new(Cna1979BreakdownSetupCatalog.RaceToTheWellsContactLabSetupId, seed, $"load-campaign-{ordinal}", null,
             json.RootElement.Deserialize<string?[][]>()!);
     }
 }
