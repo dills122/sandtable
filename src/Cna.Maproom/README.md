@@ -92,7 +92,8 @@ paths. Other legal branches may still be unsupported.
 ### Embedded local play
 
 From the repository root, run `scripts/build-play.sh` once and `scripts/play.sh` to play.
-Open the printed URL, select **Open local seat file**, and choose the file named by the launcher.
+The browser opens Race to the Wells v2 with both seats. If needed, open the printed URL,
+select **Open local seat file**, and choose the file named by the launcher.
 The browser reads the two credentials into the hot-seat session. The Host serves the production
 bundle and existing v2 API from the same loopback port. See [save recovery, verification and
 packaging](../../docs/work/embedded-local-play.md).

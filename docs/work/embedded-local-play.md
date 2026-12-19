@@ -10,8 +10,11 @@ scripts/play.sh
 ```
 
 Play needs Bash and the .NET 10 ASP.NET Core runtime. The script starts the built DLL directly.
-Open the printed IPv4 loopback URL. Select **Open local seat file** and choose the printed
-`seats.jsonl` file. Pass the device at the hand-off screen. The browser reads the file locally
+The default browser opens Race to the Wells v2 and loads both seats using the
+[bundle launch ticket](technical-preview-bundles.md#contents-and-checks). For manual
+launch, run `SANDTABLE_PREVIEW_BROWSER=0 scripts/play.sh`. If the browser does not open,
+open the printed IPv4 loopback URL. If setup appears, select **Open local seat file**
+and choose the printed `seats.jsonl` file. Pass the device at the hand-off screen. The browser reads the file locally
 and uses the existing seat-authenticated API. Both the UI and HTTP API use the same OS-assigned
 port. Orleans also uses a private loopback silo port and disables its client gateway.
 
@@ -19,22 +22,25 @@ The equivalent SDK command after the build, from the repository root, is:
 
 ```sh
 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true \
-  DOTNET_ENVIRONMENT=Development ASPNETCORE_ENVIRONMENT=Development \
+  DOTNET_ENVIRONMENT=Development ASPNETCORE_ENVIRONMENT=Development SANDTABLE_PREVIEW_BROWSER=1 \
   dotnet run --project src/Cna.OrleansHost/Cna.OrleansHost.csproj -c Release \
   --no-build --no-restore --no-launch-profile -- --play
 ```
 
-Press Ctrl+C to close the Host. Relaunch with the same save directory, open the newly printed
-URL, and select the renewed seat file. A browser refresh also requires selecting the file.
+Press Ctrl+C to close the Host. Relaunch with the same scenario and save directory.
+A browser refresh requires selecting the renewed seat file.
 Credentials expire after two hours. Restarting renews both seats and revokes the previous
 pair. The journal preserves committed decisions. Existing round deadlines use wall-clock time,
 including time while the Host is stopped.
 
 ## Save and recovery
 
-The default directory is `~/Sandtable Saves/Technical Preview/`. Set
-`SANDTABLE_LOCAL_PLAY_DATA` to an absolute path for another game. A new directory starts with
-mode 0700. Existing save directories must be private. The Host holds the pilot's exclusive
+The default `SANDTABLE_PREVIEW_SCENARIO=wells-v2` uses seed 100 and saves in
+`~/Sandtable Saves/Race to the Wells v2/`. Run `SANDTABLE_PREVIEW_SCENARIO=combat-gt1 scripts/play.sh`
+for the original demo and its `~/Sandtable Saves/Technical Preview/` folder. The same
+selector applies to bundles. Other values fail before opening a save.
+Set `SANDTABLE_LOCAL_PLAY_DATA` to a separate absolute path per campaign to override
+these defaults. A new directory starts with mode 0700. Existing save directories must be private. The Host holds the pilot's exclusive
 directory lock until exit, including while it creates the campaign and renews credentials.
 The generated `operator.key` and `seats.jsonl` are private files (0600). Keep them out of logs,
 recordings and bug reports. The terminal prints only the URL and the seat-file path.
@@ -57,12 +63,14 @@ After building, install the Chromium revision for the pinned Playwright version 
 python3 scripts/test-embedded-play.py
 ```
 
-The probe uses a temporary private save and `e2e/demo.connected.ts`. It plays the existing
+The probe intercepts the desktop opener and opens its private file in Chromium with
+`e2e/demo.connected.ts`. On a fresh save it checks both Wells seats submit Turn 1 choices.
+On a separate save it selects `combat-gt1`, plays the original
 last-choice route, records the operator-only verified checkpoint, sends SIGINT, and starts
 another Host over the same save. It compares the full verification response, then loads
 the renewed seats in a fresh browser and checks the still-open Turn 2 Reserve choice.
 
-### Measured on macOS 26.6.2 arm64
+### GT1 measurements on macOS 26.6.2 arm64
 
 Two independent runs of the Release build with .NET SDK 10.0.400, Node 22.23.3 and the pinned Chromium browser.
 Startup is elapsed time from spawning the launcher until an HTTP request reads the Maproom
