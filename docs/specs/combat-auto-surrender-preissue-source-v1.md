@@ -18,7 +18,7 @@ The canonical UTF-8 JSON object has the exact field order below and no whitespac
 Each byte field is RFC 4648 standard Base64 of the **complete original canonical
 artifact bytes**, not normalized Content7 or reconstructed JSON. Each hash is
 `sha256:` plus lowercase SHA-256 over those bytes. Core accepts only the three
-frozen artifacts in [the source contract](combat-auto-surrender-source-v1.md),
+frozen artifacts in the source contract (archived: `docs/specs/combat-auto-surrender-source-v1.md`),
 including the source's one-orientation Axis Ammo 10, Commonwealth Ammo 0,
 Cohesion 0, and empty initial external inventory. Deserialization revalidates
 the retained bytes and compares the entire input with the canonical encoding;

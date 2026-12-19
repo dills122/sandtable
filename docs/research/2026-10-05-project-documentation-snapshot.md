@@ -83,7 +83,7 @@ explicit Breakdown completion advances to unsupported Combat without another dra
 The historical `ZOR-TASK-007B` package closed with strict evidence, matching clean-run fingerprints,
 and a Ready independent review; see [historical Reaction trajectories](../../docs/research/simulator-reaction-trajectories.md).
 Owner accepted Breakdown decisions `BRK-DEC-004`–`007`. Tasks 001–005 supplied the frozen contracts,
-certified world, BP accounting and deterministic stop lifecycle. [Task 006 public activation](../../docs/research/breakdown-public-activation.md)
+certified world, BP accounting and deterministic stop lifecycle. Task 006 public activation (archived: `docs/research/breakdown-public-activation.md`)
 activates that complete identity set, Observation 7, projected history 2 and disclosure manifest 2.
 Current creation, checkpoints and event admission reject legacy or mixed contracts; retained
 Initiative, Weather and preamble evidence is recomputed, while full history is verified separately
@@ -93,7 +93,7 @@ successor manifests and a Truck study, using certified battalion, Reaction and T
 The [original fixtures](../../docs/specs/breakdown-fixture-migration.v1.json) remain historical with
 unchanged bytes. The profile permits zero cohorts: `land.breakdown-cohorts` is required exactly
 when a pack contains a cohort; all other capability, organization and stacking checks remain strict.
-[Task 007 closeout](../../docs/research/breakdown-runner-closeout.md) records 1,655 passing tests and two matching clean runs of 47 campaigns each. [AC-009 follow-up](../../docs/research/breakdown-transcript-privacy.md) adds fifteen transcript/privacy cases, bringing verification to 1,670 tests and 81 boundary cases. [Review 5](../../docs/reviews/brk-followup-review-5.md) accepts the bounded coverage; its status-only follow-up is corrected. Tasks 006–007 are complete within the certified profile.
+Task 007 closeout (archived: `docs/research/breakdown-runner-closeout.md`) records 1,655 passing tests and two matching clean runs of 47 campaigns each. AC-009 follow-up (archived: `docs/research/breakdown-transcript-privacy.md`) adds fifteen transcript/privacy cases, bringing verification to 1,670 tests and 81 boundary cases. Review 5 (archived: `docs/reviews/brk-followup-review-5.md`) accepts the bounded coverage; its status-only follow-up is corrected. Tasks 006–007 are complete within the certified profile.
 
 The local `Cna.ExerciseRunner` supports that synthetic rules-laboratory path as either one
 bounded, deterministic **Exercise** or one serial **Maneuver**. An Exercise uses a fresh opaque Core
@@ -135,15 +135,15 @@ The first two historical simulator studies recorded repeated Movement-terminal d
 counterbalanced-order timing, and contested root seeds 0-31. Every sampled run passed strict
 readback; the results also show that future back-testing needs explicit act-last and Reserve
 none/one/all controller profiles rather than seed variation alone. See
-[Baseline 1](../../docs/research/simulator-baseline-1.md) and
-[Baseline 2](../../docs/research/simulator-baseline-2.md). The follow-on
-[controller-policy matrix](../../docs/research/simulator-controller-matrix.md) closes that explicit
+Baseline 1 (archived: `docs/research/simulator-baseline-1.md`) and
+Baseline 2 (archived: `docs/research/simulator-baseline-2.md`). The follow-on
+controller-policy matrix (archived: `docs/research/simulator-controller-matrix.md`) closes that explicit
 coverage gap with 6/6 strictly read-back trajectories and a repeatable aggregate fingerprint.
-The merged [Movement trajectory study](../../docs/research/simulator-movement-trajectories.md) retains its
+The merged Movement trajectory study (archived: `docs/research/simulator-movement-trajectories.md`) retains its
 pre-Reaction 48-trajectory baseline across six controllers and four deliberate seed probes. Under
 the historical Rules 8 authority, Reserve-none repeats stopped at the opened Reaction window while
 the other profiles retained exact Breakdown evidence. The historical follow-on
-[Movement cost-sensitivity study](../../docs/research/simulator-movement-cost-sensitivity.md) compared
+Movement cost-sensitivity study (archived: `docs/research/simulator-movement-cost-sensitivity.md`) compared
 stable-route and lowest-public-cost policies: its stable arm failed at Reaction after a cost-8 move,
 while its lowest-cost arm completed a 1/2-plus-1 route. Current paired cost successors use
 unladen Trucks and retain exact CP, BP and stop evidence. The added
@@ -168,7 +168,7 @@ for contract versus runtime status, the Combat simulator gate, and the accepted 
 [investigation](../../docs/research/orleans-publication-feasibility.md), now complete with a bounded Rules9 probe.
 Its production publication/storage proposal remains unapproved. Combat contract checkpoints through
 003C3c/D2a/D2b private checkpoints and D2c.1 successor/opening contracts are complete;
-[D2c.2a opening provenance](../../docs/specs/combat-opening-preamble-v1.md) now reaches Weather entry
+D2c.2a opening provenance (archived: `docs/specs/combat-opening-preamble-v1.md`) now reaches Weather entry
 from validated Created11 bytes. [D2c.2b Weather](../../docs/specs/combat-weather-v1.md) now reaches Organization
 entry. [D2c.2c stage entry](../../docs/specs/combat-stage-entry-v1.md) now reaches Reserve entry;
 [D2c.2d Reserve designation/completion](../../docs/specs/combat-reserve-designation-v1.md) now derives
@@ -185,19 +185,19 @@ actual Move4 prefix and opens one frozen-opportunity Reaction interrupt for eith
 [D2c.3g Reaction lifecycle](../../docs/specs/combat-inherited-reaction-lifecycle-v1.md) moves that sole
 participant once, completes it through mandatory empty-stop resolution, and resumes phasing only
 after no-eligible closure.
-[D2c.3n direct Reaction closure](../../docs/specs/combat-inherited-reaction-closure-v1.md) instead closes
+D2c.3n direct Reaction closure (archived: `docs/specs/combat-inherited-reaction-closure-v1.md`) instead closes
 either exact trigger by reacting-owner decline or reason-specific System unavailable/timeout and
 resumes the same suspended phasing route without material effects.
-[D2c.3o active Reaction fallback](../../docs/specs/combat-inherited-reaction-active-fallback-v1.md)
+D2c.3o active Reaction fallback (archived: `docs/specs/combat-inherited-reaction-active-fallback-v1.md`)
 instead starts after the participant's first move, closes active authority through reason-specific
 System unavailable/timeout, resolves the mandatory empty stop, and only then resumes phasing.
 [D2c.3p active Reaction second move](../../docs/specs/combat-inherited-reaction-second-move-v1.md)
 instead advances that same active participant from rear to supply at cumulative CP2→4, preserving
 route identity and active opportunity for later completion.
-[D2c.3q Reaction movement completion](../../docs/specs/combat-inherited-reaction-movement-completion-v1.md)
+D2c.3q Reaction movement completion (archived: `docs/specs/combat-inherited-reaction-movement-completion-v1.md`)
 then explicitly completes that exact CP4 participant, resolves its mandatory empty stop, closes the
 exhausted window, and resumes the original phasing route.
-[D2c.3h Reserve cycle entry](../../docs/specs/combat-inherited-reserve-cycle-v1.md) instead carries each
+D2c.3h Reserve cycle entry (archived: `docs/specs/combat-inherited-reserve-cycle-v1.md`) instead carries each
 owner's real held Reserve-I unit through a no-move first cycle to same-slot Reserve Release while
 preserving designation history, location and CP0.
 [D2c.3i inherited Reserve Release](../../docs/specs/combat-inherited-reserve-release-v1.md) opens the
@@ -214,27 +214,27 @@ then expires each pending exception with its accepted completion receipt.
 [D2c.4 authority composition](../../docs/specs/combat-authority-composition-v1.md) now reconciles CON-002–004
 across 28 creation-rooted traces and freezes parent003's exact Task004 handoff. Parent003 is complete;
 Task004 and checkpoint B are accepted through the [outward integration index](../../docs/specs/combat-outward-composition-v1.md).
-The [latest smoke check](../../docs/research/simulator-post-merge-checkin.md#combat-contract-branch-smoke-check)
+The latest smoke check (archived: `docs/research/simulator-post-merge-checkin.md`)
 verifies the existing Rules9 path; prospective Combat contracts are not executable game support.
 
-Task019D1 adds private native [settled-continuation evidence](../../docs/specs/combat-settled-continuation-v1.md):
+Task019D1 adds private native settled-continuation evidence (archived: `docs/specs/combat-settled-continuation-v1.md`):
 complete Result2/empty Release replay and pure Movement witnesses for32 owner/seal contexts.
 Earlier Movement remains synthetic; the proof grants no repeat or public action.
 
-Task019D2 adds a private [settled-control executable contract](../../docs/specs/combat-settled-control-v1.md):
+Task019D2 adds a private settled-control executable contract (archived: `docs/specs/combat-settled-control-v1.md`):
 full Result2 proof admission, owner repeat/finish and deterministic forced/fallback finish.
 The Python contract preserves synthetic earlier trust. Task019D3 implements private native control with
 full packet admission, exact replay/retry bytes and immutable source preservation; actual positive-history
 selection/result consumption and repeated Movement execution remain separate gates.
 
 Task019E1 adds private native actual positive-entry replay for the two seed1 Normal ordinary NONE
-openings in [positive-entry v1](../../docs/specs/combat-positive-entry-v1.md): owner idle Movement11→12
+openings in positive-entry v1 (archived: `docs/specs/combat-positive-entry-v1.md`): owner idle Movement11→12
 and System empty Breakdown12→13, preserving World/resources/RNG and deriving a supported
 candidate before selection. Full source, receipts and Movement-end proof authenticate entry;
 initial synthetic content-origin labels remain unchanged. C3a/Result2 consumption, repeat,
 public activation and parent017–019 completion remain separate gates.
 
-Task019F0 freezes the private [actual-selection executable contract](../../docs/specs/combat-actual-selection-v1.md)
+Task019F0 freezes the private actual-selection executable contract (archived: `docs/specs/combat-actual-selection-v1.md`)
 for those two original entry histories. Its positive path reaches Force Assignment after defender
 decline; seven fallback variants per owner reach Reserve Release without an attack. Replay requires
 an independently supplied trusted input ledger. Native execution and production actor/clock/store
@@ -264,19 +264,19 @@ The approved high-level path to a playable game is:
 
 The serial-Maneuver portion of Exercise Harness v1 now provides validated local multi-run regression
 evidence without adding game rules. The implemented Operation-Stage Entry package retains its
-[research](../../docs/research/operation-stage-entry-spike.md),
-[specification](../../docs/specs/operation-stage-entry-v1.md), and
-[technical design](../../docs/design/operation-stage-entry-v1.md). Reserve Designation is the latest
+research (archived: `docs/research/operation-stage-entry-spike.md`),
+specification (archived: `docs/specs/operation-stage-entry-v1.md`), and
+technical design (archived: `docs/design/operation-stage-entry-v1.md`). Reserve Designation is the latest
 completed player-action vertical before Movement. Its
-[research](../../docs/research/reserve-designation-spike.md),
-[specification](../../docs/specs/reserve-designation-v1.md), and
-[technical design](../../docs/design/reserve-designation-v1.md) define an incremental designation flow
+research (archived: `docs/research/reserve-designation-spike.md`),
+specification (archived: `docs/specs/reserve-designation-v1.md`), and
+technical design (archived: `docs/design/reserve-designation-v1.md`) define an incremental designation flow
 that stops at Movement. Rules, state, owner projection, legal candidates, command mapping,
 designation/completion events, finite checkpoint validation, replay, and checked harness evidence
 are implemented. The completed engine package is the approved Movement Foundation
-[research](../../docs/research/movement-foundation-spike.md),
-[specification](../../docs/specs/movement-foundation-v1.md), and
-[technical design](../../docs/design/movement-foundation-v1.md). It defines a fog-safe apparent-presence
+research (archived: `docs/research/movement-foundation-spike.md`),
+specification (archived: `docs/specs/movement-foundation-v1.md`), and
+technical design (archived: `docs/design/movement-foundation-v1.md`). It defines a fog-safe apparent-presence
 gate followed by exact CP/Cohesion state, normalized lab terrain and stacking, repeatable
 non-contact moves, and explicit completion to Breakdown Determination. The plan is owner-approved;
 its source/ruling lock, exact Rules foundation, `MOV-TASK-003` Content mobility contract, and
@@ -323,14 +323,14 @@ break-off findings retained. [TASK-002 Content7 contract](../../docs/specs/comba
 in `c465a0f`, with canonical bytes and70 passing rejection vectors. Checkpoint A author validation
 is recorded; [TASK-003A Setup/initial ledger](../../docs/specs/combat-creation-ledger-v1.md) is frozen in
 `23c3fff`, with63 passing rejection vectors. [TASK-003B World/settlement packet](../../docs/specs/combat-world-settlement-v1.md)
-is complete as a contract slice. [Progress review5](../../docs/reviews/combat-progress-review-5.md) returned
+is complete as a contract slice. Progress review5 (archived: `docs/reviews/combat-progress-review-5.md`) returned
 Ready with non-blocking follow-ups; its status correction is applied.
 [003C1 rules inputs and timing](../../docs/specs/combat-rules-inputs-v1.md) is complete as a contract
-slice; [review6](../../docs/reviews/combat-inputs-review-6.md) returned Ready, no actionable findings
+slice; review6 (archived: `docs/reviews/combat-inputs-review-6.md`) returned Ready, no actionable findings
 (6of7 used at that checkpoint). [003D1 sequence/cycle contracts](../../docs/specs/combat-cycle-sequence-v1.md)
-are complete; [review7](../../docs/reviews/combat-sequence-review-7.md) returned Ready, no actionable findings.
+are complete; review7 (archived: `docs/reviews/combat-sequence-review-7.md`) returned Ready, no actionable findings.
 [Review9](../../docs/reviews/combat-progress-review-9.md) returned Ready with non-blocking follow-ups at
-`a96d2a1`; its documentation corrections are applied. [Review10](../../docs/reviews/combat-progress-review-10.md) returned Ready with non-blocking follow-ups
+`a96d2a1`; its documentation corrections are applied. Review10 (archived: `docs/reviews/combat-progress-review-10.md`) returned Ready with non-blocking follow-ups
 for D2b.2/D2c.1; both findings are corrected. Review11 across mergedPR95–98 returned Ready with no
 findings; budget11of11 is exhausted. The subsequent Weather and stage-entry slices have author verification only. [003C2 Rules10/creation envelopes](../../docs/specs/combat-authority-envelope-v1.md)
 are complete for the creation cut. [003C3a selection/step control](../../docs/specs/combat-selection-steps-v1.md)
@@ -339,7 +339,7 @@ is also complete as a bounded authority fragment. HOST-RSH-001 research,003C3c c
 ordinary movement contracts are complete. D2b Release and guarded control contracts are complete;
 [D2c.1 inherited successors/first opening](../../docs/specs/combat-inherited-successors-v1.md) is complete
 as an isolated boundary:20 event declarations, four opening traces.
-[D2c.2a opening preamble](../../docs/specs/combat-opening-preamble-v1.md) freezes four of those successors
+D2c.2a opening preamble (archived: `docs/specs/combat-opening-preamble-v1.md`) freezes four of those successors
 with6 creation-rooted traces/30 cuts through Weather entry. [D2c.2b Weather](../../docs/specs/combat-weather-v1.md)
 adds34 traces/68 cuts through Organization entry, preserving all four outcomes and exact RNG/receipt
 evidence. [D2c.2c stage entry](../../docs/specs/combat-stage-entry-v1.md) adds12 traces/60 cuts through
@@ -359,7 +359,7 @@ reaches same-slot Reserve Release. [D2c.3f Reaction trigger](../../docs/specs/co
 adds2 actual owner traces that open one frozen opportunity.
 [D2c.3g Reaction lifecycle](../../docs/specs/combat-inherited-reaction-lifecycle-v1.md) adds2 traces/8 events
 through participant movement/completion, required stop resolution and exact phasing resumption.
-[D2c.3h Reserve cycle entry](../../docs/specs/combat-inherited-reserve-cycle-v1.md) adds2 traces/20 events
+D2c.3h Reserve cycle entry (archived: `docs/specs/combat-inherited-reserve-cycle-v1.md`) adds2 traces/20 events
 through no-move Movement, idle Breakdown and no-attack Combat while retaining actual Reserve I.
 [D2c.3i inherited Reserve Release](../../docs/specs/combat-inherited-reserve-release-v1.md) adds2 traces/6
 events through owner release-I and deterministic completion. Guarded repeat/positive Reserve
@@ -376,13 +376,13 @@ ordinal-2 Clear moves with released ceiling10.
 adds2 three-event stop/resolution/completion traces and applies the exact D2b.2 expiry projection
 from each accepted completion receipt; broader profiles remain open while D2c.4 now closes selected
 composition.
-[D2c.3n direct Reaction closure](../../docs/specs/combat-inherited-reaction-closure-v1.md) adds6 one-event
+D2c.3n direct Reaction closure (archived: `docs/specs/combat-inherited-reaction-closure-v1.md`) adds6 one-event
 forks covering both owners across player decline and distinct System unavailable/timeout authority;
-[D2c.3o active Reaction fallback](../../docs/specs/combat-inherited-reaction-active-fallback-v1.md) adds4
+D2c.3o active Reaction fallback (archived: `docs/specs/combat-inherited-reaction-active-fallback-v1.md`) adds4
 two-event forks from exact post-first-move authority through reason-specific closed stop and
 mandatory resolution. [D2c.3p active Reaction second move](../../docs/specs/combat-inherited-reaction-second-move-v1.md)
 adds2 one-event owner traces from the same fork point through rear→supply at CP2→4 while retaining
-active authority. [D2c.3q Reaction movement completion](../../docs/specs/combat-inherited-reaction-movement-completion-v1.md)
+active authority. D2c.3q Reaction movement completion (archived: `docs/specs/combat-inherited-reaction-movement-completion-v1.md`)
 adds2 three-event owner/System traces through explicit completion, empty-stop resolution, and exact
 phasing resumption at authority18. Multiple-opportunity Reaction and vehicle profiles remain open;
 D2c.4 now closes selected composition.

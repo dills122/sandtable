@@ -25,7 +25,7 @@ after Barrage. Accepted CMB-POL-001 bounds this exercise to an explicit RBA
 decline; CMB-POL-004 cancels instead of inventing a missing decision.
 CMB-POL-009 excludes voluntary surrender, while automatic surrender remains
 fail-closed at any later actual trigger. The prior ordinal-one
-[prepared-round entry](combat-actual-round-entry-v1.md) informs the two-seal
+prepared-round entry (archived: `docs/specs/combat-actual-round-entry-v1.md`) informs the two-seal
 mechanics but is not an ordinal-two admission authority.
 
 The owner-approved [clock privacy correction](../design/combat-cycle-policy-reconciliation.md)
@@ -36,7 +36,7 @@ the collecting-round regression floor. Accepted private seal timestamps are
 retained for replay but never raise a common floor; a 2,001 ms defender seal
 after a hidden 31,999 ms attacker seal is valid when opening is 2,000 ms and
 deadline is 32,000 ms. This also matches the historical
-[actual-round entry](combat-actual-round-entry-v1.md) privacy semantics;
+actual-round entry (archived: `docs/specs/combat-actual-round-entry-v1.md`) privacy semantics;
 that older reader's available-confidence requirement on structural steps does
 not govern this corrected clock-free Prepared/cancelled continuation.
 

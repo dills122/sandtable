@@ -1,6 +1,6 @@
 # Private Core reader for the frozen automatic-surrender source
 
-**Status:** unissuable source-reading slice. The exact Content8, Rules source and Setup8 bytes come from the [owner-approved source contract](combat-auto-surrender-source-v1.md). This reader does not create a campaign, issue or authenticate an R03 predecessor ledger, decide a surrender, or admit a P01 action.
+**Status:** unissuable source-reading slice. The exact Content8, Rules source and Setup8 bytes come from the owner-approved source contract (archived: `docs/specs/combat-auto-surrender-source-v1.md`). This reader does not create a campaign, issue or authenticate an R03 predecessor ledger, decide a surrender, or admit a P01 action.
 
 `CampaignCombatAutoSurrenderSourceV1.Read` accepts three caller-supplied byte sequences only when each has the frozen byte count and SHA-256 from the source contract. It parses those exact JSON bytes and checks the selected one-orientation identity and Setup bindings: Axis attacker Ammo 10, Commonwealth defender Ammo 0, Cohesion 0, no *initial* external Ammo source, selected Close Assault scope and unsupported settlement. The returned internal value contains only frozen hashes, participant IDs and initial ammunition. It has no `CampaignCombatCreationContext` conversion, issuance method, receipt or ledger type. Content7 and Setup7 readers remain unchanged and reject the new source as before.
 

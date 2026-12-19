@@ -3,7 +3,7 @@
 `CMB-TASK-003D2c.2b`, input `3ca453a`. [Schema inventory](combat-weather-v1.schema.json),
 [retained vectors](fixtures/combat-weather-v1.json), [oracle](verify-combat-weather-v1.py),
 [combined plan](../design/combat-cycle-implementation-plan.md).
-Consumes validated Created11 plus all four [opening preamble](combat-opening-preamble-v1.md)
+Consumes validated Created11 plus all four opening preamble (archived: `docs/specs/combat-opening-preamble-v1.md`)
 events, resolves Weather2, and stops at **Organization entry**. This is prospective contract
 evidence, not runtime C# execution, Snapshot12 admission, public projection or simulator activation.
 
@@ -17,7 +17,7 @@ packet and historical C# codecs/goldens remain unchanged. This freezes one previ
 payload; thirteen inherited successors remain unfrozen after the four preamble successors.
 
 The existing [Weather specification](weather-determination-v1.md) and
-[accepted design/ruling](../design/weather-determination-v1.md) own gameplay semantics. Read the
+accepted design/ruling (archived: `docs/design/weather-determination-v1.md`) own gameplay semantics. Read the
 retained C# Weather artifact bytes, removing only their file-ending LF, and require the exact
 schema-listed hash and the same artifact/hash/sources in C2's Rules10 manifest. No table inferred
 from selected test outcomes is authoritative. The selected game turn maps to Fall: ordered d66

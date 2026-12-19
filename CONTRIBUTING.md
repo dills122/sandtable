@@ -66,8 +66,9 @@ independent review.
 ## Documentation ownership
 
 Update README for setup/product changes, technical design for architecture, naming for vocabulary,
-and the roadmap for delivery status. Keep dated evidence in research/reviews and link it from the
-[documentation index](docs/README.md); avoid copying a task ledger into each overview.
+and the roadmap for delivery status. Keep plans, handoffs, review logs and run evidence in the pull request or
+issue, not in the tree; link new truth documents from the
+[documentation index](docs/README.md) and avoid copying a task ledger into each overview.
 The [first-release audit](docs/research/2026-10-05-first-release-audit.md) distinguishes the current
 engine boundary from the planned playable release.
 

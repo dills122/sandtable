@@ -7,9 +7,10 @@ file only states what changes or is added under Orchestrator-driven sessions; it
 
 ## Where work comes from
 
-Pull candidate tasks from `docs/roadmap/pre-alpha-roadmap.md` and the dated plan documents under
-`docs/work/plans/`. Do not treat `.planning/` as the task or plan record; it is a legacy, gitignored
-directory that is out of scope for Orchestrator-driven work.
+Pull candidate tasks from `docs/roadmap/pre-alpha-roadmap.md`; `docs/README.md` indexes the current
+truth documents. Historical plans, handoffs and review logs are not in the tree: read one with
+`git show docs-archive-2026-12-19:<path>`. Do not treat `.planning/` as the task or plan record; it is a
+legacy directory that is out of scope for Orchestrator-driven work.
 
 ## Architecture boundaries
 

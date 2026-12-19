@@ -30,7 +30,7 @@ outside this packet. Decisions below are proposed rather than silently approved.
 | Land rules | PDF 28, §§18.22–18.26 | Reserve movement, release limits, ensuing-Movement exception, no release CP cost |
 | Land rules | PDF 14, §§8.23–8.25; PDF 13, §§6.21–6.24 | Continued movement and attack eligibility; existing stage CP/Cohesion effects |
 | [Errata](https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf) | §8.23 | Corrected Reserve exception reference; no Section 18 correction found |
-| [Reserve Designation spec](../specs/reserve-designation-v1.md) | `RES-REQ-005`, `011`, `015` | Existing designation creates Reserve I; Reserve II/release were deliberately excluded |
+| Reserve Designation spec (archived: `docs/specs/reserve-designation-v1.md`) | `RES-REQ-005`, `011`, `015` | Existing designation creates Reserve I; Reserve II/release were deliberately excluded |
 | [Cycle decision](continual-cycle-identity-and-history-decision.md) | `CYCLE-DEC-001`, `003`–`005`, `014` | Friendly phase-local cycle identity; mandatory obligations precede repeat/finish; release is this research handoff |
 | [Combat mutable state](combat-mutable-state-spike.md) and [RNG research](combat-rng-golden-spike.md) | Selected Cohesion-0 infantry surface | Later release modifiers must not invalidate the admitted Morale row silently |
 

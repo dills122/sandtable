@@ -2,7 +2,7 @@
 
 **Status:** Historical Rules 8 evidence at the recorded ZOR-TASK-007B commit; full gate passed and independent review Ready at that target.
 
-Current Rules 9 rejects these original manifests. [Breakdown Runner closeout](breakdown-runner-closeout.md) supplies 13 certified successor children with explicit stops and zero-roll resolutions. Positive local/remote ZOC remain deferred; no old fingerprint or exact trajectory count is claimed for those successors. Reproduction commands below require the recorded historical checkout.
+Current Rules 9 rejects these original manifests. Breakdown Runner closeout (archived: `docs/research/breakdown-runner-closeout.md`) supplies 13 certified successor children with explicit stops and zero-roll resolutions. Positive local/remote ZOC remain deferred; no old fingerprint or exact trajectory count is claimed for those successors. Reproduction commands below require the recorded historical checkout.
 
 The [checked Maneuver](../../scenarios/maneuvers/rules-lab.reaction.serial.v2.json) runs fifteen
 fresh campaigns through public Core creation, legal-action query, submission, strict evidence
@@ -124,7 +124,7 @@ and current-Movement-completion checkpoint `965050a`.
   child matched byte-for-byte: Exercise manifest, seed ledger, accepted actions, canonical events,
   initial/final snapshots, step evidence, reconstruction proof, and re-adjudication proof (135
   comparisons). Deterministic report objects also matched exactly.
-- [Independent review 1 of 3](../reviews/zor-task-007-review-1.md) found no actionable defects and
+- Independent review 1 of 3 (archived: `docs/reviews/zor-task-007-review-1.md`) found no actionable defects and
   returned `Ready`; no remediation or additional review instance was required.
 
 Both clean runs retained this report fingerprint:

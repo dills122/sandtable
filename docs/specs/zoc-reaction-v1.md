@@ -10,11 +10,11 @@
 
 **Rules target:** `cna-1979.1`
 
-**Predecessor:** [Movement Foundation v1](movement-foundation-v1.md)
+**Predecessor:** Movement Foundation v1 (archived: `docs/specs/movement-foundation-v1.md`)
 
 **Research:** [Contact, Reaction, and ZOC ruling lock](../research/contact-reaction-zoc-source-ruling-lock.md),
-[Contact, Reaction, and ZOC spike](../research/contact-reaction-zoc-spike.md), and
-[Sprint 4-5 research gates](../research/sprint-4-5-research-gates.md)
+Contact, Reaction, and ZOC spike (archived: `docs/research/contact-reaction-zoc-spike.md`), and
+Sprint 4-5 research gates (archived: `docs/research/sprint-4-5-research-gates.md`)
 
 **Technical design:** [ZOC and Reaction v1](../design/zoc-reaction-v1.md)
 

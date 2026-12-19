@@ -88,13 +88,13 @@ normalized facts and precise locators, with no copied source prose, chart layout
   Assault as distinct structural positions;
 - the [Combat-cycle source inventory](combat-cycle-source-inventory.md), which selects the
   synthetic vector and separates research from later contract design;
-- the [Sprint 4-5 research-gate audit](sprint-4-5-research-gates.md), which keeps Sprint 5 behind
+- the Sprint 4-5 research-gate audit (archived: `docs/research/sprint-4-5-research-gates.md`), which keeps Sprint 5 behind
   Breakdown and ZOC/Reaction approval;
-- the [ZOC/Reaction packet](contact-reaction-zoc-spike.md), which keeps combat-created Contact and
+- the ZOC/Reaction packet (archived: `docs/research/contact-reaction-zoc-spike.md`), which keeps combat-created Contact and
   Engaged state out of the Movement interruption package;
-- the [Movement Foundation](movement-foundation-spike.md), which stops before Breakdown and Combat;
+- the Movement Foundation (archived: `docs/research/movement-foundation-spike.md`), which stops before Breakdown and Combat;
   and
-- the [reconnaissance/contact research](recon-contact-knowledge-spike.md), which separates real
+- the reconnaissance/contact research (archived: `docs/research/recon-contact-knowledge-spike.md`), which separates real
   force truth, map representation, and side knowledge.
 
 ## Documented facts
