@@ -1319,8 +1319,14 @@ public static class CampaignHostAdapter
         return session.PendingCheckpoint?.Key switch
         {
             { Occurrence: CheckpointOccurrence.TurnSuccessor, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection or CheckpointMechanic.Repeat } key =>
-                OccurrenceEventAddress.ForKey(session, key).PositionId == CampaignExercises.SecondReservePosition
-                    ? CampaignCombatSelectionSlot.SuccessorStageOneSecond : CampaignCombatSelectionSlot.SuccessorStageOneFirst,
+                OccurrenceAssaultOwnership.SuccessorReservePosition(session, key) switch
+                {
+                    { OperationStage: 1, ActorRole: LandActorRole.FirstActingSide } => CampaignCombatSelectionSlot.SuccessorStageOneFirst,
+                    { ActorRole: LandActorRole.FirstActingSide } => CampaignCombatSelectionSlot.SuccessorLaterFirst,
+                    { OperationStage: 1, ActorRole: LandActorRole.SecondActingSide } => CampaignCombatSelectionSlot.SuccessorStageOneSecond,
+                    { ActorRole: LandActorRole.SecondActingSide } => CampaignCombatSelectionSlot.SuccessorLaterSecond,
+                    _ => null,
+                },
             { Occurrence: CheckpointOccurrence.Second, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageOneSecond,
             { Occurrence: CheckpointOccurrence.StageEntry, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoFirst,
             { Occurrence: CheckpointOccurrence.StageEntrySecond, Mechanic: CheckpointMechanic.Breakdown or CheckpointMechanic.CombatSelection } => CampaignCombatSelectionSlot.StageTwoSecond,
@@ -1901,34 +1907,41 @@ public static class CampaignHostAdapter
 
     // The same Stage Entry wire kinds serve both stages and acting roles. Retained Pending
     // fields can belong to the previous occurrence at a boundary; resolve the slot from the cursor.
-    private static (int Stage, bool Second) StageEntrySlot(ExerciseSession session, string phase, string? segment = null)
+    private static CheckpointOccurrence StageEntrySlot(ExerciseSession session, string phase, string? segment = null)
     {
         var turn = CampaignGameTurn.CurrentGameTurn(session);
         var checkpoint = CampaignExercises.QueryCheckpoint(session);
         var position = Cna1979LandSequence.CreateTurn(turn).SingleOrDefault(p => p.PositionId == checkpoint.PositionId);
-        if (session.PendingCheckpoint?.Key is { Occurrence: CheckpointOccurrence.TurnSuccessor }
-            && position is { OperationStage: 1 }
-            && PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, false) is not null
-            && position.PhaseId == phase && position.SegmentId == segment
-            && (phase == LandPhaseIds.ReserveDesignation || phase == LandPhaseIds.MovementAndCombat && segment == LandSegmentIds.Movement))
-            return (1, position.ActorRole == LandActorRole.SecondActingSide);
-        if (!CampaignGameTurn.IsInitialTurn(session)
-            || position is not { OperationStage: 2 or 3 } || position.PhaseId != phase || position.SegmentId != segment
-            || PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, true) is null)
+        if (position is null || position.PhaseId != phase || position.SegmentId != segment)
             throw new InvalidOperationException("Stage Entry opening is not available at this position.");
-        return (position.OperationStage, position.ActorRole == LandActorRole.SecondActingSide);
+        var initial = CampaignGameTurn.IsInitialTurn(session);
+        var row = PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, initial);
+        if (row is null || initial && position.OperationStage < 2
+            || !initial && session.PendingCheckpoint?.Key.Occurrence is not
+                (CheckpointOccurrence.TurnSuccessor or CheckpointOccurrence.TurnBoundary))
+            throw new InvalidOperationException("Stage Entry opening is not available for this occurrence.");
+        return row.Slot;
     }
+
+    public static bool CanRollOverSuccessorTurn(ExerciseSession session) =>
+        CampaignExercises.IsSuccessorEndOfTurn(session)
+        && CampaignNativeEndOfTurnV55.CanRollOver(CampaignGameTurn.CurrentGameTurn(session), session.Context.Scenario.End.GameTurn);
 
     public static bool IsSuccessorStageTwoDeclaration(ExerciseSession session) =>
         session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
         && session.CurrentHistory[^1] is CampaignNativeInitiativeDeclarationV49 { OperationStage: 2 };
+
+    public static bool IsSuccessorStageDeclaration(ExerciseSession session) =>
+        session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
+        && session.CurrentHistory[^1] is CampaignNativeInitiativeDeclarationV49 { OperationStage: 2 or 3 };
 
     /// <summary>Deterministic native System transitions, including the later-turn prelude.</summary>
     public static (string Kind, ExerciseStepResult Result)? TryCompleteStageEntrySystemStep(ExerciseSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
-            || session.PendingCheckpoint?.Key == new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
+            || session.PendingCheckpoint?.Key == new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)
+            || CampaignExercises.IsSuccessorEndOfTurn(session))
         {
             var position = CampaignExercises.QueryCheckpoint(session).PositionId;
             return position switch
@@ -1947,6 +1960,11 @@ public static class CampaignHostAdapter
                 "land.position.operation-2.naval-convoy-arrival" => (CampaignHostAcceptedStep.NativeStageEntryNavalConvoyArrivalKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
                 "land.position.operation-2.commonwealth-fleet.assignment" => (CampaignHostAcceptedStep.NativeStageEntryFleetAssignmentKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
                 "land.position.operation-2.commonwealth-fleet.repair" => (CampaignHostAcceptedStep.NativeStageEntryFleetRepairKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-3.weather-determination" => (CampaignHostAcceptedStep.NativeStageThreeWeatherKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-3.organization" => (CampaignHostAcceptedStep.NativeStageThreeOrganizationKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-3.naval-convoy-arrival" => (CampaignHostAcceptedStep.NativeStageThreeNavalConvoyArrivalKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-3.commonwealth-fleet.assignment" => (CampaignHostAcceptedStep.NativeStageThreeFleetAssignmentKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
+                "land.position.operation-3.commonwealth-fleet.repair" => (CampaignHostAcceptedStep.NativeStageThreeFleetRepairKind, CampaignExercises.CompleteSuccessorStagePreamble(session, position)),
                 _ => null,
             };
         }
@@ -2002,11 +2020,11 @@ public static class CampaignHostAdapter
         };
         var cut = slot switch
         {
-            (1, _) => CampaignExercises.QueryTurnSuccessorMovementCut(session, side, elementId),
-            (2, false) => CampaignExercises.QueryStageEntryMovementCut(session, side, elementId),
-            (2, true) => CampaignExercises.QueryStageEntrySecondMovementCut(session, side, elementId),
-            (3, false) => CampaignExercises.QueryThirdStageMovementCut(session, side, elementId),
-            (3, true) => CampaignExercises.QueryThirdStageSecondMovementCut(session, side, elementId),
+            CheckpointOccurrence.TurnSuccessor => CampaignExercises.QueryTurnSuccessorMovementCut(session, side, elementId),
+            CheckpointOccurrence.StageEntry => CampaignExercises.QueryStageEntryMovementCut(session, side, elementId),
+            CheckpointOccurrence.StageEntrySecond => CampaignExercises.QueryStageEntrySecondMovementCut(session, side, elementId),
+            CheckpointOccurrence.ThirdStage => CampaignExercises.QueryThirdStageMovementCut(session, side, elementId),
+            CheckpointOccurrence.ThirdStageSecond => CampaignExercises.QueryThirdStageSecondMovementCut(session, side, elementId),
             _ => throw new InvalidOperationException("Unknown Stage Entry occurrence."),
         };
         var actions = cut.MovementOffers.OrderBy(value => value.OriginLocationId, StringComparer.Ordinal)
@@ -2039,11 +2057,11 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
         return StageEntrySlot(session, LandPhaseIds.MovementAndCombat, LandSegmentIds.Movement) switch
         {
-            (1, _) => CampaignExercises.SubmitTurnSuccessorMovement(session, submission.Audience, submission.ActionId, elementId),
-            (2, false) => CampaignExercises.SubmitStageEntryMovement(session, submission.Audience, submission.ActionId, elementId),
-            (2, true) => CampaignExercises.SubmitStageEntrySecondMovement(session, submission.Audience, submission.ActionId, elementId),
-            (3, false) => CampaignExercises.SubmitThirdStageMovement(session, submission.Audience, submission.ActionId, elementId),
-            (3, true) => CampaignExercises.SubmitThirdStageSecondMovement(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.TurnSuccessor => CampaignExercises.SubmitTurnSuccessorMovement(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.StageEntry => CampaignExercises.SubmitStageEntryMovement(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.StageEntrySecond => CampaignExercises.SubmitStageEntrySecondMovement(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.ThirdStage => CampaignExercises.SubmitThirdStageMovement(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.ThirdStageSecond => CampaignExercises.SubmitThirdStageSecondMovement(session, submission.Audience, submission.ActionId, elementId),
             _ => throw new InvalidOperationException("Unknown Stage Entry occurrence."),
         };
     }
@@ -2061,16 +2079,16 @@ public static class CampaignHostAdapter
         };
         var (predecessor, world) = slot switch
         {
-            (1, _) => CampaignExercises.QueryTurnSuccessorSource(session),
-            (2, false) => CampaignExercises.QueryStageEntryMovementSource(session),
-            (2, true) => CampaignExercises.QueryStageEntrySecondMovementSource(session),
-            (3, false) => CampaignExercises.QueryThirdStageMovementSource(session),
-            (3, true) => CampaignExercises.QueryThirdStageSecondMovementSource(session),
+            CheckpointOccurrence.TurnSuccessor => CampaignExercises.QueryTurnSuccessorSource(session),
+            CheckpointOccurrence.StageEntry => CampaignExercises.QueryStageEntryMovementSource(session),
+            CheckpointOccurrence.StageEntrySecond => CampaignExercises.QueryStageEntrySecondMovementSource(session),
+            CheckpointOccurrence.ThirdStage => CampaignExercises.QueryThirdStageMovementSource(session),
+            CheckpointOccurrence.ThirdStageSecond => CampaignExercises.QueryThirdStageSecondMovementSource(session),
             _ => throw new InvalidOperationException("Unknown Stage Entry occurrence."),
         };
         var proposed = CampaignNativeSecondMovementCompletedV45.Create(predecessor, world, session.Context,
-            slot.Stage == 1 ? CampaignExercises.TurnStartOrders(session)
-                : slot.Stage == 3 ? CampaignExercises.ThirdStageOrders(session) : CampaignExercises.StageEntryOrders(session), side, CampaignGameTurn.CurrentGameTurn(session),
+            slot == CheckpointOccurrence.TurnSuccessor ? CampaignExercises.TurnStartOrders(session)
+                : slot is CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond ? CampaignExercises.ThirdStageOrders(session) : CampaignExercises.StageEntryOrders(session), side, CampaignGameTurn.CurrentGameTurn(session),
             session.CurrentContacts.AuthorityVersion);
         using var stream = new MemoryStream();
         using (var writer = new System.Text.Json.Utf8JsonWriter(stream))
@@ -2111,11 +2129,11 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
         return StageEntrySlot(session, LandPhaseIds.MovementAndCombat, LandSegmentIds.Movement) switch
         {
-            (1, _) => CampaignExercises.CompleteTurnSuccessorMovement(session, submission.Audience, submission.ActionId),
-            (2, false) => CampaignExercises.CompleteStageEntryMovement(session, submission.Audience, submission.ActionId),
-            (2, true) => CampaignExercises.CompleteStageEntrySecondMovement(session, submission.Audience, submission.ActionId),
-            (3, false) => CampaignExercises.CompleteThirdStageMovement(session, submission.Audience, submission.ActionId),
-            (3, true) => CampaignExercises.CompleteThirdStageSecondMovement(session, submission.Audience, submission.ActionId),
+            CheckpointOccurrence.TurnSuccessor => CampaignExercises.CompleteTurnSuccessorMovement(session, submission.Audience, submission.ActionId),
+            CheckpointOccurrence.StageEntry => CampaignExercises.CompleteStageEntryMovement(session, submission.Audience, submission.ActionId),
+            CheckpointOccurrence.StageEntrySecond => CampaignExercises.CompleteStageEntrySecondMovement(session, submission.Audience, submission.ActionId),
+            CheckpointOccurrence.ThirdStage => CampaignExercises.CompleteThirdStageMovement(session, submission.Audience, submission.ActionId),
+            CheckpointOccurrence.ThirdStageSecond => CampaignExercises.CompleteThirdStageSecondMovement(session, submission.Audience, submission.ActionId),
             _ => throw new InvalidOperationException("Unknown Stage Entry occurrence."),
         };
     }
@@ -2124,8 +2142,7 @@ public static class CampaignHostAdapter
         CreateStageEntryReserveOwnerDraft(ExerciseSession session, CampaignActionAudience audience)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var turnStart = session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary;
-        var slot = turnStart ? (Stage: 1, Second: false) : StageEntrySlot(session, LandPhaseIds.ReserveDesignation);
+        var slot = StageEntrySlot(session, LandPhaseIds.ReserveDesignation);
         var side = audience switch
         {
             CampaignActionAudience.Axis => LandSide.Axis,
@@ -2134,16 +2151,16 @@ public static class CampaignHostAdapter
         };
         (object predecessor, CampaignWorldSnapshotV6 world) = slot switch
         {
-            (1, _) => CampaignExercises.QueryTurnSuccessorSource(session),
-            (2, false) => CampaignExercises.QueryStageEntryReserveSource(session),
-            (2, true) => CampaignExercises.QueryStageEntrySecondReserveSource(session),
-            (3, false) => CampaignExercises.QueryThirdStageReserveSource(session),
-            (3, true) => CampaignExercises.QueryThirdStageSecondReserveSource(session),
+            CheckpointOccurrence.TurnSuccessor => CampaignExercises.QueryTurnSuccessorSource(session),
+            CheckpointOccurrence.StageEntry => CampaignExercises.QueryStageEntryReserveSource(session),
+            CheckpointOccurrence.StageEntrySecond => CampaignExercises.QueryStageEntrySecondReserveSource(session),
+            CheckpointOccurrence.ThirdStage => CampaignExercises.QueryThirdStageReserveSource(session),
+            CheckpointOccurrence.ThirdStageSecond => CampaignExercises.QueryThirdStageSecondReserveSource(session),
             _ => throw new InvalidOperationException("Unknown Stage Entry occurrence."),
         };
         var (check, _) = CampaignNativeSecondReserveV43.Create(predecessor, world, session.Context,
-            slot.Stage == 1 ? CampaignExercises.TurnStartOrders(session)
-                : slot.Stage == 3 ? CampaignExercises.ThirdStageOrders(session) : CampaignExercises.StageEntryOrders(session), side, null, CampaignGameTurn.CurrentGameTurn(session),
+            slot == CheckpointOccurrence.TurnSuccessor ? CampaignExercises.TurnStartOrders(session)
+                : slot is CheckpointOccurrence.ThirdStage or CheckpointOccurrence.ThirdStageSecond ? CampaignExercises.ThirdStageOrders(session) : CampaignExercises.StageEntryOrders(session), side, null, CampaignGameTurn.CurrentGameTurn(session),
             session.CurrentContacts.AuthorityVersion);
         var actions = CampaignExercises.StageEntryReserveCandidates(session, world, side);
         using var stream = new MemoryStream();
@@ -2197,10 +2214,10 @@ public static class CampaignHostAdapter
         var elementId = action is DesignateReserveAction designated ? designated.ElementId : null;
         return StageEntrySlot(session, LandPhaseIds.ReserveDesignation) switch
         {
-            (2, false) => CampaignExercises.SubmitStageEntryReserve(session, submission.Audience, submission.ActionId, elementId),
-            (2, true) => CampaignExercises.SubmitStageEntrySecondReserve(session, submission.Audience, submission.ActionId, elementId),
-            (3, false) => CampaignExercises.SubmitThirdStageReserve(session, submission.Audience, submission.ActionId, elementId),
-            (3, true) => CampaignExercises.SubmitThirdStageSecondReserve(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.StageEntry => CampaignExercises.SubmitStageEntryReserve(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.StageEntrySecond => CampaignExercises.SubmitStageEntrySecondReserve(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.ThirdStage => CampaignExercises.SubmitThirdStageReserve(session, submission.Audience, submission.ActionId, elementId),
+            CheckpointOccurrence.ThirdStageSecond => CampaignExercises.SubmitThirdStageSecondReserve(session, submission.Audience, submission.ActionId, elementId),
             _ => throw new InvalidOperationException("Unknown Stage Entry occurrence."),
         };
     }
@@ -2326,7 +2343,8 @@ public static class CampaignHostAdapter
         {
             var prior = checkpoint.PositionId switch
             {
-                "land.position.operation-2.initiative-declaration" when session.PendingCheckpoint?.Key.Occurrence == CheckpointOccurrence.TurnSuccessor =>
+                "land.position.operation-2.initiative-declaration" or "land.position.operation-3.initiative-declaration"
+                    when session.PendingCheckpoint?.Key.Occurrence == CheckpointOccurrence.TurnSuccessor =>
                     CampaignExercises.QuerySuccessorStageDeclarationSource(session),
                 "land.position.operation-2.initiative-declaration" => CampaignExercises.QueryStageEntryInitiativeDeclarationSource(session),
                 "land.position.operation-3.initiative-declaration" => CampaignStageThreePreambleAuthority.QueryStageThreeInitiativeDeclarationSource(session),
@@ -4556,6 +4574,7 @@ public enum CampaignHostQueryRejectionReason { None, InvalidAudience, InvalidSta
 public enum CampaignCombatSelectionSlot
 {
     StageOneFirst, StageOneSecond, StageTwoFirst, StageTwoSecond, StageThreeFirst, StageThreeSecond, SuccessorStageOneFirst, SuccessorStageOneSecond,
+    SuccessorLaterFirst, SuccessorLaterSecond,
 }
 
 // Host-private source data. These records must never be returned from an HTTP endpoint.

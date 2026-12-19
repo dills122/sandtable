@@ -3974,7 +3974,7 @@ public static partial class CampaignExercises
             })
             return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented);
         if (session.PendingCheckpoint?.Key is { } key && (key == CheckpointKey.TurnBoundary || key == CheckpointKey.TurnSuccessor))
-            return SubmitSuccessorReserve(session, submission);
+            return SubmitSuccessorReserve(session, submission, operationStage: 1);
         return CampaignCombatExerciseActions.Submit(session, submission) ?? Submit(session, submission);
     }
 

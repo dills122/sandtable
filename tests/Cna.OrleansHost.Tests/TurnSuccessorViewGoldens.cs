@@ -72,7 +72,8 @@ internal static class TurnSuccessorViewGoldens
 
     private sealed record DiscoveryDelta(string CampaignId, ulong Seed, int Prefix,
         [property: JsonConverter(typeof(JsonStringEnumConverter<CampaignActionAudience>))] CampaignActionAudience Owner,
-        string EventStreamHash, string Baseline, string Frontier, CampaignOpenSeatEntry[] OldOpen, CampaignOpenSeatEntry[] NewOpen);
+        string EventStreamHash, string Baseline, string Frontier, CampaignOpenSeatEntry[] OldOpen, CampaignOpenSeatEntry[] NewOpen,
+        string[]? PreviewEventStreamHashes = null);
 
     private static readonly Dictionary<(string CampaignId, ulong Seed, int Prefix, CampaignActionAudience Owner), DiscoveryDelta>
         DiscoveryDeltas = LoadDiscoveryDeltas();
@@ -83,6 +84,16 @@ internal static class TurnSuccessorViewGoldens
             typeof(TurnSuccessorViewGoldens), "SuccessorDiscoveryDeltas.json");
         return JsonSerializer.Deserialize<DiscoveryDelta[]>(data!)!
             .ToDictionary(row => (row.CampaignId, row.Seed, row.Prefix, row.Owner));
+    }
+
+    internal static IReadOnlyList<string> PreviewHashes(ExerciseSession frontier, CampaignCreationRequest request,
+        CampaignActionAudience owner)
+    {
+        var prefix = PendingOracleAssertions.HistoryCount(frontier) - 1;
+        var hashes = DiscoveryDeltas[(request.CampaignId, request.Seed, prefix, owner)].PreviewEventStreamHashes;
+        Assert.NotNull(hashes);
+        Assert.Equal(5, hashes.Length);
+        return hashes;
     }
 
     internal static CampaignOpenSeatEntry AssertDiscoveryDelta(ExerciseSession frontier, CampaignCreationRequest request,
