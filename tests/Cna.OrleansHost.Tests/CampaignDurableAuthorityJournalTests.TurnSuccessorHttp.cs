@@ -95,6 +95,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             await outward.IssueAndRedeemSeat(CampaignActionAudience.Axis, OperatorSecret),
             await outward.IssueAndRedeemSeat(CampaignActionAudience.Commonwealth, OperatorSecret),
         ];
+        // Wells v2 only: both seats' scenario cuts are checked at the first declaration of each turn,
+        // before any move of that turn, and at every later cut where both seats are read.
+        var wells = request.SetupId == "tp.race-to-the-wells.v2" ? new WellsScenarioAudit() : null;
         var firstSideSamples = new HashSet<string>(StringComparer.Ordinal);
         var secondSideSamples = new HashSet<string>(StringComparer.Ordinal);
         var secondSide = false;
@@ -189,12 +192,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             lastOwner = selected.Seat;
             if (selected.Stage is "initiative-order" or "stage-entry-initiative-declaration")
             {
+                if (wells is not null && declarations % 3 == 0)
+                {
+                    await wells.Observe(outward, seats);
+                    Assert.Equal(declarations / 3, wells.CompletedTurns);
+                }
                 // The paired rows audit the same HTTP prefix. Hand off before submitting the
                 // second successor's first declaration, or its Stage 2 declaration.
                 if (setup && declarations == handoff)
                 {
                     Assert.NotNull(laterStages);
-                    await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, laterStages);
+                    await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, laterStages, wells);
                     return;
                 }
                 declarations++;
@@ -360,7 +368,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                             CampaignExercises.QueryCheckpoint(session).PositionId);
                         if (laterStages is not null)
                         {
-                            await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, laterStages);
+                            await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, laterStages, wells);
                             return;
                         }
                         if (exerciseRuntimeBranch)

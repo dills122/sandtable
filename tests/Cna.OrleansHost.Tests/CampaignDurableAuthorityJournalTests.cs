@@ -2665,6 +2665,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         var coldObservationBytes = JsonSerializer.SerializeToUtf8Bytes(coldObservation);
                         Assert.Equal(liveOpenBytes, coldOpenBytes);
                         Assert.Equal(liveObservationBytes, coldObservationBytes);
+                        // The scenario cut is not part of the retained observation bytes, so compare it apart.
+                        Assert.Equal(JsonSerializer.SerializeToUtf8Bytes(liveObservation.Scenario),
+                            JsonSerializer.SerializeToUtf8Bytes(coldObservation.Scenario));
                         S7cPrefixCapture.Write("seat", $"{prefixAddress}/live/{audience}", new { Discovery = liveOpenBytes, Observation = liveObservationBytes });
                         S7cPrefixCapture.Write("seat", $"{prefixAddress}/cold/{audience}", new { Discovery = coldOpenBytes, Observation = coldObservationBytes });
                     }

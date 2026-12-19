@@ -41,6 +41,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var commonwealthObservation = await ReadObservation(outward, commonwealth);
         Assert.Equal(HttpStatusCode.OK, axisObservation.Status);
         Assert.Equal(HttpStatusCode.OK, commonwealthObservation.Status);
+        // Only the v2 pack publishes a board, tally, turn card or strength (#748).
+        AssertNoScenarioCut(axisObservation.Body);
+        AssertNoScenarioCut(commonwealthObservation.Body);
         Assert.Contains("north-rifle-01", axisObservation.Body);
         Assert.DoesNotContain("south-rifle-01", axisObservation.Body);
         Assert.Contains("south-rifle-01", commonwealthObservation.Body);

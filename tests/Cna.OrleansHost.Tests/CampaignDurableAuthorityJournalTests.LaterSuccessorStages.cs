@@ -132,7 +132,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
     private static async Task AssertLaterSuccessorStages(OwnerHttpHarness http, CampaignSeatCredential[] seats,
         CampaignDurableAuthorityJournal journal, JournalFixture fixture, ManualClock clock,
-        CampaignCreationRequest request, int initialTurn, LaterSuccessorJourney journey)
+        CampaignCreationRequest request, int initialTurn, LaterSuccessorJourney journey, WellsScenarioAudit? wells = null)
     {
         var terminal = journey.Terminal;
         var laterStageContact = terminal is null ? journey.CombatBlock : terminal.Combat;
@@ -185,7 +185,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(LaterSuccessorReserves[(firstStage == 3 ? 2 : 0)..], reserves);
                 Assert.NotNull(unusedDeclarationRef);
                 Assert.NotNull(lastAccepted);
-                await AssertTerminal(http, seats, fixture, clock, request, live, terminal.Expected, lastAccepted.Value, unusedDeclarationRef);
+                await AssertTerminal(http, seats, fixture, clock, request, live, terminal.Expected, lastAccepted.Value, unusedDeclarationRef, wells);
                 if (terminal.AuditPrefixTail)
                 {
                     // Every persisted prefix from the Turn 3 Stage 2 declaration to the result.
@@ -296,6 +296,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             }
 
             var candidates = new List<(CampaignSeatCredential Seat, string Stage, string Action, string Element)>();
+            var scenarioCuts = new List<string>();
             // The lighter walk asks both seats, and reads both observations, at every Reserve and
             // throughout its Combat block. Elsewhere it asks the last owner first.
             var bothSeats = !lean || position.EndsWith("reserve-designation", StringComparison.Ordinal)
@@ -307,6 +308,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(HttpStatusCode.OK, status);
                 var observation = bothSeats ? await ReadObservation(http, seat) : (Status: HttpStatusCode.OK, Body: "");
                 Assert.Equal(HttpStatusCode.OK, observation.Status);
+                if (bothSeats) scenarioCuts.Add(observation.Body);
                 var other = seats.Single(value => value.Audience != seat.Audience);
                 foreach (var enemy in CampaignOpenSeatCatalog.OwnedElementIds(live, other.Audience))
                 {
@@ -325,6 +327,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 }
             }
             Assert.True(candidates.Count > 0, $"Empty discovery at {position}.");
+            if (scenarioCuts.Count == seats.Length)
+            {
+                if (wells is not null) wells.Check(scenarioCuts);
+                else foreach (var body in scenarioCuts) AssertNoScenarioCut(body);
+            }
             if (turnThree && checkpoint.ContractVersion == 49)
             {
                 // Discovery previews the five System steps. Opening the owner's
@@ -505,7 +512,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     // every new request is refused, and the journal keeps its bytes.
     private static async Task AssertTerminal(OwnerHttpHarness http, CampaignSeatCredential[] seats, JournalFixture fixture,
         ManualClock clock, CampaignCreationRequest request, ExerciseSession live, CampaignHostTerminal expected,
-        (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference) last, string unusedDeclarationRef)
+        (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference) last, string unusedDeclarationRef,
+        WellsScenarioAudit? wells = null)
     {
         var checkpoint = CampaignExercises.QueryCheckpoint(live);
         Assert.Equal(42, checkpoint.ContractVersion);
@@ -520,6 +528,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
 
         var before = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
         var revisions = new List<string>();
+        var finalCuts = new List<string>();
         foreach (var seat in seats)
         {
             var (status, discovery) = await http.OpenForSeatResponse(seat);
@@ -531,6 +540,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             }
             var observation = await ReadObservation(http, seat);
             Assert.Equal(HttpStatusCode.OK, observation.Status);
+            finalCuts.Add(observation.Body);
             using (var view = JsonDocument.Parse(observation.Body))
             {
                 Assert.Equal(marker, view.RootElement.GetProperty("terminal").GetRawText());
@@ -554,6 +564,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             AssertGameOver(await http.SubmitResponse(seat, last.Element, last.Action, last.Revision + 1, last.Reference));
         }
         Assert.Equal(2, revisions.Distinct(StringComparer.Ordinal).Count());
+        // Wells v2 shows both seats the final tally, every holder and one summary. The other
+        // Wells packs reach the same result with no scenario cut at all.
+        if (wells is not null)
+        {
+            wells.Check(finalCuts, expected);
+            Assert.Equal(3, wells.CompletedTurns);
+            foreach (var seat in seats)
+                Assert.Equal(JsonSerializer.Serialize(CampaignHostObservation.Query(live, seat.Audience).Scenario),
+                    JsonSerializer.Serialize(CampaignHostObservation.Query(fixture.Open(clock).ReadVerified(request.CampaignId), seat.Audience).Scenario));
+        }
+        else foreach (var cut in finalCuts) AssertNoScenarioCut(cut);
         // The exact final submission still returns its receipt. Nothing new is appended.
         Assert.Equal(HttpStatusCode.OK, (await http.SubmitResponse(last.Seat, last.Element, last.Action, last.Revision, last.Reference)).Status);
         Assert.Equal(before, await fixture.ReadCanonicalCheckpointEvents(request.CampaignId));

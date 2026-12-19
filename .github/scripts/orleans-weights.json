@@ -286,6 +286,7 @@
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.WellsV2CommonwealthHolderPlaysTurnThreeStageTwo": 233.124,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.WellsV2CompletesLaterSuccessorStages": 535.787,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.WellsV2DirectedContactReplaysThroughHttp": 128.347,
+ "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.WellsV2ObservationPublishesTheBoardTallyAndOwnStrengthToEachSeat": 2.0,
  "Cna.OrleansHost.Tests.CampaignDurableCreationRetryTests.CorruptRetainedCreationCannotBeAcknowledged": 0.418,
  "Cna.OrleansHost.Tests.CampaignDurableCreationRetryTests.EveryChangedIdentityFieldConflictsWithoutWrites": 0.943,
  "Cna.OrleansHost.Tests.CampaignDurableCreationRetryTests.ExactRetryColdLoadsAdvancedHeadWithoutChangingEvidence": 0.619,
