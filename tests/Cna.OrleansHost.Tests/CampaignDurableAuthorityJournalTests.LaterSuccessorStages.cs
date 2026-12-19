@@ -586,6 +586,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         JournalFixture fixture, string campaignId, ExerciseSession session, string unusedDeclarationRef)
     {
         var before = await fixture.ReadCanonicalCheckpointEvents(campaignId);
+        // Only the Wells packs define a result. Here the scenario end stays an explicit refusal.
+        Assert.Null(CampaignHostAdapter.QueryTerminal(session));
+        foreach (var seat in seats)
+            Assert.Null(CampaignHostObservation.Query(session, seat.Audience).Terminal);
         var terminal = CampaignHostAdapter.TryCompleteStageEntrySystemStep(session);
         Assert.NotNull(terminal);
         Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, terminal.Value.Result.RejectionReason);
