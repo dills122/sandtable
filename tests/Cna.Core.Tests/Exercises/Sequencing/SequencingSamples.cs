@@ -84,6 +84,9 @@ internal static class SequencingScenarios
     internal static SequencingRecorder DriveTurnBoundary(int initialGameTurn, ulong seed) =>
         DrivePregameThroughStageThreeFirstSide($"rules-lab.breakdown.turn-boundary.gt{initialGameTurn}.v1", seed, true);
 
+    internal static SequencingRecorder DriveTurnBoundary(string setupId, ulong seed) =>
+        DrivePregameThroughStageThreeFirstSide(setupId, seed, rollover: true, completionOnly: true);
+
     internal static SequencingRecorder DriveReactionFixture() =>
         DrivePregameThroughStageThreeFirstSide(Cna1979BreakdownSetupCatalog.ReactionSetupId, completionOnly: true);
 
@@ -253,6 +256,7 @@ internal static class SequencingScenarios
     {
         var element = audience == CampaignActionAudience.Axis ? "axis-infantry" : "commonwealth-infantry";
         if (session.CurrentSnapshot.Setup.SetupId is Cna1979BreakdownSetupCatalog.RaceToTheWellsSetupId
+            or Cna1979BreakdownSetupCatalog.RaceToTheWellsV2SetupId
             or Cna1979BreakdownSetupCatalog.RaceToTheWellsContactLabSetupId)
             element = audience == CampaignActionAudience.Axis ? "north-rifle-10" : "south-rifle-13";
         var checkpoint = CampaignExercises.QueryCheckpoint(session);

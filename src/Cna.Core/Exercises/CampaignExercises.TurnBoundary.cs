@@ -125,6 +125,39 @@ public static partial class CampaignExercises
         { throw new InvalidOperationException("Terminal result requires the terminal pass's settled World.", error); }
     }
 
+    // One row per completed turn, oldest first. Each row comes from that turn's accepted terminal
+    // pass and the settled World retained beside it, so a cold replay yields the same rows. Null
+    // when a completed turn's pass or World is not retained: the caller then publishes no tally.
+    internal static IReadOnlyList<WellsTallyRow>? QueryCompletedWellsTallies(ExerciseSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!WellsTally.Admits(session.Context)) return null;
+        var rows = new List<WellsTallyRow>();
+        try
+        {
+            if (session.CurrentHistory.LastOrDefault() is CampaignNativePostCombatPassV42 { NextPositionId: "land.position.end-of-turn" })
+                rows.Add(CompletedTurnTally(session));
+            for (var turn = CampaignGameTurn.CurrentGameTurn(session); RolloverInto(session, turn) is { } rollover; turn--)
+                rows.Add(CompletedTurnTally(rollover.Predecessor ?? throw new InvalidOperationException("Rollover has no predecessor.")));
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+        rows.Reverse();
+        return rows;
+    }
+
+    private static WellsTallyRow CompletedTurnTally(ExerciseSession closed)
+    {
+        if (closed.CurrentHistory.LastOrDefault() is not CampaignNativePostCombatPassV42 pass)
+            throw new InvalidOperationException("A completed turn ends with its terminal pass.");
+        var world = IsSuccessorEndOfTurn(closed) ? SettledSuccessorWorld(closed)
+            : closed.RetainedState<CampaignNativeRepeatAssaultRuntime>(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault)?.Release?.World
+                ?? throw new InvalidOperationException("A completed turn retains its settled World.");
+        return WellsTally.Project(closed.Context, world, pass);
+    }
+
     private static CampaignWorldSnapshotV6? SuccessorStageWorld(ExerciseSession predecessor, object campaignEvent)
     {
         if (campaignEvent is CampaignNativeInitiativeDeclarationV49 { OperationStage: 2 or 3 }

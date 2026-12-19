@@ -70,6 +70,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         using var otherObservation = JsonDocument.Parse(other.Body);
         Assert.NotEqual(root.GetProperty("observationRevision").GetString(),
             otherObservation.RootElement.GetProperty("observationRevision").GetString());
+        var otherDiscovery = await outward.OpenForSeatResponse(cw);
+        Assert.Equal(HttpStatusCode.OK, discovery.Status);
+        Assert.Equal(HttpStatusCode.OK, otherDiscovery.Status);
+        AssertPinnedNonWellsBytes((body, discovery.Body), (other.Body, otherDiscovery.Body));
 
         var elapsed = new List<double>();
         for (var i = 0; i < 20; i++)

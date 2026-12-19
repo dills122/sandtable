@@ -46,9 +46,11 @@ terminal open. Stop with Ctrl+C and relaunch the same build and save to check re
 1. Confirm the live campaign is **Race to the Wells v2**. Check for the 12 × 13 hex map
    and three wells. The optional `combat-gt1` demo and the mocked
    `/hot-seat-wells` route cannot satisfy this check.
-   [Host layout](https://github.com/dills122/sandtable/issues/748),
-   connected map and the result screen are in progress. The Host already reports the
-   Turn 3 result to both seats.
+   The Host publishes this board, the wells tally, the turn card and each seat's own
+   strength in the [seat observation](../specs/campaign-seat-observation-v2.md#race-to-the-wells-v2-scenario-fields)
+   ([#748](https://github.com/dills122/sandtable/issues/748)), and the connected map draws
+   them. A well reads `unknown` unless your own counter stands on it. The result screen
+   is in progress. The Host already reports the Turn 3 result to both seats.
 2. Assign Axis and Commonwealth to different players. Use one browser. At each neutral
    handoff, check that the previous seat's view is gone. Pass the device and let the
    named player confirm. Follow the offered decisions, including **Review and end phase**.

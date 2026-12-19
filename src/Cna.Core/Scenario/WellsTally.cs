@@ -37,6 +37,59 @@ internal static class WellsTally
         return admitted is not null && artifact.Identity == admitted.Identity && context.Scenario.ScenarioId == scenarioId;
     }
 
+    /// <summary>True only for the v2 pack with its own scenario, the one board the Host draws.</summary>
+    internal static bool AdmitsV2(CampaignContentContext context) =>
+        Admits(context) && context.ArtifactV6!.Identity.PackId == Cna1979BreakdownContentCatalog.RaceToTheWellsV2PackId;
+
+    // The generator records well markers as synthetic provenance locators because V6 has no
+    // semantic location-tag field. Derive them rather than maintaining a second coordinate list.
+    internal static IReadOnlyList<string> Wells(ContentPackV6Artifact artifact) =>
+        [.. artifact.Definition.LegacyDefinition.Locations.Where(location => location.Origin.References.Any(reference =>
+                reference.SourceId == SourceId && reference.Locator == $"map.well.{location.LocationId}"))
+            .Select(location => location.LocationId).Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// The one control rule: each well maps to the side that alone has surviving counters on it,
+    /// or to null. A destroyed counter cannot hold a well; a hex occupied by surviving counters
+    /// from both sides is contested and does not count for either side.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string?> Control(ContentPackV6Artifact artifact, CampaignWorldSnapshotV6 world)
+    {
+        var sides = artifact.Definition.LegacyDefinition.Elements.ToDictionary(element => element.ElementId,
+            element => element.SideId, StringComparer.Ordinal);
+        var present = world.Elements.Where(element => element.Components.Sum(component => (long)component.CurrentToe) > 0)
+            .ToLookup(element => element.CurrentLocationId, element => sides[element.ElementId], StringComparer.Ordinal);
+        return Wells(artifact).ToDictionary(well => well, well =>
+        {
+            var held = present[well].Distinct(StringComparer.Ordinal).ToArray();
+            return held.Length == 1 ? held[0] : null;
+        }, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The standing before any turn is completed, from the scenario's own initial placements.
+    /// Nothing has been lost yet, so both loss totals are zero.
+    /// </summary>
+    internal static WellsTallyRow Initial(CampaignContentContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.ArtifactV6 is not { } artifact || !Admits(context))
+            throw new ArgumentException("Wells tally requires the admitted Race to the Wells content.", nameof(context));
+        var definition = artifact.Definition;
+        var sides = definition.LegacyDefinition.Elements.ToDictionary(element => element.ElementId,
+            element => element.SideId, StringComparer.Ordinal);
+        var strength = definition.InitialPlacementCombatFacts.Where(facts => facts.ScenarioId == context.Scenario.ScenarioId)
+            .ToDictionary(facts => facts.ElementId, facts => facts.InitialComponentToes.Sum(toe => (long)toe.CurrentToe), StringComparer.Ordinal);
+        var present = context.Scenario.InitialPlacements
+            .Where(placement => strength.TryGetValue(placement.ElementId, out var toe) && toe > 0)
+            .ToLookup(placement => placement.LocationId, placement => sides[placement.ElementId], StringComparer.Ordinal);
+        var wells = Wells(artifact);
+        var holders = wells.Select(well => present[well].Distinct(StringComparer.Ordinal).ToArray())
+            .Where(held => held.Length == 1).Select(held => held[0]).ToArray();
+        return new(0, wells.Count, holders.Count(side => side == NorthSideId), holders.Count(side => side == SouthSideId),
+            0, 0, WellsStanding.Draw, false);
+    }
+
     /// <summary>
     /// Computes one preview tally row from a verified terminal post-combat pass and its retained
     /// world. The caller must obtain those inputs from accepted/replayed history; this projection
@@ -65,24 +118,13 @@ internal static class WellsTally
             throw new ArgumentException("Wells tally requires the terminal post-combat pass and its matching final-stage world.", nameof(terminalPass));
 
         var definition = artifact.Definition;
-        // The generator records well markers as synthetic provenance locators because V6 has no
-        // semantic location-tag field. Derive them rather than maintaining a second coordinate list.
-        var wells = definition.LegacyDefinition.Locations.Where(location => location.Origin.References.Any(reference =>
-                reference.SourceId == SourceId && reference.Locator == $"map.well.{location.LocationId}"))
-            .Select(location => location.LocationId).ToHashSet(StringComparer.Ordinal);
         var sides = definition.LegacyDefinition.Elements.ToDictionary(element => element.ElementId,
             element => element.SideId, StringComparer.Ordinal);
         var initial = definition.InitialPlacementCombatFacts.Where(facts => facts.ScenarioId == scenarioId)
             .ToDictionary(facts => facts.ElementId, facts => facts.InitialComponentToes.Sum(toe => (long)toe.CurrentToe), StringComparer.Ordinal);
         var current = world.Elements.ToDictionary(element => element.ElementId,
             element => element.Components.Sum(component => (long)component.CurrentToe), StringComparer.Ordinal);
-
-        // A destroyed counter cannot hold a well; a hex occupied by surviving counters from
-        // both sides is contested and does not count for either side.
-        var holders = world.Elements.Where(element => wells.Contains(element.CurrentLocationId) && current[element.ElementId] > 0)
-            .GroupBy(element => element.CurrentLocationId, StringComparer.Ordinal)
-            .Select(group => group.Select(element => sides[element.ElementId]).Distinct(StringComparer.Ordinal).ToArray())
-            .Where(group => group.Length == 1).Select(group => group[0]).ToArray();
+        var holders = Control(artifact, world).Values.Where(side => side is not null).ToArray();
         var northWells = holders.Count(side => side == NorthSideId);
         var southWells = holders.Count(side => side == SouthSideId);
         var northLosses = Losses(NorthSideId);
@@ -90,7 +132,7 @@ internal static class WellsTally
         var comparison = northWells.CompareTo(southWells);
         if (comparison == 0) comparison = southLosses.CompareTo(northLosses);
         var standing = comparison == 0 ? WellsStanding.Draw : comparison > 0 ? WellsStanding.North : WellsStanding.South;
-        return new(gameTurn, wells.Count, northWells, southWells, northLosses, southLosses, standing,
+        return new(gameTurn, Wells(artifact).Count, northWells, southWells, northLosses, southLosses, standing,
             gameTurn == context.Scenario.End.GameTurn);
 
         long Losses(string sideId) => world.Elements.Where(element => sides[element.ElementId] == sideId)

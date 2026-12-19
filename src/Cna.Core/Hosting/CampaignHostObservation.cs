@@ -35,6 +35,14 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public CampaignHostTerminal? Terminal { get; init; }
 
+    /// <summary>
+    /// The Race to the Wells v2 scenario cut, null for every other campaign. Never written into
+    /// this record's JSON, so the retained observation bytes of every campaign are unchanged.
+    /// The outward observation publishes it as separate optional fields.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public CampaignHostScenario? Scenario { get; init; }
+
     public static CampaignHostObservation Unavailable(CampaignHostObservationPosition? position = null) =>
         new(position, false, [], [], [], []);
 
@@ -67,11 +75,14 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
             .LastOrDefault(value => value.GameTurn == turn && value.OperationStage == stage)?.ToOrder()
             ?? snapshot.OperationStageOrders.SingleOrDefault(value =>
                 value.GameTurn == turn && value.OperationStage == stage);
-        var holder = session.CurrentHistory.OfType<CampaignNativeTurnInitiativeV56>()
-            .LastOrDefault()?.Holder ?? snapshot.InitiativeHolder;
+        var initiative = session.CurrentHistory.OfType<CampaignNativeTurnInitiativeV56>().LastOrDefault();
+        // V55 advances the card before V56 determines the new turn's initiative.
+        var cardHolder = CampaignGameTurn.IsInitialTurn(session)
+            ? snapshot.InitiativeHolder
+            : initiative?.GameTurn == turn ? initiative.Holder : null;
         var active = position?.ActorRole switch
         {
-            LandActorRole.InitiativeHolder => holder,
+            LandActorRole.InitiativeHolder => initiative?.Holder ?? snapshot.InitiativeHolder,
             LandActorRole.FirstActingSide => order?.FirstSide,
             LandActorRole.SecondActingSide => order?.SecondSide,
             LandActorRole.Commonwealth => LandSide.Commonwealth,
@@ -96,6 +107,7 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
                 value.ApparentLocationId, CampaignContactTransitionCodec.Identification(value.Identification),
                 value.Access == CampaignContactAccess.Side ? "side" : "observer", value.IsCurrent))
             .ToArray();
+        var terminal = CampaignHostAdapter.QueryTerminal(session);
         return new CampaignHostObservation(cursor, true,
             definition.Locations.OrderBy(value => value.LocationId, StringComparer.Ordinal)
                 .Select(value => new CampaignHostObservationLocation(value.LocationId, value.LocationId)).ToArray(),
@@ -106,7 +118,10 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
                 .Select(value => new CampaignHostObservationEdge(value.FirstLocationId, value.SecondLocationId)).ToArray(),
             own.Select(value => new CampaignHostObservationElement(value.ElementId, value.ParentFormationId,
                 value.CurrentLocationId, value.ElementId)).ToArray(), contacts)
-        { Terminal = CampaignHostAdapter.QueryTerminal(session) };
+        {
+            Terminal = terminal,
+            Scenario = CampaignHostScenario.Project(session, world, side, turn, stage, cardHolder, terminal),
+        };
     }
 
     private static string? Side(LandSide? side) => side switch
