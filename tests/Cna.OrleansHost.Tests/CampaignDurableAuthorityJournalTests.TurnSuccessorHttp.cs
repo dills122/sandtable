@@ -49,7 +49,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     private static async Task RunSuccessorFirstMovementHttp(int initialTurn, ulong seed, bool raceToTheWells,
         bool exerciseSuccessorReaction, bool wellsV2 = false, bool completeFirstSide = false, bool exerciseRuntimeBranch = false,
         bool combatFixture = false, bool completeStageTwoPreamble = false, OptionSample optionSample = OptionSample.None,
-        LaterSuccessorJourney? laterStages = null)
+        LaterSuccessorJourney? laterStages = null, TerminalLeg leg = TerminalLeg.Whole)
     {
         var laterStageContact = laterStages?.CombatBlock;
         var setup = laterStages?.Audit is LaterAudit.FromEntry or LaterAudit.FromStageTwo;
@@ -98,7 +98,19 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var firstSideSamples = new HashSet<string>(StringComparer.Ordinal);
         var secondSideSamples = new HashSet<string>(StringComparer.Ordinal);
         var secondSide = false;
+        // Both seed-104 result rows resume after the Turn 3 Stage 2 declaration.
+        const int splitDeclaration = 8;
         var declarations = 0;
+        var firstStep = 0;
+        if (leg == TerminalLeg.Result)
+        {
+            var cut = ReadTerminalCheckpoint(campaignId);
+            await RestoreTerminalCheckpoint(fixture, campaignId, cut);
+            journal.ReadVerified(campaignId);
+            declarations = splitDeclaration;
+            firstStep = cut.OwnerSteps;
+            lastOwner = seats.Single(seat => seat.Audience == CampaignActionAudience.Commonwealth);
+        }
         CampaignActionAudience? successorInitiativeHolder = null;
         var moved = false;
         var selectedRuntimeBranch = false;
@@ -107,7 +119,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var designated = false;
         var livePreamble = new Dictionary<int, ExerciseSession>();
         var priorTurnMoves = new HashSet<(int Declaration, CampaignActionAudience Audience)>();
-        for (var step = 0; step < (resultOnly ? 380 : handoff >= 7 ? 300 : exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
+        for (var step = firstStep; step < (resultOnly ? 380 : handoff >= 7 ? 300 : exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
         {
             var seatViews = new List<(string Discovery, string Observation, string[] Elements)>();
             var advertised = new List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)>();
@@ -336,6 +348,15 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             lastSetup = (selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action);
             if (successorOwnerStep)
                 Assert.Equal((accepted, response), await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action));
+            if (leg == TerminalLeg.Prefix && declarations == splitDeclaration
+                && selected.Stage == "stage-entry-initiative-declaration")
+            {
+                var prefix = ReadTerminalCheckpoint(campaignId);
+                Assert.Equal(prefix.OwnerSteps, step + 1);
+                var events = await fixture.ReadCanonicalCheckpointEvents(campaignId);
+                Assert.Equal(prefix.CanonicalEvents, events.Skip(1)); // Exclude genesis.
+                return;
+            }
             if (setup && declarations >= 5) continue;
             if (completeFirstSide || declarations == 4)
             {
