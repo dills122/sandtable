@@ -642,6 +642,25 @@ class HarnessTests(unittest.TestCase):
         usage = next(line for line in help_text.splitlines() if '--record-legality-fixture' in line)
         self.assertIn('game-end', usage)
 
+    def test_record_legality_fixture_preserves_file_created_during_walk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = pathlib.Path(tmp) / 'walk.json.gz'
+            args = ['dotnet', str(DLL), '--record-legality-fixture', 'wells-v2', '66', 'game-end', 'advance',
+                    '1', str(output)]
+            with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as process:
+                try:
+                    # Wait for argument validation, then simulate another writer winning the path.
+                    self.assertIn('starting legality walk', process.stdout.readline())
+                    with output.open('xb') as winner:
+                        winner.write(b'first recording')
+                    log, _ = process.communicate(timeout=600)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+            self.assertEqual(process.returncode, 1, log)
+            self.assertIn('refusing to overwrite existing fixture', log)
+            self.assertEqual(output.read_bytes(), b'first recording')
+
     def test_record_legality_fixture(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = pathlib.Path(tmp) / 'walk.json.gz'

@@ -44,6 +44,7 @@ internal static class LegalityFixtureRecorder
             ContactLab = scenario == "contact",
         };
         var id = $"legality-{scenario}-{seedArg}-{policy}";
+        Console.WriteLine($"{id}: starting legality walk.");
         var (creation, _) = InProcessDriver.Creation(config, id);
         var random = seed ^ 0x9e3779b97f4a7c15UL;
         var steps = 0;
@@ -125,7 +126,17 @@ internal static class LegalityFixtureRecorder
                 rows.Add([reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1),
                     .. Enumerable.Range(2, 4).Select(column => Convert.ToBase64String((byte[])reader.GetValue(column)))]);
         }
-        await using (var file = File.Create(output))
+        FileStream file;
+        try
+        {
+            file = File.Open(output, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        }
+        catch (IOException) when (File.Exists(output))
+        {
+            Console.Error.WriteLine($"{id}: refusing to overwrite existing fixture {output}.");
+            return 1;
+        }
+        await using (file)
         await using (var gzip = new GZipStream(file, CompressionLevel.SmallestSize))
             await JsonSerializer.SerializeAsync(gzip, new
             {
