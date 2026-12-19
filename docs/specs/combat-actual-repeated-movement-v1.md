@@ -1,7 +1,7 @@
 # Actual repeated ordinary Movement v1
 
 This private executable reference consumes the authenticated `repeat` outcome of
-[actual post-assault continuation](combat-actual-post-assault-continuation-v1.md).
+actual post-assault continuation (archived: `docs/specs/combat-actual-post-assault-continuation-v1.md`).
 It publishes ordinary owner moves in the newly active ordinal 2 cycle. It does not complete
 Movement or the selected branch. Native C#, Reaction, stop interrupts, Breakdown, Convoy,
 subsequent Combat, further repeat/finish and public persistence remain separate contracts.

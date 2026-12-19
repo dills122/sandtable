@@ -8,8 +8,8 @@
 
 **Status:** research/scoping only. No code or tests were changed to produce this
 document. Does not modify or supersede
-[`2026-11-21-initial-engine-release-scope.md`](2026-11-21-initial-engine-release-scope.md)
-or [`2026-11-22-engine-release-session-summary.md`](2026-11-22-engine-release-session-summary.md),
+`2026-11-21-initial-engine-release-scope.md`
+or `2026-11-22-engine-release-session-summary.md`,
 which remain the coordinator's record of the just-shipped Operation Stage 1
 release. This document answers the question those docs explicitly deferred:
 what would it take to go from "one Operation Stage 1, both sides" to "all 6
@@ -902,7 +902,7 @@ work.** Implementation proceeds per the hybrid: apply the "role as data"
 refactor to the 7 enumerated decision-point classes, scoped to Stage 2
 only, with the defined fallback (finish Stage 2 "hand-build it" style) if
 the refactor does not generalize cleanly. See
-[`2026-11-22-mts-a-stage2-role-as-data-implementation.md`](2026-11-22-mts-a-stage2-role-as-data-implementation.md)
+`2026-11-22-mts-a-stage2-role-as-data-implementation.md`
 for the implementation record.
 
 ---

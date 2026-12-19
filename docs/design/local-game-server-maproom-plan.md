@@ -148,7 +148,7 @@ step against its predecessor and successor without publishing it. Its typed pair
 bind to the temporary host's exact committed head and both private successor cuts. The
 approved fixed copy catalog and process-local tracker now retain per-seat cursor/window
 and approved entries atomically, including a narrow Reaction case whose current own rows
-are suppressed. [Diary source contract](../specs/maproom-audience-diary-source-v1.md)
+are suppressed. Diary source contract (archived: `docs/specs/maproom-audience-diary-source-v1.md`)
 records the boundary. In-process two-seat Reaction publication proof and coherent successor
 projection remain gates; the browser projector still admits only state version 1, empty diary
 and cursor `0`.

@@ -17,8 +17,8 @@ fixture. A row label or supplied hash alone cannot authorize import.
 
 Core reconstructs independent Rules10/Content7/Setup7/configuration context
 from the hash-pinned authority-envelope source, replays all eleven ledgers via
-the [A1 validator](p01-r03-validation-checkpoint-v1.md), and recomputes the
-[same-cut source attestation](p01-r03-same-cut-source-attestation-v1.md).
+the A1 validator (archived: `docs/specs/p01-r03-validation-checkpoint-v1.md`), and recomputes the
+same-cut source attestation (archived: `docs/specs/p01-r03-same-cut-source-attestation-v1.md`).
 The façade returns copies of the canonical import, Control, checkpoint and
 attestation bytes plus the campaign ID derived from the validated original
 CreationRequest. Callers cannot construct a validation result through its

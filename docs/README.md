@@ -1,88 +1,80 @@
-# Sandtable Documentation Index
+# Sandtable documentation index
 
-[README](../README.md) owns the project overview and setup, [technical design](../tech-design.md)
-owns architecture, and [naming](../naming-overview.md) owns vocabulary. The
-[pre-alpha roadmap](roadmap/pre-alpha-roadmap.md) is the canonical current delivery ledger.
-Research and reviews record their dated checkpoints; they are not competing status ledgers.
+This directory holds current truth only. Plans, handoffs, review logs, proofs and superseded
+specifications were removed on 2026-12-19 and live in the annotated Git tag
+`docs-archive-2026-12-19`. Nothing here is a second status ledger: the
+[roadmap](roadmap/pre-alpha-roadmap.md) owns delivery status.
 
-## Start here
+## Owners of truth
 
-- [Rights and non-ownership disclaimer](../README.md#disclaimer)
-- [First-release audit](research/2026-10-05-first-release-audit.md): October 5 evidence and release exit gates
-- [Roadmap checkpoint and next gates](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates)
-- [Angular workspace and Storybook](../src/Cna.Maproom/README.md): implementation setup, components, patterns and checks
-- [Local server and Angular Maproom plan](design/local-game-server-maproom-plan.md): accepted stack, small slices and temporary/durable hosting gates
-- [MAP-05 trusted host protocol](specs/maproom-trusted-host-protocol-v1.md): private accepted-step evidence, publication fencing, restore and bounded System progression
-- [Field Atlas design system v0](design/maproom-design-system-v0.md) and [operations workspace preview](design/maproom-style-study/index.html): linked synthetic map, order workflow, formation ledger and War Diary
-- [Contributor workflow](../CONTRIBUTING.md) and [security policy](../SECURITY.md)
-- [Focused local testing](runbooks/local-testing.md): project/class/method selection and CI-compatible Core chunks
-- [Exercise Runner runbook](runbooks/exercise-runner.md)
-- [Proving Ground runbook](runbooks/proving-ground.md): Docker Development preview, service matrix and seed/playtest gates
-- [Optional OCR scrutiny runbook](runbooks/optional-code-review.md): cost-gated PR-review workflow and scope rules
-- [Engineering hardening register](work/2026-11-engineering-hardening-register.md): November review findings, acceptance gates and scheduling
-- [Review process and optional OCR scrutiny](work/2026-11-review-process.md): merge gates, label policy, scope limits and human checkpoint
-- [Architecture review aid](review/README.md): [charter](review/architecture-charter.md), [prompt](review/architecture-review-prompt.md) and [local runner](../scripts/architecture-review.sh)
-- [Checked Reaction Maneuver evidence](research/simulator-reaction-trajectories.md)
-- [Rules9 simulator check-in](research/simulator-post-merge-checkin.md)
-- [Combat verifier pin maintenance inventory](research/combat-verification-pin-maintenance.md)
-- [Measured CI Core capacity split](research/2026-10-14-ci-core-capacity-proposal.md): five exact-row leaves, unchanged budgets and exhaustive coverage
+| Question | Read this |
+| --- | --- |
+| What is the project, how do I set it up, what are the rights limits? | [README](../README.md) and its [disclaimer](../README.md#disclaimer), [NOTICE](../NOTICE) |
+| Architecture, authority boundaries, event and determinism rules | [tech-design.md](../tech-design.md), [architecture charter](review/architecture-charter.md) (invariants A1 to A13) |
+| Vocabulary | [naming-overview.md](../naming-overview.md) |
+| Agent rules, commands, serial lanes | [AGENTS.md](../AGENTS.md), [worker rules](../.agents/ao/worker-rules.md), [orchestrator rules](../.agents/ao/orchestrator-rules.md) |
+| Delivery status and next gates | [Roadmap checkpoint](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates), [decision checkpoints](roadmap/pre-alpha-roadmap.md#decision-checkpoints) |
+| Review and merge gates | [Review process](work/2026-11-review-process.md), [contributor guide](../CONTRIBUTING.md), [architecture review aid](review/README.md) |
+| Open engineering debt | [Hardening register](work/2026-11-engineering-hardening-register.md) |
 
-Current checkpoint (2026-11-26, #669): the Development/loopback HTTP Host traverses
-all 112 Turn 1 catalog positions for a fresh synthetic campaign through both sides of
-Stages 1–3 and stops at the open, unaccepted Turn 2 Reserve. Seeded replay and bounded
-Combat owner rounds are witnessed; native Reaction resolution remains unsupported (#655).
-See the [roadmap](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates) and
-[load harness](../tools/Cna.LoadHarness/README.md) for distinct HTTP and automation scope.
-The six-turn sourced scenario, Maproom hot-seat acceptance, Turn 2 Reserve acceptance,
-victory/supply rulings and source-content separation are not complete. Dated research,
-reviews, specs and scoping papers retain their original evidence cut, not today's status.
+## Technical Preview (Race to the Wells)
 
-## Governing capability packages
+- [Disclosed simplifications](preview-disclosed-simplifications.md): what the Preview deliberately does not model.
+- [Acceptance checklist](work/preview-acceptance.md): the frozen definition of done.
+- [Rehearsal](work/preview-rehearsal.md): how to run the automated local rehearsal.
+- [Terminal result](work/wells-terminal-result.md): the Turn 3 rule (more wells wins, tie draws).
+- [Play bundles](work/technical-preview-bundles.md) and [embedded local play](work/embedded-local-play.md): build, package and play from a checkout.
+- [Full-game bot soak](work/full-game-bot-soak.md): HTTP bot soak procedure.
+- Rights: [counsel questions](work/2026-11-counsel-questions.md), [rights and provenance memo](work/plans/2026-11-25-rights-and-provenance-memo.md), [source-derived inventory](work/2026-11-source-derived-inventory.md).
 
-| Capability | Specification | Technical design | Supporting research |
-| --- | --- | --- | --- |
-| Initiative Determination | [Spec](specs/initiative-determination.md) | [Design](design/initiative-determination.md) | [Spike](research/initiative-determination-spike.md) |
-| Content Pack | [Spec](specs/content-pack-v1.md) | [Design](design/content-pack-v1.md) | [Spike](research/content-pack-v1-spike.md) |
-| Campaign World | [Spec](specs/campaign-world-v1.md) | [Design](design/campaign-world-v1.md) | Content Pack package above |
-| Campaign Observation | [Spec](specs/campaign-observation-v1.md) | [Design](design/campaign-observation-v1.md) | [Fog-boundary spike](research/observation-and-fog-boundary-spike.md) |
-| Legal Actions | [Spec](specs/legal-actions-v1.md) | [Design](design/legal-actions-v1.md) | [Action-boundary spike](research/turn-preamble-action-boundary-spike.md) |
-| Weather Determination | [Spec](specs/weather-determination-v1.md) | [Design](design/weather-determination-v1.md) | [Preamble spike](research/operation-stage-preamble-spike.md) |
-| Operation-Stage Entry | [Spec](specs/operation-stage-entry-v1.md) | [Design](design/operation-stage-entry-v1.md) | [Spike](research/operation-stage-entry-spike.md) |
-| Reserve Designation | [Spec](specs/reserve-designation-v1.md) | [Design](design/reserve-designation-v1.md) | [Spike](research/reserve-designation-spike.md) |
-| Exercise Harness | [Spec](specs/exercise-harness-v1.md) | [Design](design/exercise-harness-v1.md) | [Capability](research/exercise-capability-and-replay-spike.md), [artifacts](research/exercise-evidence-artifact-spike.md), [reproducibility](research/exercise-reproducibility-and-pairing-spike.md) |
+## Run, test and operate
 
-## Combat and continual-cycle work
+- [Local testing](runbooks/local-testing.md): focused suites, class and method scope, CI-compatible shards.
+- [Exercise Runner](runbooks/exercise-runner.md), [Proving Ground](runbooks/proving-ground.md) (Docker preview stack), [durable journal recovery](runbooks/durable-journal-recovery.md).
+- [Optional OCR scrutiny](runbooks/optional-code-review.md): the paid, label-gated review pass.
+- CI: [design decision](work/2026-11-25-ci-redesign-decision.md), [timing manifest](work/2026-11-25-ci-timing-manifest-zero-registration.md), [Orleans hosted weights](work/orleans-hosted-weights.md), [capacity baseline](work/2026-11-25-capacity-benchmark-baseline.md).
+- Load harness background: [capacity probes](work/2026-11-capacity-probe-results.md), [performance profile](work/2026-11-performance-profile-and-fixes.md), [verified working set](work/2026-11-l10b-verified-working-set-design.md).
 
-- [Combined implementation plan](design/combat-cycle-implementation-plan.md): private tasks, evidence and activation gates
-- [Source inventory](research/combat-cycle-source-inventory.md) and [rules/result-surface spike](research/combat-rules-result-surface-spike.md)
-- [Policy reconciliation](design/combat-cycle-policy-reconciliation.md): accepted owner decisions
-- [Actual-selection contract](specs/combat-actual-selection-v1.md): merged private executable boundary
-- [Actual repeated Movement completion](specs/combat-actual-repeated-movement-completion-v1.md): private stop/System-resolution/owner-completion contract through ordinal2 Breakdown entry, now consumed by C04 private native code; review/CI/public activation remain separate gates
-- [Actual repeated Breakdown completion](specs/combat-actual-repeated-breakdown-completion-v1.md): private authentic terminal RMC/six-ledger ingress plus independent seventh ledger; one System completion into Combat Position Determination, now consumed by private B03 native code; review/CI/public activation remain separate
-- [Author delivery review and owner disposition](reviews/combat-delivery-plan-author-review.md#owner-disposition)
-- [Orleans publication feasibility](research/orleans-publication-feasibility.md): publication obligations distinct from Core
+## Live contracts
 
-Movement and Breakdown governing packages: [Movement spec](specs/movement-foundation-v1.md),
-[Movement design](design/movement-foundation-v1.md), [Breakdown spec](specs/breakdown-adjudication-v1.md),
-[Breakdown design](design/breakdown-adjudication-v1.md), [ZOC/Reaction spec](specs/zoc-reaction-v1.md),
-and [ZOC/Reaction design](design/zoc-reaction-v1.md).
+- Outward HTTP: [seat observation v2](specs/campaign-seat-observation-v2.md), [open for seat](work/plans/2026-11-25-open-for-seat-contract.md), [outward API reference](work/plans/2026-11-22-outward-http-api-reference.md).
+- Host and persistence: [durable authority journal](specs/campaign-durable-authority-journal-v1.md), [durable hosting design](design/durable-orleans-campaign-hosting.md), [Postgres migration design](work/plans/2026-11-18-postgres-migration-design.md), [embedded local journal](work/plans/2026-11-25-embedded-local-journal-design.md).
+- Maproom: [trusted host protocol](specs/maproom-trusted-host-protocol-v1.md), [hex map contract](design/maproom-hex-map-contract.md), [scenario UI contract](design/maproom-scenario-ui-contract.md), [connected local read](design/maproom-connected-local-read.md), [design system](design/maproom-design-system-v0.md), [Angular workspace](../src/Cna.Maproom/README.md).
+- Code direction that source comments cite: [codebase overhaul](work/plans/2026-11-23-codebase-overhaul-direction.md) (analyzers, architecture tests), [maintainability refactor](work/plans/2026-11-24-maintainability-refactor-direction.md), [multi-turn scoping](work/plans/2026-11-22-multi-turn-multi-stage-scoping.md).
 
-## Future product work and retained evidence
+## Machine-read files: do not edit or move
 
-[Player Intent Composer](specs/player-intent-composer-v1.md) and its
-[design](design/player-intent-composer-v1.md) are reviewed future work. Parser adoption, hosted
-lifecycle and model-backed play remain roadmap gates.
+Most of what remains under `specs/` is test data and proof tooling, not prose.
 
-- [Research directory](research/): source investigations, spikes, simulator studies and decision packets
-- [Review directory](reviews/): independent assessments and reconciliation history
-- [Historical project ledger](research/2026-10-05-project-documentation-snapshot.md): former detailed README checkpoint record
-- [Contract directory](specs/): exact versions, frozen schemas and executable contract evidence
-- [Design directory](design/): domain rationale and delivery plans
+- `specs/fixtures/`, `specs/*.schema.json`, `specs/*.json`, `research/fixtures/`: copied into test
+  output by `tests/Cna.Core.Tests/Cna.Core.Tests.csproj`, embedded by `src/Cna.Core`, or read from the
+  repository root by tests.
+- `specs/verify-*.py`, `specs/test-*.py`, `specs/combat-p01-*.py`: run by
+  `.github/workflows/ci-nightly-heavy.yml` or hash-pinned by source.
+- `specs/combat-*.md`, several `design/` and `research/` files: their SHA-256 is pinned in source,
+  fixtures or verifiers. Any byte change, including a link fix, breaks a test or a nightly proof.
+- `work/plans/graziani-*` packets: inputs of `scripts/graziani-reviewer-kit`.
 
-Retained Python Combat oracles are outside `just check`. The pin inventory records known failures
-and unverified timeouts; historical passing results do not certify a new checkout. Report original
-oracle outcomes separately from supplemental semantic probes.
+A pinned document that linked to a removed file kept that target, so pinned bytes did not change.
 
-Versioned specifications describe their frozen boundary. In particular, the Content Pack v1
-current-evolution note predates implemented Movement/contact work; use the roadmap for current
-capability status. Historical spec bytes remain unchanged so provenance pins stay valid.
+## History and how to restore it
+
+Text such as "(archived: `docs/work/plans/example.md`)" marks a link whose target was removed.
+The path is exact at the tag:
+
+```sh
+git show docs-archive-2026-12-19:docs/work/plans/example.md        # read one file
+git ls-tree -r --name-only docs-archive-2026-12-19 -- docs/work    # list what existed
+git checkout docs-archive-2026-12-19 -- docs/work/handoffs         # restore a directory
+```
+
+Removed categories: dated plans and task briefs, handoffs, review logs and review evidence,
+closed-slice proofs, research spikes, and specifications or designs that no code, test, CI step,
+script or root document reads.
+
+## Adding documents
+
+- Update an owner of truth above before creating a new file.
+- Plans, handoffs, review transcripts and run logs belong in the pull request or issue, not in the tree.
+- A new contract specification goes under `specs/`; link it from `tech-design.md` and from this index.
+- Keep this index at or under 120 lines.

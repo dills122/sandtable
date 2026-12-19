@@ -20,7 +20,7 @@ Observation 6 additionally defines one aggregate apparent enemy-controlled-locat
 source mapping or rationale, because local Movement legality cannot otherwise remain observation-
 derived under Rule 10.21(c).
 
-**Parent research:** [ZOC and Reaction Interruption Spike](contact-reaction-zoc-spike.md)
+**Parent research:** ZOC and Reaction Interruption Spike (archived: `docs/research/contact-reaction-zoc-spike.md`)
 
 ## Decision boundary
 
@@ -73,9 +73,9 @@ owner choice open and block contract freeze. No ruling remains escalated.
 | [1979 Land Game rules](https://www.spigames.net/PDFv10/CNA_LandGameRules.pdf) | PDF pages 17-18; 9.11-9.29, 10.0-10.29 | Stacking/equivalence inputs, ZOC qualification/exclusions, edge projection, non-accumulation, and the limited disclosure duty |
 | [1979 Land Game rules](https://www.spigames.net/PDFv10/CNA_LandGameRules.pdf) | PDF pages 32-34; 21.21-21.29, 21.37 | Reaction movement contributes to stage-cumulative Breakdown state |
 | [September 1979 errata](https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf) | 10.3 | The ZOC-combat requirement does not apply to the non-phasing player; do not import that duty into Reaction eligibility |
-| [Movement Foundation specification](../specs/movement-foundation-v1.md) | `MOV-REQ-005` through `MOV-REQ-011`; owner approval | Existing apparent-presence, exact-state, stale-submission, canonical-contract, fog, and replay boundaries |
-| [Movement Foundation design](../design/movement-foundation-v1.md) | Fog invariant; sequence behavior; Tasks 007-010 | Movement must commit/replay before this package and current global positive-ZOC fail-closed behavior is temporary |
-| [Reconnaissance/contact research](recon-contact-knowledge-spike.md) | representation/knowledge split; movement/contact dependency | Real force truth, apparent representation, and side knowledge remain distinct |
+| Movement Foundation specification (archived: `docs/specs/movement-foundation-v1.md`) | `MOV-REQ-005` through `MOV-REQ-011`; owner approval | Existing apparent-presence, exact-state, stale-submission, canonical-contract, fog, and replay boundaries |
+| Movement Foundation design (archived: `docs/design/movement-foundation-v1.md`) | Fog invariant; sequence behavior; Tasks 007-010 | Movement must commit/replay before this package and current global positive-ZOC fail-closed behavior is temporary |
+| Reconnaissance/contact research (archived: `docs/research/recon-contact-knowledge-spike.md`) | representation/knowledge split; movement/contact dependency | Real force truth, apparent representation, and side knowledge remain distinct |
 | [Planning PR #70](https://github.com/dills122/sandtable/pull/70) | `be1ed98`, “Current parallel execution window” | Decision-only CONTACT lane may proceed in parallel; no Core implementation precedes completed non-contact Movement |
 
 The official rules scan was visually checked at the cited PDF pages. The errata is silent on Rules

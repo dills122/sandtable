@@ -1,7 +1,7 @@
 # Campaign contact knowledge v1
 
 This is the first Core implementation of the permanent contact-based fog rule
-described in [the architecture decision](../research/combat-fog-of-war-architecture-spike.md).
+described in the architecture decision (archived: `docs/research/combat-fog-of-war-architecture-spike.md`).
 It is the foundation of the successor to `CMB-CON-005`, not another campaign
 profile. Historical V6/V7 observations and P01 records keep their original
 meaning. New campaigns must not publish this partial contact view until Core

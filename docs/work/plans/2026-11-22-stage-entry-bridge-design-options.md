@@ -2,7 +2,7 @@
 
 **Status:** design investigation only, per the owner's instruction — no code in this
 pass. Answers the question raised in
-[`2026-11-22-mts-a-stage2-role-as-data-implementation.md`](2026-11-22-mts-a-stage2-role-as-data-implementation.md)'s
+`2026-11-22-mts-a-stage2-role-as-data-implementation.md`'s
 correction: what native event should represent "Stage 2 has begun, side X may act,"
 since `CampaignSnapshotV11` cannot represent it and nothing else currently does either.
 Presents concrete options with tradeoffs, not a final design — the owner rules on which
@@ -305,4 +305,4 @@ as an obvious extension of established precedent rather than a fork requiring a 
 ruling; flagged here for the record per this document's own citation discipline.
 
 Implementation proceeds per this ruling in
-[`2026-11-22-mts-task-002-slice-1-implementation.md`](2026-11-22-mts-task-002-slice-1-implementation.md).
+`2026-11-22-mts-task-002-slice-1-implementation.md`.

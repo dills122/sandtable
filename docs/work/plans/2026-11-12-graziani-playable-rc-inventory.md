@@ -1,33 +1,33 @@
 # Graziani playable RC: inventory and execution map
 
 **Status:** working inventory; `MVP-GATE-01` remains open. Baseline `0f8a828a`.
-The [initial source register](2026-11-12-graziani-source-register.md) expands turn,
+The initial source register (archived: `docs/work/plans/2026-11-12-graziani-source-register.md`) expands turn,
 initiative, Land-only, victory and repair rows. [Working source decisions](2026-11-12-graziani-ruling-decisions.md)
 select interpretations for Matruh and the printed victory cross-reference; independent
 review and versioned acceptance remain open, as does the distinct Tobruk conflict.
 Later working choices cover Matruh assignment and 6th NZ Brigade arrival; their
 setup and legal-action interactions remain unresolved.
-The [logistics crosswalk](2026-11-12-graziani-abstract-logistics-crosswalk.md),
-[supply accounting pilot](2026-11-12-graziani-supply-accounting-pilot.md),
-[arrival pilot](2026-11-12-graziani-arrival-scope.md), and
-[victory matrix](2026-11-12-graziani-victory-matrix.md) detail bounded source work.
-The [Land sequence crosswalk](2026-11-13-graziani-land-sequence-crosswalk.md)
+The logistics crosswalk (archived: `docs/work/plans/2026-11-12-graziani-abstract-logistics-crosswalk.md`),
+supply accounting pilot (archived: `docs/work/plans/2026-11-12-graziani-supply-accounting-pilot.md`),
+arrival pilot (archived: `docs/work/plans/2026-11-12-graziani-arrival-scope.md`), and
+victory matrix (archived: `docs/work/plans/2026-11-12-graziani-victory-matrix.md`) detail bounded source work.
+The Land sequence crosswalk (archived: `docs/work/plans/2026-11-13-graziani-land-sequence-crosswalk.md`)
 maps the original outline to catalogue boundaries and flags unresolved actions.
-The [weather scope](2026-11-12-graziani-weather-scope.md) separates the existing
+The weather scope (archived: `docs/work/plans/2026-11-12-graziani-weather-scope.md`) separates the existing
 synthetic capability from fuel and map effects needed by the historical setup.
-The [map identity pilot](2026-11-12-graziani-map-identity-pilot.md) tracks
+The map identity pilot (archived: `docs/work/plans/2026-11-12-graziani-map-identity-pilot.md`) tracks
 objective locations and a conflicting initial-supply coordinate.
-The [formation setup analysis](2026-11-12-graziani-formation-setup-conflicts.md)
+The formation setup analysis (archived: `docs/work/plans/2026-11-12-graziani-formation-setup-conflicts.md`)
 tracks Matruh relationship wording and the duplicated corps-artillery entry.
-The [setup reconciliation](2026-11-13-graziani-setup-reconciliation.md) records
+The setup reconciliation (archived: `docs/work/plans/2026-11-13-graziani-setup-reconciliation.md`) records
 remaining Matruh, arrival and supply decisions. Blind second-entry packets now
-cover [supply rows](graziani-supply-review/README.md) and [truck rows](graziani-truck-review/README.md);
+cover supply rows (archived: `docs/work/plans/graziani-supply-review/README.md`) and truck rows (archived: `docs/work/plans/graziani-truck-review/README.md`);
 independent entries are outstanding.
-The [arrival authority handoff](2026-11-12-graziani-arrival-authority-handoff.md)
+The arrival authority handoff (archived: `docs/work/plans/2026-11-12-graziani-arrival-authority-handoff.md`)
 records existing synthetic limits and the next contract-first slice.
 This is a planning crosswalk, not source transcription, an independent source check,
 an implementation certificate, or a claim that the scenario is playable. The
-[source-surface inventory](../../research/2026-10-18-graziani-six-turn-surface-inventory.md)
+source-surface inventory (archived: `docs/research/2026-10-18-graziani-six-turn-surface-inventory.md`)
 retains the source readings and corrections; the [roadmap](../../roadmap/pre-alpha-roadmap.md)
 owns gate dependencies. The October 5 release audit is historical: its capability
 rows predate later native Combat, local journal and Maproom work.
@@ -37,7 +37,7 @@ rows predate later native Combat, local journal and Maproom work.
 The retained source reading identifies six turns, 18 operation stages, 36 side
 activation blocks, Italian first-turn initiative and six victory categories. Setup
 records, reachable rules/table outcomes, scenario map and arrival counts remain
-unknown. The [scoped register counter](verify-graziani-register.py) currently
+unknown. The scoped register counter (archived: `docs/work/plans/verify-graziani-register.py`) currently
 finds 67 research rows, all with outstanding evidence; its test verifies the
 counting boundary, not source completeness. No exact unsupported-item count is
 justified yet. Count distinct sourced
@@ -126,5 +126,5 @@ and rights gates. Report scope without marking remaining families complete. In p
 the roadmap's public Combat/Runner skeleton prerequisites. No model-backed commander
 or remote multiplayer is required for the first local playable RC.
 
-The [next work order](2026-11-12-graziani-rc-work-order.md) breaks this into a
+The next work order (archived: `docs/work/plans/2026-11-12-graziani-rc-work-order.md`) breaks this into a
 bounded independent review packet and dependency-ordered RC deliverables.

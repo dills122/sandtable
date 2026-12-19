@@ -369,7 +369,7 @@ causing missed-registration bugs in practice.
 **`QueryCheckpoint`'s cascade — different fix, not a registry.** Introduce an explicit
 `ExercisePhase` marker (an enum or small tagged union) that gets set exactly once, at the
 same place each `WithXxx` method already sets its own field. `QueryCheckpoint` becomes
-`_checkpointBuilders[session.Phase](session)` — a lookup, not a 25-branch ordered cascade
+`_checkpointBuilderssession.Phase` — a lookup, not a 25-branch ordered cascade
 — and **the ordering bug class (forgetting to insert a new check in the chronologically
 correct position) becomes structurally impossible**, because phase transitions are
 assigned explicitly by the code that causes them, not inferred after the fact by testing

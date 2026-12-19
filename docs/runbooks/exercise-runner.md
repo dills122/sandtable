@@ -6,10 +6,10 @@ first-side Combat entry; bounded Combat Runner adoption is separate. For the rea
 Turn 1-to-Turn 2 Reserve checkpoint, use the [load harness](../../tools/Cna.LoadHarness/README.md). Commands below document supported profiles; historical evidence does not certify
 their current admission or replace a new run. Read the
 [verification inventory](../research/combat-verification-pin-maintenance.md) and
-[simulator check-in](../research/simulator-post-merge-checkin.md) for known fixture/pin limitations.
+simulator check-in (archived: `docs/research/simulator-post-merge-checkin.md`) for known fixture/pin limitations.
 
 The Runner commands below use the retained Task 007 successor manifests. Original Rules 8 manifests
-remain frozen historical inputs and are rejected by current admission. The [closeout evidence](../../docs/research/breakdown-runner-closeout.md) records two clean runs of these commands at that checkpoint.
+remain frozen historical inputs and are rejected by current admission. The closeout evidence (archived: `docs/research/breakdown-runner-closeout.md`) records two clean runs of these commands at that checkpoint.
 
 Run the Organization-boundary Exercise:
 

@@ -5,7 +5,7 @@ Source: Graziani Air/Logistics rules, PDF page 25, §37.42 Land Distance Chart. 
 The [independent JSON](graziani-distance-independent.json) preserves the initial visual reading, completed before consulting the comparison. Labels retain printed spelling, hex identifiers, and asterisks. Each row contains values against earlier labels, in order; diagonal dashes are omitted. All 20 rows and 190 cells are recorded; no cells marked unclear.
 
 After completing that reading, compared with the `rows` literal in `/private/tmp/check-distances.py`: **zero disagreements across 190 cells**. This comparison does not establish correctness of either transcription.
-The [prior calculation's data literals](graziani-distance-prior.json) are now
+The prior calculation's data literals (archived: `docs/work/plans/graziani-distance-prior.json`) are now
 retained with their original temporary script hash, so the numerical comparison
 does not depend on that temporary file surviving. Labels and coordinate semantics
 still require their own source review.
