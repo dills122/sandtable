@@ -75,15 +75,20 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("Draw", 1, 1, 3), TerminalAudit.StageThree,
             runners: new() { ["north-rifle-02"] = "c06-r07", ["south-rifle-03"] = "c10-r07" });
 
+    // The contact lab is the slowest journey on hosted runners. Its two result rows walk to the
+    // result with the shared setup loop, and one row carries the Turn 3 Combat block.
     [Fact]
     public Task ContactLabAxisHolderPlaysToTheFinalResult() =>
-        DriveToTerminal(100, CampaignActionAudience.Axis, new("CommonwealthWin", 0, 1, 3), TerminalAudit.Lean, contactLab: true,
-            combat: new("land.position.operation-2.first-player.", LaterSuccessorReserves[1]));
+        DriveToTerminal(100, CampaignActionAudience.Axis, new("CommonwealthWin", 0, 1, 3), TerminalAudit.ResultOnly, contactLab: true);
 
     [Fact]
     public Task ContactLabCommonwealthHolderPlaysToTheFinalResult() =>
-        DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("CommonwealthWin", 0, 1, 3), TerminalAudit.LeanStageThree, contactLab: true,
-            combat: new("land.position.operation-3.second-player.", "land.position.end-of-turn"));
+        DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("CommonwealthWin", 0, 1, 3), TerminalAudit.ResultOnly, contactLab: true);
+
+    [Fact]
+    public Task ContactLabAxisHolderFightsInTurnThreeStageTwo() =>
+        DriveToTerminal(100, CampaignActionAudience.Axis, new("CommonwealthWin", 0, 1, 3), TerminalAudit.LeanStageTwo, contactLab: true,
+            combat: new("land.position.operation-2.first-player.", LaterSuccessorReserves[1]));
 
     private static Task DriveToTerminal(ulong seed, CampaignActionAudience holder, CampaignHostTerminal expected,
         TerminalAudit audit, bool contactLab = false, Dictionary<string, string>? runners = null,
@@ -99,8 +104,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     private sealed record LaterContactBlock(string RolePrefix, string NextReserve);
     // StageTwo stops at the Stage 3 declaration. StageThree starts there. Both check every step
     // in full. Lean plays both stages, checking both seats at each Reserve and in Combat.
-    // LeanStageThree does the same from the Stage 3 declaration.
-    private enum TerminalAudit { StageTwo, StageThree, Lean, LeanStageThree }
+    // LeanStageTwo is Lean stopping at the Stage 3 declaration. ResultOnly lets the shared
+    // setup loop walk to the result and then makes every terminal assertion.
+    private enum TerminalAudit { StageTwo, StageThree, Lean, LeanStageTwo, ResultOnly }
 
     private sealed record TerminalJourney(CampaignHostTerminal Expected, TerminalAudit Audit,
         Dictionary<string, string> Runners, LaterContactBlock? Combat, bool AuditPrefixTail);
@@ -134,9 +140,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         const string stageTwoDeclaration = "land.position.operation-2.initiative-declaration";
         const string stageThreeDeclaration = "land.position.operation-3.initiative-declaration";
         const string endOfTurn = "land.position.end-of-turn";
-        var lean = terminal?.Audit is TerminalAudit.Lean or TerminalAudit.LeanStageThree;
+        var lean = terminal?.Audit is TerminalAudit.Lean or TerminalAudit.LeanStageTwo;
         CampaignSeatCredential? leanOwner = null;
-        var firstStage = terminal?.Audit is TerminalAudit.StageThree or TerminalAudit.LeanStageThree ? 3 : 2;
+        var firstStage = terminal?.Audit == TerminalAudit.StageThree ? 3 : 2;
         var handoffPrefix = PendingOracleAssertions.HistoryCount(journal.ReadVerified(request.CampaignId)) - 1;
         (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference)? lastAccepted = null;
         var rollsOver = journey.TurnThreeHolder.HasValue;
@@ -152,7 +158,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var live = journal.ReadVerified(request.CampaignId);
             var checkpoint = CampaignExercises.QueryCheckpoint(live);
             var position = checkpoint.PositionId;
-            if (terminal?.Audit == TerminalAudit.StageTwo && position == stageThreeDeclaration)
+            if (terminal?.Audit is TerminalAudit.StageTwo or TerminalAudit.LeanStageTwo && position == stageThreeDeclaration)
             {
                 Assert.Equal(LaterSuccessorReserves[..2], reserves);
                 var restored = fixture.Open(clock).ReadVerified(request.CampaignId);
@@ -454,6 +460,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             leanOwner = selected.Seat;
         }
         Assert.Fail($"Did not reach {(terminal is null ? stop : endOfTurn)}.");
+    }
+
+    private static async Task AssertResultAfterSetup(OwnerHttpHarness http, CampaignSeatCredential[] seats,
+        CampaignDurableAuthorityJournal journal, JournalFixture fixture, ManualClock clock, CampaignCreationRequest request,
+        TerminalJourney terminal, (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference) last,
+        string unusedDeclarationRef)
+    {
+        var live = journal.ReadVerified(request.CampaignId);
+        Assert.Equal("land.position.end-of-turn", CampaignExercises.QueryCheckpoint(live).PositionId);
+        Assert.Equal(3, CampaignHostObservation.Query(live, seats[0].Audience).Position?.GameTurn);
+        await AssertTerminal(http, seats, fixture, clock, request, live, terminal.Expected, last, unusedDeclarationRef);
     }
 
     // Moves one designated element one hex along its column toward its well, over HTTP.

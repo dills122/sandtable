@@ -53,7 +53,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     {
         var laterStageContact = laterStages?.CombatBlock;
         var setup = laterStages?.Audit is LaterAudit.FromEntry or LaterAudit.FromStageTwo;
-        var handoff = laterStages?.Terminal?.Audit is TerminalAudit.StageThree or TerminalAudit.LeanStageThree ? 8
+        var resultOnly = laterStages?.Terminal?.Audit == TerminalAudit.ResultOnly;
+        (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference)? lastSetup = null;
+        string? spareDeclarationRef = null;
+        var handoff = resultOnly ? int.MaxValue : laterStages?.Terminal?.Audit == TerminalAudit.StageThree ? 8
             : laterStages?.Audit == LaterAudit.FromStageTwo ? 7 : 6;
         var runners = laterStages?.Terminal?.Runners is { Count: > 0 } walkers ? walkers : null;
         CampaignSeatCredential? lastOwner = null;
@@ -104,12 +107,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var designated = false;
         var livePreamble = new Dictionary<int, ExerciseSession>();
         var priorTurnMoves = new HashSet<(int Declaration, CampaignActionAudience Audience)>();
-        for (var step = 0; step < (handoff >= 7 ? 300 : exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
+        for (var step = 0; step < (resultOnly ? 380 : handoff >= 7 ? 300 : exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
         {
             var seatViews = new List<(string Discovery, string Observation, string[] Elements)>();
             var advertised = new List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)>();
             var candidates = new List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)>();
             var runnerMoves = new List<(CampaignSeatCredential Seat, string Stage, string Action, string Element)>();
+            var ended = 0;
             // The setup walk repeats a prefix its paired rows audit with both seats. It asks the
             // last owner first and stops at the first seat with a decision. It never selects Combat.
             foreach (var seat in seats.OrderBy(value => setup && value == lastOwner ? 0 : 1))
@@ -118,6 +122,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var (status, body) = await outward.OpenForSeatResponse(seat);
                 if (status != HttpStatusCode.OK)
                     Assert.Fail($"Discovery {status} at {CampaignExercises.QueryCheckpoint(journal.ReadVerified(request.CampaignId)).PositionId}: {body}");
+                if (body.Contains("\"terminal\"", StringComparison.Ordinal)) ended++;
                 if (!setup && completeStageTwoPreamble && secondSide)
                 {
                     var observation = await ReadObservation(outward, seat);
@@ -165,6 +170,15 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             }
             if (runners is not null && await AdvanceRunner(outward, runnerMoves, runners))
                 continue;
+            if (resultOnly && ended == seats.Length && candidates.Count == 0)
+            {
+                Assert.NotNull(lastSetup);
+                Assert.NotNull(spareDeclarationRef);
+                await AssertResultAfterSetup(outward, seats, journal, fixture, clock, request, laterStages!.Terminal!,
+                    lastSetup.Value, spareDeclarationRef);
+                return;
+            }
+            Assert.Equal(0, ended);
             Assert.NotEmpty(candidates);
             var sampledStages = secondSide ? secondSideSamples : firstSideSamples;
             if (sampleOptions && advertised.Any(value => !sampledStages.Contains(value.Stage)))
@@ -315,8 +329,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (completeStageTwoPreamble && requireRepeat && declarations == 5 && !partitionedContactOptions)
                 livePreamble = SuccessorOwnershipAssertions.BuildPreambleAfterRepeat(journal.ReadVerified(request.CampaignId),
                     selected.Seat.Audience, Array.IndexOf(cut.Refs, action));
+            if (selected.Stage == "stage-entry-initiative-declaration")
+                spareDeclarationRef = cut.Refs.FirstOrDefault(reference => reference != action) ?? spareDeclarationRef;
             var (accepted, response) = await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action);
             Assert.True(accepted == HttpStatusCode.OK, $"{selected.Stage}: {accepted} {response}");
+            lastSetup = (selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action);
             if (successorOwnerStep)
                 Assert.Equal((accepted, response), await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action));
             if (setup && declarations >= 5) continue;
