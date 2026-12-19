@@ -1,5 +1,6 @@
 """Pure-Python checks for the Orleans shard planner/verifier; no .NET or Docker is started."""
 import json
+import os
 from pathlib import Path
 import tempfile
 import sys
@@ -137,6 +138,106 @@ class ExecuteTests(unittest.TestCase):
 
     def run_execute(self, runner):
         return op.execute(1, 1, self.out, runner=runner, discoverer=lambda: self.listing, attempts=2)
+
+    def test_native_crash_retries_whole_shard_and_verifies_surviving_report(self):
+        rows = rows_for(op.inventory(self.listing))
+        calls = []
+        def runner(cmd, log, **context):
+            calls.append((cmd, context))
+            if len(calls) == 1:
+                (self.out / 'partial.xml').write_text(xml(rows[:1]))
+                return 139
+            (self.out / 'survivor.xml').write_text(xml(rows))
+            return 0
+        with mock.patch('builtins.print') as output:
+            self.assertEqual(self.run_execute(runner), 0)
+        self.assertEqual(calls, [calls[0], calls[0]])
+        self.assertIn('::warning::RETRIED AFTER NATIVE CRASH', str(output.call_args_list))
+        self.assertEqual((self.out / 'native-crash-retries.txt').read_text(), '1\n')
+        self.assertEqual(op.verify([self.out], 1)['rows'], len(rows))
+
+    def test_crash_with_failure_or_unreadable_report_never_retries(self):
+        rows = rows_for(op.inventory(self.listing))
+        for name, report in [
+            ('r.xml', xml(rows, failed=1)),
+            ('r.xml', xml(rows).replace('result="Pass"', 'result="Fail"', 1)),
+            ('r.trx', '<TestRun xmlns="urn:trx"><Results><UnitTestResult outcome="Failed"/></Results></TestRun>'),
+            ('r.trx', '<TestRun><ResultSummary><Counters failed="1"/></ResultSummary></TestRun>'),
+            ('r.diag', 'Properties = [ FailedTestNodeStateProperty { Explanation = assertion } ]'),
+            ('r.xml', '<assemblies><assembly'),
+        ]:
+            with self.subTest(report=report), tempfile.TemporaryDirectory() as directory:
+                def run(cmd, log, **context):
+                    (log.parent / name).write_text(report)
+                    return 139
+                runner = mock.Mock(side_effect=run)
+                self.assertEqual(op.execute(1, 1, directory, runner, lambda: self.listing), 139)
+                runner.assert_called_once()
+
+    def test_reportless_crash_then_post_report_crash_fails_without_third_attempt(self):
+        def run(cmd, log, **context):
+            if log.stem == 'console-attempt-1':
+                return -11
+            (self.out / 'r.xml').write_text(xml(rows_for(op.inventory(self.listing))))
+            return 139
+        runner = mock.Mock(side_effect=run)
+        self.assertEqual(op.execute(1, 1, self.out, runner, lambda: self.listing, attempts=3), 139)
+        self.assertEqual(runner.call_count, 2)
+        with self.assertRaises(ValueError):
+            op.verify([self.out], 1)
+
+    def test_crash_evidence_is_bounded_separate_and_omits_job_secrets(self):
+        self.out.mkdir()
+        destination = Path(self.tmp.name) / 'crashes'
+        script = """
+import os, pathlib, sys
+assert 'GITHUB_TOKEN' not in os.environ
+assert os.environ['DOTNET_DbgEnableMiniDump'] == os.environ['DOTNET_EnableCrashReport'] == '1'
+assert os.environ['DOTNET_DbgMiniDumpType'] == '3'
+dump = pathlib.Path(os.environ['DOTNET_DbgMiniDumpName'])
+dump.write_bytes(b'triage')
+pathlib.Path(str(dump) + '.crashreport.json').write_text(
+    '{"payload":{"threads":[{"crashed":"true","stack_frames":[{"native_module":"/private/libcoreclr.so",'
+    '"native_image_offset":"0x123","method_name":"sensitive"}]}]}}')
+sys.exit(139)
+"""
+        with mock.patch.dict(os.environ, ORLEANS_CRASH_DIR=str(destination), GITHUB_TOKEN='secret'):
+            for attempt, limit in [(1, op.DUMP_LIMIT), (2, 5)]:
+                with mock.patch.object(op, 'DUMP_LIMIT', limit):
+                    log = self.out / f'console-attempt-{attempt}.log'
+                    self.assertEqual(op.run_attempt([sys.executable, '-c', script], log), 139)
+        self.assertEqual((destination / 'console-attempt-1.dmp').read_bytes(), b'triage')
+        summary = (destination / 'console-attempt-1.txt').read_text()
+        self.assertIn('libcoreclr.so+0x123', summary)
+        self.assertNotIn('private', summary)
+        self.assertNotIn('sensitive', summary)
+        self.assertFalse((destination / 'console-attempt-2.dmp').exists())
+        self.assertIn('size limit', (destination / 'console-attempt-2.txt').read_text())
+        self.assertFalse(list(self.out.rglob('*.dmp')))
+        self.assertFalse(list(destination.glob('*.json')))
+
+    def test_crashed_report_cannot_fill_missing_retry_rows(self):
+        rows = rows_for(op.inventory(self.listing))
+        statuses = iter([-11, 0])
+        def runner(cmd, log, **context):
+            status = next(statuses)
+            (self.out / 'r.xml').write_text(xml(rows if status else rows[:-1]))
+            return status
+        with self.assertRaisesRegex(ValueError, 'Executed rows differ'):
+            self.run_execute(runner)
+        with self.assertRaises(ValueError):
+            op.verify([self.out], 1)
+
+    def test_clean_first_attempt_verifies_without_retry(self):
+        rows = rows_for(op.inventory(self.listing))
+        def run(cmd, log, **context):
+            (self.out / 'r.xml').write_text(xml(rows))
+            return 0
+        runner = mock.Mock(side_effect=run)
+        self.assertEqual(self.run_execute(runner), 0)
+        runner.assert_called_once()
+        self.assertFalse((self.out / 'native-crash-retries.txt').exists())
+        self.assertEqual(op.verify([self.out], 1)['rows'], len(rows))
 
     def test_explicit_weights_leave_default_unchanged(self):
         custom = self.tmp.name + '/nightly.json'

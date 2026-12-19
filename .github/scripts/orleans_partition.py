@@ -8,8 +8,8 @@ proves, at aggregate time, that the shards ran every discovered row exactly once
 Subcommands (run from the repository root):
   matrix                        print the configured PR shard indices
   check-plan                    require measured method weights and predicted headroom
-  execute --shard I [--total N]   discover, run shard I (bounded retry on a
-                                pre-row timeout), then check its own report
+  execute --shard I [--total N]   discover, run shard I (one retry for bootstrap
+                                timeout or native crash), then check its report
   verify  [--total N] DIR...      require shards 1..N, one identical plan, a
                                 disjoint complete method allocation and a fully
                                 passing, exactly matching report per shard
@@ -43,6 +43,8 @@ ROW_CAP = 6 * 60
 BOOTSTRAP_TIMEOUT = 124
 ROW_TIMEOUT = 125
 ATTEMPTS = 2
+NATIVE_CRASH = {139, -signal.SIGSEGV}
+DUMP_LIMIT = 64 * 1024 * 1024  # One triage dump per attempt, at most two attempts.
 
 # Rows deliberately not run in PR CI (covered by orleans-slow.yml / the nightly
 # workflow). Identical to the former --filter-not-display-name list.
@@ -251,6 +253,49 @@ def stop_process(process):
         process.wait()
 
 
+def crash_environment(scratch):
+    # Even a triage dump can contain stack data. Never pass runner credentials
+    # or the job environment to a dump-enabled process.
+    keys = ('HOME', 'PATH', 'LANG', 'DOTNET_ROOT', 'NUGET_PACKAGES', 'DOTNET_NOLOGO',
+            'DOTNET_CLI_TELEMETRY_OPTOUT', 'TESTINGPLATFORM_TELEMETRY_OPTOUT')
+    return {**{key: os.environ[key] for key in keys if key in os.environ},
+            'DOTNET_DbgEnableMiniDump': '1', 'DOTNET_DbgMiniDumpType': '3',
+            'DOTNET_EnableCrashReport': '1',
+            'DOTNET_DbgMiniDumpName': str(Path(scratch).resolve() / 'crash-%p-%t.dmp')}
+
+
+def retain_crash(scratch, destination, attempt, status):
+    """Keep one bounded dump and only module/offset pairs from the crashing thread."""
+    destination.mkdir(parents=True, exist_ok=True)
+    summary = [f'{attempt}: native crash (exit {status})']
+    for dump in sorted(Path(scratch).glob('*.dmp')):
+        if dump.is_symlink() or not dump.is_file():
+            continue
+        if 0 < dump.stat().st_size <= DUMP_LIMIT:
+            (destination / f'{attempt}.dmp').write_bytes(dump.read_bytes())
+            summary.append('Triage dump retained.')
+            break
+    else:
+        summary.append('Dump missing, empty or over size limit.')
+    for report in sorted(Path(scratch).glob('*.crashreport.json')):
+        if report.is_symlink() or report.stat().st_size > DUMP_LIMIT:
+            continue
+        try:
+            threads = json.loads(report.read_text())['payload']['threads']
+            thread = next(t for t in threads if str(t.get('crashed')).lower() == 'true')
+            for frame in thread['stack_frames'][:60]:
+                module = Path(frame.get('native_module') or frame.get('filename') or 'unknown').name
+                offset = str(frame.get('native_image_offset') or frame.get('native_address'))
+                if re.fullmatch(r'[\w.+-]{1,100}', module) and re.fullmatch(r'(0x)?[\da-fA-F]{1,16}', offset):
+                    summary.append(f'  {module}+{offset}')
+            break
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):
+            continue
+    text = '\n'.join(summary)
+    (destination / f'{attempt}.txt').write_text(text + '\n')
+    print(text, flush=True)
+
+
 def run_attempt(command, log_path, cap=ATTEMPT_CAP, bootstrap_cap=BOOTSTRAP_CAP, row_cap=ROW_CAP,
                 *, shard=None, planned_rows=()):
     """Flush runner and row lifecycle logs while bounding bootstrap, each row and the shard."""
@@ -282,12 +327,17 @@ def run_attempt(command, log_path, cap=ATTEMPT_CAP, bootstrap_cap=BOOTSTRAP_CAP,
                         if message:
                             emit(message)
 
-        with subprocess.Popen(command, stdout=raw, stderr=subprocess.STDOUT, start_new_session=True) as process:
+        crash_dir = os.getenv('ORLEANS_CRASH_DIR')
+        with tempfile.TemporaryDirectory() as scratch, subprocess.Popen(
+                command, stdout=raw, stderr=subprocess.STDOUT, start_new_session=True,
+                env=crash_environment(scratch) if crash_dir else None) as process:
             while True:
                 drain()
                 status = process.poll()
                 if status is not None:
                     drain()
+                    if status in NATIVE_CRASH and crash_dir:
+                        retain_crash(scratch, Path(crash_dir), log_path.stem, status)
                     # A report-less process failure after work began is not a bootstrap retry.
                     return ROW_TIMEOUT if status in (BOOTSTRAP_TIMEOUT, ROW_TIMEOUT) and progress.started else status
                 now = time.monotonic()
@@ -317,6 +367,36 @@ def run_attempt(command, log_path, cap=ATTEMPT_CAP, bootstrap_cap=BOOTSTRAP_CAP,
                 return status
 
 
+def crash_without_failures(results):
+    """A crash can precede report creation. Reject conflicting or unreadable evidence."""
+    try:
+        for path in results.rglob('*'):
+            if path.suffix == '.diag':
+                # Synchronous MTP events survive a crash before xUnit flushes.
+                with path.open() as stream:
+                    if any(re.search(r'(Failed|Error|Timeout)TestNodeStateProperty\b', line) for line in stream):
+                        return False
+            if path.suffix.lower() not in ('.xml', '.trx'):
+                continue
+            root = ET.parse(path).getroot()
+            if root.tag.split('}')[-1] not in ('assemblies', 'TestRun'):
+                return False
+            for node in root.iter():
+                tag = node.tag.split('}')[-1]
+                if tag in ('failure', 'error', 'ErrorInfo'):
+                    return False
+                if any(int(node.get(key, '0')) for key in ('failed', 'errors', 'error', 'timeout', 'aborted')):
+                    return False
+                if tag == 'test' and node.get('result') not in ('Pass', 'Skip', 'NotRun'):
+                    return False
+                if (tag == 'UnitTestResult' or 'outcome' in node.attrib) and node.get('outcome') not in (
+                        'Passed', 'Completed', 'NotExecuted'):
+                    return False
+    except (ET.ParseError, OSError, ValueError, LookupError):
+        return False
+    return True
+
+
 def execute(shard, total, results, runner=run_attempt, discoverer=discover, attempts=ATTEMPTS, weights_path=None):
     weights = json.loads(Path(weights_path or WEIGHTS).read_text())
     rows = discoverer()
@@ -327,11 +407,14 @@ def execute(shard, total, results, runner=run_attempt, discoverer=discover, atte
     planned_rows = [row for row in rows if method_of(row) in methods]
     results = Path(results)
     results.mkdir(parents=True, exist_ok=True)
+    retries = results / 'native-crash-retries.txt'
+    retries.unlink(missing_ok=True)
     (results / 'orleans-plan.json').write_text(json.dumps({**plan, 'shard': shard, 'methods': methods}, indent=1, sort_keys=True))
     status = 1
+    attempts = min(attempts, ATTEMPTS)  # Bootstrap and native crashes share one retry.
     for attempt in range(1, attempts + 1):
         (results / 'orleans-timeout.txt').unlink(missing_ok=True)
-        for stale in results.glob('*.xml'):
+        for stale in [*results.glob('*.xml'), *results.glob('*.trx')]:
             stale.unlink()
         command = ['dotnet', 'test', '--project', PROJECT, '--configuration', 'Release', '--no-build', '--no-restore',
                    '--report-xunit-xml', '--results-directory', str(results), '--filter-method', *methods]
@@ -339,8 +422,18 @@ def execute(shard, total, results, runner=run_attempt, discoverer=discover, atte
         status = runner(command, log, shard=shard, planned_rows=planned_rows)
         if status == 0:
             break
-        if status != BOOTSTRAP_TIMEOUT or list(results.glob('*.xml')):
-            print(f'::error::Orleans shard {shard} failed on attempt {attempt} (exit {status}) -- not a retryable pre-row timeout.', flush=True)
+        if status in NATIVE_CRASH:
+            retry = attempt < attempts and crash_without_failures(results)
+            # Even a complete XML flushed just before a crash cannot prove success.
+            for report in [*results.glob('*.xml'), *results.glob('*.trx')]:
+                report.rename(results / f'attempt-{attempt}-{report.name}.crashed')
+            if retry:
+                retries.write_text('1\n')
+                print(f'::warning::RETRIED AFTER NATIVE CRASH (#721) Orleans shard {shard}, '
+                      f'attempt {attempt}, exit {status}, native_crash_retries=1', flush=True)
+                continue
+        if status != BOOTSTRAP_TIMEOUT or list(results.glob('*.xml')) or list(results.glob('*.trx')):
+            print(f'::error::Orleans shard {shard} failed on attempt {attempt} (exit {status}). No retry.', flush=True)
             return status
         if attempt == attempts:
             print(f'::error::Orleans shard {shard} timed out before any row started after {attempts} attempts (exit {status}).', flush=True)

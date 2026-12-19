@@ -418,7 +418,7 @@ jobs:
     # Nov 25: 429 rows / 21m36s; Nov 26/27: 30m timeout, no complete XML.
     # Same-SHA run 45997140545 proved 456 rows; 27 new rows cost 22m31s
     # summed row time. Six shards weighted from that run estimate ~9m28s
-    # each, with the existing 18m attempt cap and one bounded no-report retry.
+    # each, with the 18m attempt cap and one bootstrap or native crash retry.
     # Unknown methods are discovered automatically; timing hints are not a registry.
     timeout-minutes: 45
     strategy:
@@ -435,6 +435,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      - name: Log Orleans shard runtime and hardware
+        run: |
+          echo "SDK $(dotnet --version), kernel $(uname -r), available CPUs $(nproc)"
+          dotnet --list-runtimes | cut -d ' ' -f 1,2
+          LC_ALL=C lscpu | grep -E '^(Model name|Core\(s\) per socket|Socket\(s\)):'
+          grep '^MemTotal:' /proc/meminfo
       - name: Restore and build Orleans host tests
         run: |
           dotnet restore tests/Cna.OrleansHost.Tests/Cna.OrleansHost.Tests.csproj
@@ -442,6 +448,7 @@ jobs:
       - name: Run and verify Orleans host rows
         env:
           ORLEANS_SHARD: ${{ matrix.shard }}
+          ORLEANS_CRASH_DIR: ${{ runner.temp }}/orleans-crash
         run: |
           python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --total 6 --weights .github/scripts/orleans-nightly-weights.json --results artifacts/orleans-results
       - name: Retain Orleans test results
@@ -452,6 +459,16 @@ jobs:
           path: artifacts/orleans-results
           if-no-files-found: error
           retention-days: 14
+      - name: Retain Orleans native crash evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-crash-orleans-nightly-${{ github.sha }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/orleans-crash/console-attempt-*.dmp
+            ${{ runner.temp }}/orleans-crash/console-attempt-*.txt
+          if-no-files-found: ignore
+          retention-days: 3
 
   orleans-aggregate:
     needs: orleans
