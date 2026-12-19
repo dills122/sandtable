@@ -23,7 +23,8 @@ internal static partial class CampaignDurableOutwardApi
                 // the private authority version, which changes for hidden-only events.
                 var payload = new CampaignObservationResponse(2, campaignId, Side(audience), view.Position,
                     deadline, view.WorldAvailable, view.VisibleLocations, view.VisibleEdges,
-                    view.OwnElements, view.ApparentContacts, null) { Terminal = view.Terminal };
+                    view.OwnElements, view.ApparentContacts, null)
+                { Terminal = view.Terminal };
                 var revision = Convert.ToHexStringLower(SHA256.HashData(
                     JsonSerializer.SerializeToUtf8Bytes(payload)));
                 return Results.Json(payload with { ObservationRevision = revision });
