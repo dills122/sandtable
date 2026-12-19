@@ -18,10 +18,27 @@ internal interface ISoakTerminalState
     GameEnd? Read(JsonElement axisObservation, JsonElement commonwealthObservation);
 }
 
-// Wire the public terminal contract here once the Host publishes it.
+// Both seats must publish the identical marker. A one-sided or differing marker is a finding.
 internal sealed class SoakTerminalState : ISoakTerminalState
 {
-    public GameEnd? Read(JsonElement axisObservation, JsonElement commonwealthObservation) => null;
+    public GameEnd? Read(JsonElement axisObservation, JsonElement commonwealthObservation)
+    {
+        var ended = axisObservation.TryGetProperty("terminal", out var axis);
+        if (ended != commonwealthObservation.TryGetProperty("terminal", out var commonwealth)
+            || ended && axis.GetRawText() != commonwealth.GetRawText())
+            throw new SoakFailure("terminal-marker-mismatch");
+        if (!ended) return null;
+        var result = axis.GetProperty("result").GetString();
+        long axisWells = axis.GetProperty("axisWells").GetInt32(), commonwealthWells = axis.GetProperty("commonwealthWells").GetInt32();
+        if (result != (axisWells > commonwealthWells ? "AxisWin" : axisWells < commonwealthWells ? "CommonwealthWin" : "Draw"))
+            throw new SoakFailure("terminal-result-mismatch");
+        if (axis.GetProperty("turn").GetInt32() != 3) throw new SoakFailure("terminal-turn-mismatch");
+        // The rehearsal reads these two counts and a null winner for a draw.
+        return new(result == "Draw" ? null : result == "AxisWin" ? "axis" : "commonwealth", new Dictionary<string, long>
+        {
+            ["axis"] = axisWells, ["commonwealth"] = commonwealthWells,
+        });
+    }
 }
 
 internal sealed class SoakFailure(string code) : Exception(code);
@@ -137,7 +154,7 @@ internal static class SoakChecks
             {
                 var publicField = operation switch
                 {
-                    "discover" => field.Name is "campaignId" or "audience" or "open",
+                    "discover" => field.Name is "campaignId" or "audience" or "open" or "terminal",
                     "open" => field.Name is "campaignId" or "audience" or "stage" or "actingElementId"
                         or "revision" or "visibleCutBase64" or "publicActionRefs",
                     "submit" => field.Name is "accepted" or "openingRevision" or "publicActionRef",

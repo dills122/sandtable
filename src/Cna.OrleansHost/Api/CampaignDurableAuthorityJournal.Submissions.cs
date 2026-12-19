@@ -312,6 +312,9 @@ internal sealed partial class CampaignDurableAuthorityJournal
 
         // UX-001 (PR #504): new submissions still drain before checking the current opening.
         // If System authority has advanced, the ordinary revision/visible-cut fences apply.
+        // A finished game accepts nothing new. The retry above still returns earlier receipts.
+        if (head.LegacySession is { } ended && CampaignHostAdapter.QueryTerminal(ended) is not null)
+            return CampaignOwnerSubmissionResult.Rejected(CampaignOwnerSubmissionResult.GameOverCode);
         head = DrainPendingSystemSteps(connection, transaction, seat.CampaignId, head);
         if (CampaignHostAdapter.IsUnsupportedSuccessorReserve(head.Session))
             return CampaignOwnerSubmissionResult.Rejected(CampaignOwnerSubmissionResult.RuleNotImplementedCode);
@@ -928,6 +931,7 @@ internal sealed class CampaignOwnerSubmissionResult
     }
 
     internal const string RuleNotImplementedCode = "rule-not-implemented";
+    internal const string GameOverCode = "game-over";
     // Reason codes for SubmitOwnerActionCore's Rejected() call sites (owner shape-review,
     // 2026-11-23): named from the real, already-distinguished branches in that method, not
     // invented categories. "rejected" (the HTTP-side fallback for a null RejectionCode) stays

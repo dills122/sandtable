@@ -52,7 +52,11 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         LaterSuccessorJourney? laterStages = null)
     {
         var laterStageContact = laterStages?.CombatBlock;
-        var setup = laterStages?.Audit == LaterAudit.FromEntry;
+        var setup = laterStages?.Audit is LaterAudit.FromEntry or LaterAudit.FromStageTwo;
+        var handoff = laterStages?.Terminal?.Audit is TerminalAudit.StageThree or TerminalAudit.LeanStageThree ? 8
+            : laterStages?.Audit == LaterAudit.FromStageTwo ? 7 : 6;
+        var runners = laterStages?.Terminal?.Runners is { Count: > 0 } walkers ? walkers : null;
+        CampaignSeatCredential? lastOwner = null;
         var sampleOptions = optionSample != OptionSample.None;
         var partitionedContactOptions = optionSample is OptionSample.Even or OptionSample.Odd;
         var auditJourney = laterStages is null && !partitionedContactOptions;
@@ -100,13 +104,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var designated = false;
         var livePreamble = new Dictionary<int, ExerciseSession>();
         var priorTurnMoves = new HashSet<(int Declaration, CampaignActionAudience Audience)>();
-        for (var step = 0; step < (exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
+        for (var step = 0; step < (handoff >= 7 ? 300 : exerciseSuccessorReaction || completeFirstSide ? 220 : 120); step++)
         {
             var seatViews = new List<(string Discovery, string Observation, string[] Elements)>();
             var advertised = new List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)>();
             var candidates = new List<(CampaignSeatCredential Seat, string Stage, string ActionStage, string Key)>();
-            foreach (var seat in seats)
+            var runnerMoves = new List<(CampaignSeatCredential Seat, string Stage, string Action, string Element)>();
+            // The setup walk repeats a prefix its paired rows audit with both seats. It asks the
+            // last owner first and stops at the first seat with a decision. It never selects Combat.
+            foreach (var seat in seats.OrderBy(value => setup && value == lastOwner ? 0 : 1))
             {
+                if (setup && candidates.Count + runnerMoves.Count > 0) break;
                 var (status, body) = await outward.OpenForSeatResponse(seat);
                 if (status != HttpStatusCode.OK)
                     Assert.Fail($"Discovery {status} at {CampaignExercises.QueryCheckpoint(journal.ReadVerified(request.CampaignId)).PositionId}: {body}");
@@ -129,6 +137,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                             advertised.Add((seat, entry.OpeningStage, entry.ActionStage, key));
                     if (entry.OpeningStage is "movement" or "second-movement" or "stage-entry-movement")
                     {
+                        if (runners is not null)
+                            foreach (var element in entry.Elements.Where(runners.ContainsKey))
+                                runnerMoves.Add((seat, entry.OpeningStage, entry.ActionStage, element));
                         if (declarations == 4 && !moved && entry.OpeningStage == "stage-entry-movement"
                             || exerciseSuccessorReaction && declarations < 4 && entry.OpeningStage is "second-movement" or "stage-entry-movement")
                         {
@@ -152,6 +163,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                         Assert.DoesNotContain(identifier, seatViews[index].Discovery, StringComparison.Ordinal);
                     }
             }
+            if (runners is not null && await AdvanceRunner(outward, runnerMoves, runners))
+                continue;
             Assert.NotEmpty(candidates);
             var sampledStages = secondSide ? secondSideSamples : firstSideSamples;
             if (sampleOptions && advertised.Any(value => !sampledStages.Contains(value.Stage)))
@@ -159,11 +172,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (!exerciseRuntimeBranch) Assert.Single(candidates.Select(candidate => candidate.Seat.Audience).Distinct());
             var selected = candidates.Where(value => value.Stage is not ("stage-entry-movement" or "second-movement"))
                 .OrderBy(value => value.Key, StringComparer.Ordinal).Last();
+            lastOwner = selected.Seat;
             if (selected.Stage is "initiative-order" or "stage-entry-initiative-declaration")
             {
-                // The paired ThroughEntry row audits the same HTTP prefix. Hand off
-                // before submitting the first declaration of the second successor.
-                if (setup && declarations == 6)
+                // The paired rows audit the same HTTP prefix. Hand off before submitting the
+                // second successor's first declaration, or its Stage 2 declaration.
+                if (setup && declarations == handoff)
                 {
                     Assert.NotNull(laterStages);
                     await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, laterStages);

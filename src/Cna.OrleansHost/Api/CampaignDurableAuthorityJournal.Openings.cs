@@ -250,8 +250,12 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // them for either real audience -- before this query ever observes the position they
         // would otherwise leave "stuck" at. See CampaignDurableAuthorityJournal.cs's
         // DrainPendingSystemSteps remarks.
-        var authority = DrainPendingSystemSteps(connection, transaction, seat.CampaignId,
-            verifiedHead ?? Load(connection, transaction, seat.CampaignId));
+        var loaded = verifiedHead ?? Load(connection, transaction, seat.CampaignId);
+        if (loaded.LegacySession is { } ended && CampaignHostAdapter.QueryTerminal(ended) is not null)
+            return new CampaignOwnerOpening(seat.CampaignId, seat.Audience, actingElementId,
+                CampaignExercises.QueryCheckpoint(ended).StateVersion, [], [])
+            { GameOver = true };
+        var authority = DrainPendingSystemSteps(connection, transaction, seat.CampaignId, loaded);
         if (CampaignHostAdapter.IsUnsupportedSuccessorReserve(authority.Session))
             return new CampaignOwnerOpening(seat.CampaignId, seat.Audience, actingElementId,
                 CampaignExercises.QueryCheckpoint(authority.Session).StateVersion, [], [])
@@ -584,4 +588,5 @@ internal sealed class CampaignOwnerOpening
     public byte[] VisibleBytes => visibleBytes.ToArray();
     public IReadOnlyList<string> PublicActionRefs => Array.AsReadOnly(publicActionRefs.ToArray());
     internal bool RuleNotImplemented { get; init; }
+    internal bool GameOver { get; init; }
 }

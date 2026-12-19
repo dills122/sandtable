@@ -1926,6 +1926,15 @@ public static class CampaignHostAdapter
     public static bool IsUnsupportedSuccessorReserve(ExerciseSession session) =>
         CampaignExercises.IsUnsupportedSuccessorReserve(session);
 
+    /// <summary>
+    /// The game-over result at the scenario's final End of Turn, or null while play continues.
+    /// Discovery, openings, submissions and observations all read this one predicate.
+    /// </summary>
+    public static CampaignHostTerminal? QueryTerminal(ExerciseSession session) =>
+        CampaignExercises.QueryTerminalResult(session) is { } result
+            ? new(result.Result.ToString(), result.AxisWells, result.CommonwealthWells, CampaignGameTurn.CurrentGameTurn(session))
+            : null;
+
     public static bool CanRollOverSuccessorTurn(ExerciseSession session) =>
         CampaignExercises.IsSuccessorEndOfTurn(session)
         && CampaignNativeEndOfTurnV55.CanRollOver(CampaignGameTurn.CurrentGameTurn(session), session.Context.Scenario.End.GameTurn);

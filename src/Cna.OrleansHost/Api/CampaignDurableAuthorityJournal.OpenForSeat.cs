@@ -22,6 +22,9 @@ internal sealed record CampaignOpenSeatResult(
     string CampaignId, CampaignActionAudience Audience, IReadOnlyList<CampaignOpenSeatEntry> Open)
 {
     internal bool RuleNotImplemented { get; init; }
+
+    // Game over: nothing is open for either seat, and this says why.
+    internal CampaignHostTerminal? Terminal { get; init; }
 }
 
 internal sealed partial class CampaignDurableAuthorityJournal
@@ -114,6 +117,9 @@ internal sealed partial class CampaignDurableAuthorityJournal
     internal static CampaignOpenSeatResult DiscoverOpenForSeat(ExerciseSession session,
         string campaignId, CampaignActionAudience audience)
     {
+        // The final End of Turn has no System successor to drain.
+        if (CampaignHostAdapter.QueryTerminal(session) is { } terminal)
+            return new CampaignOpenSeatResult(campaignId, audience, []) { Terminal = terminal };
         session = PreviewDrainSystemSteps(session);
         if (CampaignHostAdapter.IsUnsupportedSuccessorReserve(session))
             return new CampaignOpenSeatResult(campaignId, audience, []) { RuleNotImplemented = true };

@@ -84,12 +84,36 @@ public sealed class WellsTallyTests
         Assert.Throws<ArgumentException>(() => WellsTally.Project(context, world, Terminal(world, 1)));
     }
 
+    // The terminal boundary admits every Wells pack. Each derives its wells from its own
+    // markers and counts them with the one control rule.
+    [Theory]
+    [InlineData("tp.race-to-the-wells.v1", "c10-r08", 1, 0, "AxisWin")]
+    [InlineData("tp.race-to-the-wells.contact-lab.v1", "c10-r08", 0, 2, "CommonwealthWin")]
+    [InlineData("tp.race-to-the-wells.v2", "c10-r07", 1, 0, "AxisWin")]
+    public void EveryWellsPackUsesTheSameControlRule(string setupId, string well, int north, int south, string outcome)
+    {
+        var setup = Cna1979BreakdownSetupCatalog.Definitions.Single(value => value.SetupId == setupId);
+        var artifact = Cna1979SyntheticContentResolver.Instance.ResolveV6(setup.Content.Pack.PackId, setup.Content.Pack.Hash).Artifact!;
+        var context = CampaignContentContext.Create(artifact, setup.Content.ScenarioId);
+        Assert.True(WellsTally.Admits(context));
+        // The contact lab starts three Commonwealth counters on its wells. This one becomes contested.
+        var world = World(3, 3, [("north-rifle-04", well, 10)], setupId);
+        var row = WellsTally.Project(context, world, Terminal(world, 3));
+        Assert.Equal((3, north, south, true), (row.TotalWells, row.NorthWells, row.SouthWells, row.IsFinal));
+        Assert.Equal(new WellsTerminalResult(Enum.Parse<WellsOutcome>(outcome), north, south), WellsTerminalResult.Evaluate(row));
+        // A pack is admitted only with its own scenario.
+        var foreign = Cna1979SyntheticContentCatalog.ArtifactV6;
+        Assert.False(WellsTally.Admits(CampaignContentContext.Create(foreign,
+            Assert.Single(foreign.Definition.LegacyDefinition.Scenarios).ScenarioId)));
+    }
+
     private static CampaignWorldSnapshotV6 World(int turn, params (string Id, string Location, int Toe)[] changes) =>
         World(turn, 3, changes);
 
-    private static CampaignWorldSnapshotV6 World(int turn, int stage, (string Id, string Location, int Toe)[] changes)
+    private static CampaignWorldSnapshotV6 World(int turn, int stage, (string Id, string Location, int Toe)[] changes,
+        string setupId = "tp.race-to-the-wells.v1")
     {
-        var setup = Cna1979BreakdownSetupCatalog.Definitions.Single(value => value.SetupId == "tp.race-to-the-wells.v1");
+        var setup = Cna1979BreakdownSetupCatalog.Definitions.Single(value => value.SetupId == setupId);
         var created = CampaignCreationExecution.Execute(new CampaignCreationRequest(1, "wells-tally-test",
             Cna1979Ruleset.Manifest.Hash, 12345, setup.SetupId, setup.Hash, setup.Content.Pack.PackId,
             setup.Content.Pack.Hash, setup.Content.ScenarioId));
@@ -108,7 +132,8 @@ public sealed class WellsTallyTests
             byId.TryGetValue(Assert.Single(rep.BoundElementIds), out var change)
                 ? new CampaignMapRepresentationState(rep.RepresentationId, change.Location, rep.BindingKind, rep.BoundElementIds)
                 : rep), []);
-        Assert.True(CampaignWorldV6Validator.IsValid(world, Artifact, Context.Scenario));
+        var artifact = Cna1979SyntheticContentResolver.Instance.ResolveV6(setup.Content.Pack.PackId, setup.Content.Pack.Hash).Artifact!;
+        Assert.True(CampaignWorldV6Validator.IsValid(world, artifact, CampaignContentContext.Create(artifact, setup.Content.ScenarioId).Scenario));
         return world;
     }
 

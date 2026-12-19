@@ -21,18 +21,16 @@ internal static partial class CampaignDurableOutwardApi
                 var result = await journal.QueryOpenForSeatAsync(credential);
                 if (result.RuleNotImplemented)
                     return Error(context, 409, CampaignOwnerSubmissionResult.RuleNotImplementedCode);
-                return Results.Json(new
+                var open = result.Open.Select(entry => new
                 {
-                    contractVersion = 2,
-                    result.CampaignId,
-                    audience = Side(result.Audience),
-                    open = result.Open.Select(entry => new
-                    {
-                        entry.OpeningStage,
-                        entry.ActionStage,
-                        entry.ActingElementIds,
-                        entry.RuleNotImplemented,
-                    }),
+                    entry.OpeningStage,
+                    entry.ActionStage,
+                    entry.ActingElementIds,
+                    entry.RuleNotImplemented,
                 });
+                // The marker appears only when the game is over, so earlier responses keep their bytes.
+                return result.Terminal is { } terminal
+                    ? Results.Json(new { contractVersion = 2, result.CampaignId, audience = Side(result.Audience), open, terminal })
+                    : Results.Json(new { contractVersion = 2, result.CampaignId, audience = Side(result.Audience), open });
             }));
 }

@@ -273,7 +273,12 @@ public static class PendingOracleAssertions
             seed, setup.SetupId, setup.SetupHash, setup.Content.Pack.PackId, setup.Content.Pack.Hash, setup.Content.ScenarioId);
     }
 
-    public static void AssertSecondRoleRepeatRefused(ExerciseSession head, CampaignActionAudience audience)
+    // A legal continuation move exists, so the role predicate alone withholds Repeat.
+    public static void AssertRepeatWitnessExists(ExerciseSession head) =>
+        Assert.NotNull(CampaignNativeCycleControlV28.RepeatWitness(CampaignExercises.QueryPendingNativeCycleControl(head),
+            head.Context, head.CurrentContacts));
+
+    public static void AssertUnsupportedRepeatRefused(ExerciseSession head, CampaignActionAudience audience)
     {
         var release = CampaignExercises.QueryPendingNativeCycleControl(head);
         Assert.True(release.HasRetainedCombatRandomCursor);
@@ -296,8 +301,11 @@ public static class PendingOracleAssertions
             return;
         }
         var position = CampaignExercises.QueryPendingNativeCycleControl(head).Position;
+        // #779: the initial turn has no repeated cycle for the first side of Stages 2 and 3 either.
         if (position.ActorRole == LandActorRole.SecondActingSide
-            && (position.OperationStage != 1 || !before.Any(value => value is CampaignNativeEndOfTurnV55)))
+            && (position.OperationStage != 1 || !before.Any(value => value is CampaignNativeEndOfTurnV55))
+            || position is { ActorRole: LandActorRole.FirstActingSide, OperationStage: 2 or 3 }
+            && !before.Any(value => value is CampaignNativeEndOfTurnV55))
             Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, trial.RejectionReason);
         Assert.Null(trial.SuccessorSession);
         Assert.Null(trial.Evidence);

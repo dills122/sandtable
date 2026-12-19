@@ -47,7 +47,8 @@ terminal open. Stop with Ctrl+C and relaunch the same build and save to check re
    and three wells. The optional `combat-gt1` demo and the mocked
    `/hot-seat-wells` route cannot satisfy this check.
    [Host layout](https://github.com/dills122/sandtable/issues/748),
-   connected map, Turn 3 and the result are in progress.
+   connected map and the result screen are in progress. The Host already reports the
+   Turn 3 result to both seats.
 2. Assign Axis and Commonwealth to different players. Use one browser. At each neutral
    handoff, check that the previous seat's view is gone. Pass the device and let the
    named player confirm. Follow the offered decisions, including **Review and end phase**.
@@ -95,8 +96,8 @@ distinct seeds for `status` of `game-end`, a `terminal` result with counts, zero
 `offersRefused`, no `firstDeadEnd`, no findings and positive replay and tamper counts.
 A step limit or intermediate boundary fails this check. Follow the per-seed repro in
 the report for any finding, choosing a fresh output path under `PROOF_DIR`.
-The current `SoakTerminalState.Read` returns no result,
-so terminal verification is still pending.
+`SoakTerminalState.Read` takes the result from both seats' observations and fails the
+seed if they differ or if the winner contradicts the counts.
 
 ### 5. Inspect disclosures, notices and network activity
 

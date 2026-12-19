@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Cna.Core.Hosting;
 
 namespace Cna.OrleansHost.Api;
@@ -22,7 +23,7 @@ internal static partial class CampaignDurableOutwardApi
                 // the private authority version, which changes for hidden-only events.
                 var payload = new CampaignObservationResponse(2, campaignId, Side(audience), view.Position,
                     deadline, view.WorldAvailable, view.VisibleLocations, view.VisibleEdges,
-                    view.OwnElements, view.ApparentContacts, null);
+                    view.OwnElements, view.ApparentContacts, null) { Terminal = view.Terminal };
                 var revision = Convert.ToHexStringLower(SHA256.HashData(
                     JsonSerializer.SerializeToUtf8Bytes(payload)));
                 return Results.Json(payload with { ObservationRevision = revision });
@@ -33,5 +34,10 @@ internal static partial class CampaignDurableOutwardApi
         IReadOnlyList<CampaignHostObservationLocation> VisibleLocations,
         IReadOnlyList<CampaignHostObservationEdge> VisibleEdges,
         IReadOnlyList<CampaignHostObservationElement> OwnElements,
-        IReadOnlyList<CampaignHostObservationContact> ApparentContacts, string? ObservationRevision);
+        IReadOnlyList<CampaignHostObservationContact> ApparentContacts, string? ObservationRevision)
+    {
+        // Omitted until the game is over, so every earlier observation keeps its bytes and revision.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public CampaignHostTerminal? Terminal { get; init; }
+    }
 }

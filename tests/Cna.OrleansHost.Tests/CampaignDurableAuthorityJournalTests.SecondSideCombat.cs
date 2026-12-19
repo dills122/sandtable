@@ -342,7 +342,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         await using (var outward = await OwnerHttpHarness.Start(journal, request.CampaignId))
         {
             var opening = await QueryOpeningForOpenSeatTest(outward, commonwealth, control.ActingElementId, "cycle-control");
-            await AssertSecondRoleRepeatRefusal(fixture, outward, journal.ReadVerified(request.CampaignId),
+            await AssertUnsupportedRepeatRefusal(fixture, outward, journal.ReadVerified(request.CampaignId),
                 commonwealth, control.ActingElementId, opening);
             var accepted = await outward.SubmitResponse(commonwealth, control.ActingElementId, "cycle-control",
                 control.Revision, finish);
@@ -357,12 +357,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         FinishSecondSideOperationStage(fixture, clock, request, commonwealth);
     }
 
-    private static async Task AssertSecondRoleRepeatRefusal(JournalFixture fixture, OwnerHttpHarness outward, ExerciseSession head,
+    private static async Task AssertUnsupportedRepeatRefusal(JournalFixture fixture, OwnerHttpHarness outward, ExerciseSession head,
         CampaignSeatCredential seat, string element, (long Revision, string[] Refs, JsonElement Visible) opening)
     {
         Assert.Equal(["Finish"], opening.Visible.GetProperty("choices").EnumerateArray().Select(value => value.GetString()));
         var count = (await fixture.ReadCanonicalCheckpointEvents(seat.CampaignId)).Length;
-        PendingOracleAssertions.AssertSecondRoleRepeatRefused(head, seat.Audience);
+        PendingOracleAssertions.AssertUnsupportedRepeatRefused(head, seat.Audience);
 
         // Repeat has no public ref. A well-formed ref outside this opening must also fail at the HTTP boundary.
         var finish = Assert.Single(opening.Refs);

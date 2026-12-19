@@ -2543,7 +2543,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         internal async Task<int> AssertEveryPersistedPendingPrefix(CampaignCreationRequest request, ExerciseSession terminal,
             string label = "checkpoint", bool buildersOnly = false,
             Action<int, ExerciseSession, ExerciseSession>? prefixCheck = null, bool allowNewSuccessorTail = false,
-            bool truncateToTerminal = false)
+            bool truncateToTerminal = false, int firstPrefix = 0)
         {
             byte[] creation;
             byte[] initial;
@@ -2626,9 +2626,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     Assert.True(next.IsVerified, $"incremental prefix {prefix}: {next.RejectionReason}");
                     live = next.Session!;
                 }
+                // Prefixes before firstPrefix only advance the incremental replay. The one
+                // just before it also supplies the cold predecessor for the first audited step.
+                if (prefix < firstPrefix - 1) continue;
                 var replay = CampaignHostAdapter.Import(request, creation, initial, steps.Take(prefix).ToArray(), initialContacts, stepContacts.Take(prefix).ToArray(), timing);
                 Assert.True(replay.IsVerified, $"cold prefix {prefix}: {replay.RejectionReason}");
                 var cold = replay.Session!;
+                if (prefix < firstPrefix)
+                {
+                    priorCold = cold;
+                    continue;
+                }
                 Assert.Equal(prefix + 1, PendingOracleAssertions.HistoryCount(live));
                 var reconstruction = CampaignExercises.Reconstruct(cold);
                 var prefixAddress = $"{historyAddress}/{prefix}/{reconstruction.EventStreamHash}";

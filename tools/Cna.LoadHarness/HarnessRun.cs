@@ -277,9 +277,11 @@ internal static class HarnessRun
                 }
                 var openings = new List<Opening>();
                 var boundaryAdvertised = false;
+                var ended = 0;
                 foreach (var seat in seats)
                 {
                     var discovered = await Measure(seat, "", "discover", () => transport.DiscoverAsync(seat)).ConfigureAwait(false);
+                    if (discovered.Terminal is not null && discovered.Open.Count == 0) ended++;
                     foreach (var entry in discovered.Open)
                     {
                         if (!longRun && entry.OpeningStage == BoundaryStage)
@@ -312,6 +314,14 @@ internal static class HarnessRun
                             if (cut is not null) openings.Add(new(seat, entry.ActionStage, element, cut));
                         }
                     }
+                }
+                // Game over needs the marker for both seats, nothing open, the final End of Turn and a verified replay.
+                if (ended > 0)
+                {
+                    status = ended == seats.Length && openings.Count == 0 && config.Until == "game-end" && declarations == 9
+                        && await driver.AtBoundaryAsync(id, "land.position.end-of-turn", gameTurn: 3).ConfigureAwait(false)
+                        ? "game-end" : "boundary-not-verified";
+                    break;
                 }
                 // L1 can advertise and open Stage 2 prematurely. Inproc verifies replay;
                 // HTTP additionally exhausts the Stage 1 discovery/fallback ladder before
@@ -370,6 +380,7 @@ internal static class HarnessRun
                             5 => "land.position.operation-3.initiative-declaration",
                             6 => "land.position.operation-1.initiative-declaration",
                             7 => InProcessDriver.Boundary,
+                            8 => "land.position.operation-3.initiative-declaration",
                             _ => "",
                         };
                         if (worker is not null ? !Position(selected.Cut, position) : !await driver.AtBoundaryAsync(id, position).ConfigureAwait(false))
