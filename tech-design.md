@@ -22,6 +22,21 @@ Local test selection is also developer tooling: project/class/method filters and
 Core chunks reuse existing tests and CI allocation without changing runtime boundaries. See
 [local testing](docs/runbooks/local-testing.md). Selected local runs are not exhaustive CI proof.
 
+`Cna.Core/Legality` holds the single-source legality tables (issue #726, slice L1) as data:
+`OwnerDecisionTable` (one row per Host owner opening: stage names, opening kind, fixed element key,
+accepted-step kind, draft builder and submit method), `CombatSelectionSlotTable` (no-attack
+continuation and Repeat support per Combat Selection slot) and `SystemStepPositionTable` (the
+position-keyed later-turn System steps with their typed address). No production code reads these
+tables yet. `Cna.ArchitectureTests.OwnerDecisionTableParityTests` holds each Host copy of the same
+facts equal to them, so adding an opening kind, slot or position in one place fails until the
+table has the matching row; later slices make the Host copies projections of the tables.
+`Cna.Core.Tests.Legality.OfferedEqualsAcceptedTests` (slice L0) replays complete accepted histories
+recorded from real Host walks (`tools/Cna.LoadHarness --record-legality-fixture`) and, at every
+recorded owner decision, submits every option advertised to both seats: each must be accepted, an
+unoffered or other-seat submission must be refused, the Selection timeout sibling must complete, and
+the walk's last head must still offer a decision or carry the terminal result. Known violations are tracked per fixture with an
+issue number; the test fails both on a new violation and when a tracked one stops reproducing.
+
 The sequence executor in `Cna.Core/Exercises/Sequencing` derives the exercise's pending decision
 from accepted history and the ordered catalog cursor, including native Reaction and later-turn
 heads. `PendingFromCursor.DeriveKey` yields a typed occurrence/mechanic key.

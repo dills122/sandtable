@@ -2458,6 +2458,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         private bool UseMartenBackend => !forceSqlite && UsesMarten;
 
         internal bool UsesSqlite => !UseMartenBackend;
+        internal CampaignJournalMartenBackend? MartenBackend => marten?.Backend;
 
         internal JournalFixture ForkSqliteOpening(string? campaignId = null, int sequence = 0)
         {
