@@ -738,6 +738,8 @@ internal static partial class CampaignDurableOutwardApi
                 // timeout), so they run behind CampaignGrain's single-writer boundary too.
                 var opening = await grainFactory.GetGrain<ICampaignGrain>(campaignId)
                     .QueryOwnerOpeningAsync(stage, credential, element);
+                if (opening.RuleNotImplemented)
+                    return Error(context, 409, CampaignOwnerSubmissionResult.RuleNotImplementedCode);
                 return Results.Json(new
                 {
                     contractVersion = 2,

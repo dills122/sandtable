@@ -1923,6 +1923,9 @@ public static class CampaignHostAdapter
         return row.Slot;
     }
 
+    public static bool IsUnsupportedSuccessorReserve(ExerciseSession session) =>
+        CampaignExercises.IsUnsupportedSuccessorReserve(session);
+
     public static bool CanRollOverSuccessorTurn(ExerciseSession session) =>
         CampaignExercises.IsSuccessorEndOfTurn(session)
         && CampaignNativeEndOfTurnV55.CanRollOver(CampaignGameTurn.CurrentGameTurn(session), session.Context.Scenario.End.GameTurn);

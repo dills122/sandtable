@@ -149,6 +149,7 @@ internal sealed class CampaignGrain(CampaignDurableAuthorityJournalStore store, 
                 Revision = opening.Revision,
                 VisibleBytes = opening.VisibleBytes,
                 PublicActionRefs = [.. opening.PublicActionRefs],
+                RuleNotImplemented = opening.RuleNotImplemented,
             };
         }
         finally

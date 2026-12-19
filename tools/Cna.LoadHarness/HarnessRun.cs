@@ -343,7 +343,7 @@ internal static class HarnessRun
                     {
                         using var visible = JsonDocument.Parse(opening.Cut.VisibleBytes);
                         if (visible.RootElement.TryGetProperty("positionId", out var position))
-                            coverage.Positions.Add($"{(declarations >= 4 || declarations == 3 && opening.Stage == BoundaryStage ? 2 : 1)}:{position.GetString()}");
+                            coverage.Positions.Add($"{(1 + (declarations - (opening.Stage == BoundaryStage ? 0 : 1)) / 3)}:{position.GetString()}");
                     }
                 // B6 uses discovery only and selects the ordinal-last element of the one open stage.
                 var selected = longRun ? openings.OrderBy(o => o.Element, StringComparer.Ordinal).Last() : openings[^1];
@@ -369,11 +369,13 @@ internal static class HarnessRun
                             4 => "land.position.operation-2.initiative-declaration",
                             5 => "land.position.operation-3.initiative-declaration",
                             6 => "land.position.operation-1.initiative-declaration",
+                            7 => InProcessDriver.Boundary,
                             _ => "",
                         };
                         if (worker is not null ? !Position(selected.Cut, position) : !await driver.AtBoundaryAsync(id, position).ConfigureAwait(false))
                         { status = "boundary-not-verified"; break; }
-                        if (config.Until == "turn2-complete" && declarations == 6)
+                        if (config.Until == "turn2-complete" && declarations == 6
+                            || config.Until == "turn3-stage1-complete" && declarations == 7)
                         {
                             status = endOfTurnVerified && await driver.AtBoundaryAsync(id, position, gameTurn: 3).ConfigureAwait(false)
                                 ? config.Until : "boundary-not-verified";

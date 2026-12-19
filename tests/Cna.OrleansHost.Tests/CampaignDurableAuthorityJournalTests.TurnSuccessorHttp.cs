@@ -52,6 +52,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         LaterSuccessorJourney? laterStages = null)
     {
         var laterStageContact = laterStages?.CombatBlock;
+        var setup = laterStages?.Audit == LaterAudit.FromEntry;
         var sampleOptions = optionSample != OptionSample.None;
         var partitionedContactOptions = optionSample is OptionSample.Even or OptionSample.Odd;
         var auditJourney = laterStages is null && !partitionedContactOptions;
@@ -109,7 +110,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var (status, body) = await outward.OpenForSeatResponse(seat);
                 if (status != HttpStatusCode.OK)
                     Assert.Fail($"Discovery {status} at {CampaignExercises.QueryCheckpoint(journal.ReadVerified(request.CampaignId)).PositionId}: {body}");
-                if (completeStageTwoPreamble && secondSide)
+                if (!setup && completeStageTwoPreamble && secondSide)
                 {
                     var observation = await ReadObservation(outward, seat);
                     Assert.Equal(HttpStatusCode.OK, observation.Status);
@@ -160,6 +161,14 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 .OrderBy(value => value.Key, StringComparer.Ordinal).Last();
             if (selected.Stage is "initiative-order" or "stage-entry-initiative-declaration")
             {
+                // The paired ThroughEntry row audits the same HTTP prefix. Hand off
+                // before submitting the first declaration of the second successor.
+                if (setup && declarations == 6)
+                {
+                    Assert.NotNull(laterStages);
+                    await AssertLaterSuccessorStages(outward, seats, journal, fixture, clock, request, initialTurn, laterStages);
+                    return;
+                }
                 declarations++;
                 if (declarations == 4) successorInitiativeHolder = selected.Seat.Audience;
                 if (declarations == 5) Assert.Equal(successorInitiativeHolder, selected.Seat.Audience);
@@ -208,7 +217,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 await AssertSuccessorReactionFog(outward, seats, completeStageTwoPreamble ? selected.Seat.Audience : CampaignActionAudience.Axis);
             var cut = await QueryOpeningForOpenSeatTest(outward, selected.Seat, selected.Key, selected.Stage);
             var action = cut.Refs[^1];
-            if (completeStageTwoPreamble && selected.Stage == "cycle-control")
+            if (!setup && completeStageTwoPreamble && selected.Stage == "cycle-control")
                 PendingOracleAssertions.AssertRepeatOfferMatchesSubmission(journal.ReadVerified(request.CampaignId), selected.Seat.Audience,
                     Array.FindIndex(cut.Visible.GetProperty("choices").EnumerateArray().ToArray(), value => value.GetString() == "Repeat"));
             if (completeStageTwoPreamble && exerciseSuccessorReaction && secondSide && selected.Stage == "reaction")
@@ -279,7 +288,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.True(release >= 0, "Expected a release offer for the designated reserve.");
                 action = cut.Refs[release];
             }
-            var successorOwnerStep = (declarations == 4 || completeStageTwoPreamble && declarations == 5) && (completeFirstSide
+            var successorOwnerStep = !setup && (declarations == 4 || completeStageTwoPreamble && declarations == 5) && (completeFirstSide
                 || selected.Stage is "stage-entry-reserve" or "stage-entry-movement-completion" or "reaction");
             if (successorOwnerStep)
             {
@@ -296,6 +305,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             Assert.True(accepted == HttpStatusCode.OK, $"{selected.Stage}: {accepted} {response}");
             if (successorOwnerStep)
                 Assert.Equal((accepted, response), await outward.SubmitResponse(selected.Seat, selected.Key, selected.ActionStage, cut.Revision, action));
+            if (setup && declarations >= 5) continue;
             if (completeFirstSide || declarations == 4)
             {
                 // These drivers need the cursor when looking for the second side or the Stage 2 preamble.

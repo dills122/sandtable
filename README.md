@@ -48,9 +48,9 @@ neither a published campaign nor remote multiplayer. Local play runs without tel
 
 **What works today.** Both launchers start **Race to the Wells v2**
 (`tp.race-to-the-wells.v2`, seed 100) with Axis and Commonwealth seats.
-Separate HTTP tests have reached the start of Turn 2 Stage 2 Reserve.
+Separate HTTP tests cover both sides through Turn 3 Stage 1 and the Stage 2 preamble.
 
-**In progress.** The rest of Turn 2, Turn 3, the end-of-game
+**In progress.** Turn 3 Stages 2 and 3, the end-of-game
 result and the live hex map. The planned result counts wells held at the end of Turn 3.
 More wells wins, and a tie is a draw. The Host still needs to supply the map layout
 ([#748](https://github.com/dills122/sandtable/issues/748)). The development map uses sample
@@ -193,7 +193,7 @@ outside any UI.
 | Area | Status | What that means |
 | --- | --- | --- |
 | Deterministic Umpire | Working | Versioned rules, seeded randomness, canonical commands and events, replay, checkpoints, and side-safe action boundaries are implemented. |
-| Synthetic HTTP rule path | Turn 1 through Turn 2 Stage 3 and the Turn 3 entry | Wells v2 seed 106 reached Turn 3's first initiative declaration over HTTP with cold replay. The short GT1 and GT12 fixtures end at the close of their successor turn. The earlier [Stage 2 preamble soak](docs/work/full-game-bot-soak.md#turn-2-stage-2-sample) records the narrower seed-100 check. |
+| Synthetic HTTP rule path | Turn 1 through Turn 3 Stage 1 | Wells v2 and contact-lab support both acting sides and the transition to the Stage 2 Reserve boundary. The short GT1 and GT12 fixtures end at the close of their successor turn. The earlier [Stage 2 preamble soak](docs/work/full-game-bot-soak.md#turn-2-stage-2-sample) records the narrower seed-100 check. |
 | Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction covers both acting sides in Turn 1 Stages 2 and 3 and Turn 2 Stage 1 (#736, #752). |
 | Exercise and Maneuver tools | Working | Deterministic single runs, multi-run matrices, paired comparisons, and bounded Combat Runner adoption (020–023); separate from HTTP proof. |
 | Load harness | Working, synthetic only | Standalone in-process and HTTP drivers, SQLite/Postgres stores, policy/coverage reporting and optional operator state verification. |
@@ -211,9 +211,9 @@ What you can do today:
 - [play the local hot-seat demo](#technical-preview) and resume a saved game
 - drive a fresh synthetic campaign through all three Operation Stages over Development-only HTTP
 - run bounded native Combat paths and verify deterministic replay, including selected real owner rounds
-- use the standalone load harness with `--until turn2-complete` on Wells v2 to verify the Turn 3 entry
+- use the standalone load harness with `--until turn3-stage1-complete` on Wells v2 to verify the Stage 2 declaration opening
 
-**You cannot yet play a public campaign end to end.** Play beyond the Turn 3 entry,
+**You cannot yet play a public campaign end to end.** Play from Turn 3 Stage 2 Reserve onward,
 full supply/victory, real scenario content, executor migration,
 and end-user lifecycle acceptance remain open. The [Exercise Runner](docs/runbooks/exercise-runner.md)
 uses profile-specific stops. Retained Rules9 runs go at most to first-side Combat entry.
@@ -379,7 +379,10 @@ A2-1 retains the triggering event and native Reaction update under separate chro
 A2-2 reuses the stage-entry and retained owner paths through the start of the second side.
 A3 completed Stage 1 for both sides and reached Stage 2 first-side Reserve. A4 exposes both sides
 in Stages 2 and 3 on Wells v2, followed by End of Turn and the next initiative declaration.
-Play beyond that boundary remains open,
+A5a exposes both acting sides in Turn 3 Stage 1 on Wells v2 and contact-lab. The Stage 2
+declaration and System preamble reach first-side Reserve Designation.
+Both seats receive HTTP 409 with `rule-not-implemented` at that Reserve boundary.
+Play from that Reserve decision remains open,
 as do source-backed campaign admission, supply/victory rulings, executor migration and live
 map integration. The [preview bundles](docs/work/technical-preview-bundles.md) use synthetic
 scenario content but still contain compiled tables and historical resources. The planned

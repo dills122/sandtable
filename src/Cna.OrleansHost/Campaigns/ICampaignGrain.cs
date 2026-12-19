@@ -71,6 +71,7 @@ internal sealed record CampaignGrainOpeningResult
     [Id(3)] public long Revision { get; init; }
     [Id(4)] public byte[] VisibleBytes { get; init; } = [];
     [Id(5)] public string[] PublicActionRefs { get; init; } = [];
+    [Id(6)] public bool RuleNotImplemented { get; init; }
 }
 
 /// <summary>

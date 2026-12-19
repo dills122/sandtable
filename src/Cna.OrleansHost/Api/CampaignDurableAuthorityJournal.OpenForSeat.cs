@@ -19,7 +19,10 @@ internal sealed record CampaignOpenSeatEntry(
     string OpeningStage, string ActionStage, IReadOnlyList<string> ActingElementIds, bool RuleNotImplemented);
 
 internal sealed record CampaignOpenSeatResult(
-    string CampaignId, CampaignActionAudience Audience, IReadOnlyList<CampaignOpenSeatEntry> Open);
+    string CampaignId, CampaignActionAudience Audience, IReadOnlyList<CampaignOpenSeatEntry> Open)
+{
+    internal bool RuleNotImplemented { get; init; }
+}
 
 internal sealed partial class CampaignDurableAuthorityJournal
 {
@@ -112,6 +115,8 @@ internal sealed partial class CampaignDurableAuthorityJournal
         string campaignId, CampaignActionAudience audience)
     {
         session = PreviewDrainSystemSteps(session);
+        if (CampaignHostAdapter.IsUnsupportedSuccessorReserve(session))
+            return new CampaignOpenSeatResult(campaignId, audience, []) { RuleNotImplemented = true };
         var candidates = CampaignOpenSeatCatalog.CandidatesFor(session);
         var stages = candidates.IsLegacyChain
             ? OpeningStages

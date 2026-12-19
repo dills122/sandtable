@@ -13,19 +13,46 @@ namespace Cna.Core.Exercises;
 // session; nothing here reads or writes an earlier turn's retained per-stage fields.
 public static partial class CampaignExercises
 {
+    private static RetainedOccurrenceEvent? RolloverInto(ExerciseSession session, int turn)
+    {
+        var address = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, turn - 1, "land.position.initiative-determination");
+        var entry = session.RetainedEvents.Find(address);
+        return entry?.Event is CampaignNativeEndOfTurnV55 end && end.GameTurn == address.GameTurn
+            && end.NextGameTurn == turn && end.NextPositionId == address.PositionId ? entry : null;
+    }
+
+    private static bool ClosesInitialTurn(RetainedOccurrenceEvent? rollover) =>
+        rollover?.Predecessor?.PendingCheckpoint?.Key == new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault);
+
+    private static CampaignActionSubmissionRejectionReason SuccessorStageRejection(ExerciseSession session, int turn, int stage)
+    {
+        var rollover = RolloverInto(session, turn);
+        if (ClosesInitialTurn(rollover))
+            return CampaignActionSubmissionRejectionReason.None;
+
+        // Only Stage 1 follows the second rollover. Malformed authority is distinct
+        // from an intact preamble at the next unsupported Reserve position.
+        if (rollover?.Predecessor is not { } predecessor || !IsSuccessorEndOfTurn(predecessor)
+            || !ClosesInitialTurn(RolloverInto(session, turn - 1)))
+            return CampaignActionSubmissionRejectionReason.InvalidAuthority;
+        return stage == 1 ? CampaignActionSubmissionRejectionReason.None
+            : CampaignActionSubmissionRejectionReason.RuleNotImplemented;
+    }
+
+    internal static bool IsUnsupportedSuccessorReserve(ExerciseSession session) =>
+        session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
+        && session.CurrentHistory[^1] is CampaignNativeNoObligationFleetRepairV54 repair
+        && SuccessorStageRejection(session, repair.GameTurn, repair.OperationStage)
+            == CampaignActionSubmissionRejectionReason.RuleNotImplemented;
+
     private static LandSide? SuccessorReserveOwner(ExerciseSession session, string positionId, int? operationStage = null)
     {
         var turn = CampaignGameTurn.CurrentGameTurn(session);
-        // Only the first rollover closes the initial turn's third-stage second-side Assault checkpoint.
-        var rollover = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, turn - 1, "land.position.initiative-determination");
-        var entry = session.RetainedEvents.Find(rollover);
-        if (entry?.Event is not CampaignNativeEndOfTurnV55
-            || entry.Predecessor?.PendingCheckpoint?.Key != new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault))
-            return null;
         var positions = Cna1979LandSequence.CreateTurn(turn);
         var position = positions.SingleOrDefault(value => value.PositionId == positionId);
         if (position is not { PhaseId: LandPhaseIds.ReserveDesignation }
             || operationStage.HasValue && operationStage != position.OperationStage
+            || SuccessorStageRejection(session, turn, position.OperationStage) != CampaignActionSubmissionRejectionReason.None
             || PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, false)?.Slot != CheckpointOccurrence.TurnSuccessor)
             return null;
         var firstReserve = positions.Single(value => value.OperationStage == position.OperationStage
