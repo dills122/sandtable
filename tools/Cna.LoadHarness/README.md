@@ -209,6 +209,31 @@ campaign. A process timeout is classified as `hang-timeout`; missing summaries
 are not counted as successes. Keep the output tree together when reproducing a
 failure. The sweep is diagnostic, not part of the normal CI smoke gate.
 
+## Legality fixtures (issue #726, L0)
+
+`--record-legality-fixture <wells-v2|contact> <seed> <stop> <random|advance> <max-steps> <output.json.gz>`
+walks one in-process campaign through the real grain and durable journal and writes its complete
+accepted history: every owner decision and every System continuation, as canonical command, event,
+receipt and checkpoint bytes. No seat credential, public reference or rejected command is written.
+`<stop>` can be a bounded stop from above, `game-end` (a terminal result), or `frontier` (the Host
+declares the next System step unimplemented). An empty offer list without a terminal result
+records `no-opening-advertised` and fails. `random` picks uniformly among the advertised openings and their
+options from a SplitMix64 stream seeded by the engine seed; `advance` completes every decision
+without moving and so reaches the deepest position in the fewest steps. Exit zero requires the
+requested stop.
+
+```sh
+dotnet build tools/Cna.LoadHarness/Cna.LoadHarness.csproj -c Release -m:1
+dotnet artifacts/bin/Cna.LoadHarness/release/Cna.LoadHarness.dll --record-legality-fixture \
+  wells-v2 66 game-end advance 700 tests/Cna.Core.Tests/Legality/Fixtures/legality-walk-wells-v2-66-advance.json.gz
+```
+
+`Cna.Core.Tests.Legality.OfferedEqualsAcceptedTests` replays each committed fixture in required CI
+and, at every recorded owner decision, submits every option advertised to both seats. Record a new
+fixture when new decision sites become playable, and add its file name to that test. The live
+counterpart, which also detects dead ends as they appear, is the
+[full-game bot soak](../../docs/work/full-game-bot-soak.md).
+
 ## Postgres capacity runs (L3)
 
 ```sh
