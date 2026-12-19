@@ -24,17 +24,26 @@ public static partial class CampaignExercises
     private static bool ClosesInitialTurn(RetainedOccurrenceEvent? rollover) =>
         rollover?.Predecessor?.PendingCheckpoint?.Key == new CheckpointKey(CheckpointOccurrence.ThirdStageSecond, CheckpointMechanic.Assault);
 
-    private static bool SupportsSuccessorStage(ExerciseSession session, int turn, int stage)
+    private static CampaignActionSubmissionRejectionReason SuccessorStageRejection(ExerciseSession session, int turn, int stage)
     {
         var rollover = RolloverInto(session, turn);
         if (ClosesInitialTurn(rollover))
-            return true;
+            return CampaignActionSubmissionRejectionReason.None;
 
-        // Only Stage 1 follows the second rollover. A later turn cannot inherit this
-        // opening just because its predecessor also ended at a successor pass.
-        return stage == 1 && rollover?.Predecessor is { } predecessor && IsSuccessorEndOfTurn(predecessor)
-            && ClosesInitialTurn(RolloverInto(session, turn - 1));
+        // Only Stage 1 follows the second rollover. Malformed authority is distinct
+        // from an intact preamble at the next unsupported Reserve position.
+        if (rollover?.Predecessor is not { } predecessor || !IsSuccessorEndOfTurn(predecessor)
+            || !ClosesInitialTurn(RolloverInto(session, turn - 1)))
+            return CampaignActionSubmissionRejectionReason.InvalidAuthority;
+        return stage == 1 ? CampaignActionSubmissionRejectionReason.None
+            : CampaignActionSubmissionRejectionReason.RuleNotImplemented;
     }
+
+    internal static bool IsUnsupportedSuccessorReserve(ExerciseSession session) =>
+        session.PendingCheckpoint?.Key == CheckpointKey.TurnBoundary
+        && session.CurrentHistory[^1] is CampaignNativeNoObligationFleetRepairV54 repair
+        && SuccessorStageRejection(session, repair.GameTurn, repair.OperationStage)
+            == CampaignActionSubmissionRejectionReason.RuleNotImplemented;
 
     private static LandSide? SuccessorReserveOwner(ExerciseSession session, string positionId, int? operationStage = null)
     {
@@ -43,7 +52,7 @@ public static partial class CampaignExercises
         var position = positions.SingleOrDefault(value => value.PositionId == positionId);
         if (position is not { PhaseId: LandPhaseIds.ReserveDesignation }
             || operationStage.HasValue && operationStage != position.OperationStage
-            || !SupportsSuccessorStage(session, turn, position.OperationStage)
+            || SuccessorStageRejection(session, turn, position.OperationStage) != CampaignActionSubmissionRejectionReason.None
             || PendingOccurrenceTable.Find(position.OperationStage, position.ActorRole, false)?.Slot != CheckpointOccurrence.TurnSuccessor)
             return null;
         var firstReserve = positions.Single(value => value.OperationStage == position.OperationStage

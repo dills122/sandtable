@@ -19,6 +19,8 @@ internal static partial class CampaignDurableOutwardApi
                 RequireVersion(root);
                 var credential = Credential(root.GetProperty("credential"), campaignId);
                 var result = await journal.QueryOpenForSeatAsync(credential);
+                if (result.RuleNotImplemented)
+                    return Error(context, 409, CampaignOwnerSubmissionResult.RuleNotImplementedCode);
                 return Results.Json(new
                 {
                     contractVersion = 2,

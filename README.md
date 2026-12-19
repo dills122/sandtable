@@ -48,9 +48,9 @@ neither a published campaign nor remote multiplayer. Local play runs without tel
 
 **What works today.** Both launchers start **Race to the Wells v2**
 (`tp.race-to-the-wells.v2`, seed 100) with Axis and Commonwealth seats.
-Separate HTTP tests have reached the start of Turn 2 Stage 2 Reserve.
+Separate HTTP tests cover both sides through Turn 3 Stage 1 and the Stage 2 preamble.
 
-**In progress.** The rest of Turn 2, Turn 3, the end-of-game
+**In progress.** Turn 3 Stages 2 and 3, the end-of-game
 result and the live hex map. The planned result counts wells held at the end of Turn 3.
 More wells wins, and a tie is a draw. The Host still needs to supply the map layout
 ([#748](https://github.com/dills122/sandtable/issues/748)). The development map uses sample
@@ -381,6 +381,7 @@ A3 completed Stage 1 for both sides and reached Stage 2 first-side Reserve. A4 e
 in Stages 2 and 3 on Wells v2, followed by End of Turn and the next initiative declaration.
 A5a exposes both acting sides in Turn 3 Stage 1 on Wells v2 and contact-lab. The Stage 2
 declaration and System preamble reach first-side Reserve Designation.
+Both seats receive HTTP 409 with `rule-not-implemented` at that Reserve boundary.
 Play from that Reserve decision remains open,
 as do source-backed campaign admission, supply/victory rulings, executor migration and live
 map integration. The [preview bundles](docs/work/technical-preview-bundles.md) use synthetic

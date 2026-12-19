@@ -108,8 +108,11 @@ public static class PendingOracleAssertions
 
     public static bool IsNewSuccessorTail(ExerciseSession session) => session.CurrentHistory is { Count: > 0 } history
         && history.Any(value => value is CampaignNativeEndOfTurnV55)
-        && history.Reverse().TakeWhile(value => value is not CampaignNativeEndOfTurnV55)
-            .Any(value => value is CampaignNativeSecondBreakdownV46);
+        // S7b reads only the initial turn's settled World at a turn boundary.
+        // After the second rollover the entire prelude belongs to the new tail.
+        && (history.OfType<CampaignNativeEndOfTurnV55>().Skip(1).Any()
+            || history.Reverse().TakeWhile(value => value is not CampaignNativeEndOfTurnV55)
+                .Any(value => value is CampaignNativeSecondBreakdownV46));
 
     private static readonly System.Text.Json.JsonSerializerOptions ArchivedOptions = new() { IncludeFields = true };
 
@@ -124,7 +127,8 @@ public static class PendingOracleAssertions
         // event retained by Repeat. Its V28 anchor still belongs to the first cycle.
         var mechanic = live.CurrentHistory[^1] switch
         {
-            CampaignNativeInitiativeDeclarationV49 or CampaignNativeWeatherDeterminationV50
+            CampaignNativeEndOfTurnV55 or CampaignNativeTurnInitiativeV56 or CampaignNativeNoObligationTurnPhaseV57
+                or CampaignNativeInitiativeDeclarationV49 or CampaignNativeWeatherDeterminationV50
                 or CampaignNativeNoObligationOrganizationV51 or CampaignNativeNoObligationNavalConvoyArrivalV52
                 or CampaignNativeNoObligationFleetAssignmentV53 or CampaignNativeNoObligationFleetRepairV54 => CheckpointMechanic.TurnBoundary,
             CampaignNativeSecondMoveV44 { ReactionWindow: not null } or CampaignNativeReactionMoveV59
@@ -143,6 +147,15 @@ public static class PendingOracleAssertions
         Assert.Equal(expectedKey, coldKey);
         foreach (var session in new[] { live, cold })
         {
+            if (mechanic == CheckpointMechanic.TurnBoundary)
+            {
+                var entry = session.RetainedTurnEvent(CheckpointKey.TurnBoundary);
+                Assert.NotNull(entry?.World);
+                Assert.Same(session.CurrentHistory[^1], entry.Event);
+                Assert.Equal(CampaignGameTurn.BoundaryInfo(session.CurrentHistory[^1]).WorldHash, CampaignNativeCombatPaidWorldV22.Hash(entry.World));
+                Assert.True(CampaignHostObservation.Query(session, CampaignActionAudience.Axis).WorldAvailable);
+                Assert.True(CampaignHostObservation.Query(session, CampaignActionAudience.Commonwealth).WorldAvailable);
+            }
             PendingDecision pending = mechanic switch
             {
                 CheckpointMechanic.TurnBoundary => Assert.IsType<TurnBoundaryPending>(session.Pending),

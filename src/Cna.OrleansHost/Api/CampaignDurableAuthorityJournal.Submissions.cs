@@ -313,6 +313,8 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // UX-001 (PR #504): new submissions still drain before checking the current opening.
         // If System authority has advanced, the ordinary revision/visible-cut fences apply.
         head = DrainPendingSystemSteps(connection, transaction, seat.CampaignId, head);
+        if (CampaignHostAdapter.IsUnsupportedSuccessorReserve(head.Session))
+            return CampaignOwnerSubmissionResult.Rejected(CampaignOwnerSubmissionResult.RuleNotImplementedCode);
 
         ForceRound? forceRound = null;
         if (kind == CampaignOwnerOpeningKind.ForceAssignment)
@@ -692,8 +694,7 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // Both successor roles use the same native action kinds and their own occurrence addresses.
         var usesNativeSelection = selectionSlot is CampaignCombatSelectionSlot.StageOneFirst
             or CampaignCombatSelectionSlot.StageTwoFirst or CampaignCombatSelectionSlot.StageThreeFirst
-            or CampaignCombatSelectionSlot.SuccessorStageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneSecond
-            or CampaignCombatSelectionSlot.SuccessorLaterFirst or CampaignCombatSelectionSlot.SuccessorLaterSecond;
+            || IsSuccessorSelectionSlot(selectionSlot);
         if (usesNativeSelection
             && CampaignHostAdapter.IsNativeCombatVoluntaryFinish(result.SuccessorSession!))
         {

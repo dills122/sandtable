@@ -56,6 +56,7 @@ public static class SuccessorOwnershipAssertions
             Assert.Equal("land.position.operation-1.first-player.reserve-designation", CampaignExercises.QueryCheckpoint(fork).PositionId);
             Assert.True(CampaignExercises.Reconstruct(fork).IsVerified);
             var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(fork.CurrentHistory[^1]);
+            Assert.False(CampaignHostAdapter.IsUnsupportedSuccessorReserve(fork));
             var owner = repair.FirstSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
             var other = owner == holder ? waiting : holder;
             var opening = CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, owner);
@@ -86,6 +87,7 @@ public static class SuccessorOwnershipAssertions
             {
                 var broken = SessionTamper.Clone(fork);
                 SessionTamper.Set(broken, nameof(ExerciseSession.RetainedEvents), fork.RetainedEvents.Set(key, invalid));
+                Assert.False(CampaignHostAdapter.IsUnsupportedSuccessorReserve(broken));
                 Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(broken, holder));
                 Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(broken, waiting));
                 var attempt = CampaignHostAdapter.SubmitStageEntryReserve(broken, new CampaignActionSubmission(1,
@@ -150,6 +152,7 @@ public static class SuccessorOwnershipAssertions
         var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(session.CurrentHistory[^1]);
         Assert.Equal(3, repair.GameTurn);
         Assert.Equal(2, repair.OperationStage);
+        Assert.True(CampaignHostAdapter.IsUnsupportedSuccessorReserve(session));
         foreach (var seat in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
             Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(session, seat));
     }

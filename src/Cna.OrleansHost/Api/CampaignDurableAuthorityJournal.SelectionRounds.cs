@@ -11,6 +11,10 @@ namespace Cna.OrleansHost.Api;
 
 internal sealed partial class CampaignDurableAuthorityJournal
 {
+    private static bool IsSuccessorSelectionSlot(CampaignCombatSelectionSlot? slot) =>
+        slot is CampaignCombatSelectionSlot.SuccessorStageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneSecond
+            or CampaignCombatSelectionSlot.SuccessorLaterFirst or CampaignCombatSelectionSlot.SuccessorLaterSecond;
+
     private sealed record SelectionRound(string CampaignId, string EntryHash,
         long EntryStateVersion, string ConfigurationHash, long OpenedMs,
         long DeadlineMs, long HighWaterMs, string Status);
@@ -245,10 +249,8 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // Scoped to the round actually bound to THIS Selection timeout, not
         // a bare "is CurrentRepeatCombatSelection non-null somewhere in
         // session history" read -- see IsNativeRepeatCombatNoAttackPending.
-        // The initial first side and both successor Stage 1 roles support Repeat.
-        var repeated = slot is CampaignCombatSelectionSlot.StageOneFirst
-                or CampaignCombatSelectionSlot.SuccessorStageOneFirst or CampaignCombatSelectionSlot.SuccessorStageOneSecond
-                or CampaignCombatSelectionSlot.SuccessorLaterFirst or CampaignCombatSelectionSlot.SuccessorLaterSecond
+        // The initial first side and both successor roles support Repeat.
+        var repeated = (slot == CampaignCombatSelectionSlot.StageOneFirst || IsSuccessorSelectionSlot(slot))
             && CampaignHostAdapter.IsNativeRepeatCombatNoAttackPending(authority.Session);
         var accepted = repeated
             ? CampaignHostAdapter.CompleteNativeRepeatCombatNoAttack(authority.Session)

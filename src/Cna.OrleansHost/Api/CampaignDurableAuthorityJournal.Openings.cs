@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Cna.Core.Exercises;
 using Cna.Core.Hosting;
 using Microsoft.Data.Sqlite;
 
@@ -251,6 +252,10 @@ internal sealed partial class CampaignDurableAuthorityJournal
         // DrainPendingSystemSteps remarks.
         var authority = DrainPendingSystemSteps(connection, transaction, seat.CampaignId,
             verifiedHead ?? Load(connection, transaction, seat.CampaignId));
+        if (CampaignHostAdapter.IsUnsupportedSuccessorReserve(authority.Session))
+            return new CampaignOwnerOpening(seat.CampaignId, seat.Audience, actingElementId,
+                CampaignExercises.QueryCheckpoint(authority.Session).StateVersion, [], [])
+            { RuleNotImplemented = true };
         if (kind == CampaignOwnerOpeningKind.ForceAssignment && authority.Timing is null)
             throw new InvalidOperationException("Force Assignment needs a pinned campaign timing configuration.");
         byte[] visible;
@@ -578,4 +583,5 @@ internal sealed class CampaignOwnerOpening
     public long Revision { get; }
     public byte[] VisibleBytes => visibleBytes.ToArray();
     public IReadOnlyList<string> PublicActionRefs => Array.AsReadOnly(publicActionRefs.ToArray());
+    internal bool RuleNotImplemented { get; init; }
 }

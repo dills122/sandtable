@@ -105,7 +105,23 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.True(forward.IsVerified && cold.IsVerified);
                 Assert.Equal(forward.EventStreamHash, cold.EventStreamHash);
                 Assert.Equal(forward.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
-                AssertCheckpointTamper(live, (await fixture.ReadCanonicalCheckpointEvents(request.CampaignId))[^1]);
+                var before = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+                AssertCheckpointTamper(live, before[^1]);
+                Assert.NotNull(unusedDeclarationRef);
+                foreach (var seat in seats)
+                {
+                    AssertRuleNotImplemented(await http.OpenForSeatResponse(seat));
+                    AssertRuleNotImplemented(await http.OpeningResponse(seat, "land.stage-entry-reserve", "stage-entry-reserve"));
+                    AssertRuleNotImplemented(await http.SubmitResponse(seat, "land.stage-entry-reserve", "stage-entry-reserve",
+                        checkpoint.StateVersion, unusedDeclarationRef));
+                }
+                Assert.Equal(before, await fixture.ReadCanonicalCheckpointEvents(request.CampaignId));
+                if (!journey.ContactLab && request.Seed == 106)
+                {
+                    var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, live, "a5a-stage-one",
+                        allowNewSuccessorTail: true);
+                    Assert.Equal(PendingOracleAssertions.HistoryCount(live), prefixes);
+                }
                 return;
             }
             if (position == laterStageContact?.NextReserve)
@@ -347,18 +363,18 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var revision = CampaignExercises.QueryCheckpoint(session).StateVersion;
         foreach (var seat in seats)
         {
-            AssertTerminalMarker(await http.OpenForSeatResponse(seat));
-            AssertTerminalMarker(await http.SubmitResponse(seat, "land.stage-entry-initiative-declaration",
+            AssertRuleNotImplemented(await http.OpenForSeatResponse(seat));
+            AssertRuleNotImplemented(await http.SubmitResponse(seat, "land.stage-entry-initiative-declaration",
                 "stage-entry-initiative-declaration", revision, unusedDeclarationRef));
         }
         Assert.Equal(before, await fixture.ReadCanonicalCheckpointEvents(campaignId));
+    }
 
-        static void AssertTerminalMarker((HttpStatusCode Status, string Body) response)
-        {
-            Assert.Equal(HttpStatusCode.Conflict, response.Status);
-            using var json = JsonDocument.Parse(response.Body);
-            Assert.Equal(CampaignOwnerSubmissionResult.RuleNotImplementedCode, json.RootElement.GetProperty("code").GetString());
-            Assert.False(json.RootElement.TryGetProperty("open", out _));
-        }
+    private static void AssertRuleNotImplemented((HttpStatusCode Status, string Body) response)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.Status);
+        using var json = JsonDocument.Parse(response.Body);
+        Assert.Equal(CampaignOwnerSubmissionResult.RuleNotImplementedCode, json.RootElement.GetProperty("code").GetString());
+        Assert.False(json.RootElement.TryGetProperty("open", out _));
     }
 }
