@@ -7,6 +7,7 @@ using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.Core.Scenario;
 using Cna.Core.Setups;
+using Cna.Core.Tests.Exercises.Sequencing;
 
 namespace Cna.Core.Tests.Hosting;
 
@@ -16,7 +17,6 @@ public sealed class CampaignHostScenarioTests
     private const string V2 = "tp.race-to-the-wells.v2";
     private static readonly string[] Wells = ["c02-r07", "c06-r07", "c10-r07"];
     private static readonly string[] Terrains = ["clear", "desert"];
-    private static readonly string[] Sides = ["axis", "commonwealth", "unknown"];
     private static readonly string[] WeatherKinds = ["normal", "hot", "sandstorm", "rainstorm", "unknown"];
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class CampaignHostScenarioTests
 
             var card = Assert.IsType<CampaignHostTurnCard>(scenario.TurnCard);
             Assert.Equal((observation.Position!.GameTurn, 3), (card.Turn, card.TotalTurns));
-            Assert.Contains(card.Initiative, Sides);
+            Assert.Equal("unknown", card.Initiative);
             Assert.Contains(card.Weather, WeatherKinds);
 
             // Strength is the element's current TOE and exists only for the seat's own elements.
@@ -196,6 +196,27 @@ public sealed class CampaignHostScenarioTests
         Assert.Equal(["unknown", "unknown", "unknown"], Holders(session, destroyed, LandSide.Axis));
         Assert.Equal(0, Project(session, destroyed, LandSide.Axis).OwnStrength["north-rifle-01"]);
         Assert.False(Project(session, destroyed, LandSide.Commonwealth).OwnStrength.ContainsKey("north-rifle-01"));
+    }
+
+    [Fact]
+    public void TurnCardWaitsForTheNewTurnsInitiativeDetermination()
+    {
+        var samples = SequencingScenarios.DriveTurnBoundary(V2, 12345).Samples;
+        var initial = samples.Single(sample => sample.Label == "op3.second.post-combat-pass-3").Session;
+        var pending = samples.Single(sample => sample.Label == "turn.end").Session;
+        var determined = samples.Single(sample => sample.Label == "turn.initiative").Session;
+        var rollover = Assert.IsType<CampaignNativeEndOfTurnV55>(pending.CurrentHistory[^1]);
+        var initiative = Assert.IsType<CampaignNativeTurnInitiativeV56>(determined.CurrentHistory[^1]);
+        Assert.Equal(rollover.NextGameTurn, initiative.GameTurn);
+        foreach (var seat in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
+        {
+            var first = Assert.IsType<CampaignHostTurnCard>(CampaignHostObservation.Query(initial, seat).Scenario?.TurnCard);
+            Assert.Equal(CampaignSnapshotSerializer.FormatSide(initial.CurrentSnapshot.InitiativeHolder!.Value), first.Initiative);
+            var before = Assert.IsType<CampaignHostTurnCard>(CampaignHostObservation.Query(pending, seat).Scenario?.TurnCard);
+            var after = Assert.IsType<CampaignHostTurnCard>(CampaignHostObservation.Query(determined, seat).Scenario?.TurnCard);
+            Assert.Equal((rollover.NextGameTurn, "unknown"), (before.Turn, before.Initiative));
+            Assert.Equal((initiative.GameTurn, CampaignSnapshotSerializer.FormatSide(initiative.Holder)), (after.Turn, after.Initiative));
+        }
     }
 
     private static string[] Holders(ExerciseSession session, CampaignWorldSnapshotV6 world, LandSide side) =>

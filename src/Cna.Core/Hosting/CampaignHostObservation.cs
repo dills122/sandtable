@@ -75,11 +75,14 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
             .LastOrDefault(value => value.GameTurn == turn && value.OperationStage == stage)?.ToOrder()
             ?? snapshot.OperationStageOrders.SingleOrDefault(value =>
                 value.GameTurn == turn && value.OperationStage == stage);
-        var holder = session.CurrentHistory.OfType<CampaignNativeTurnInitiativeV56>()
-            .LastOrDefault()?.Holder ?? snapshot.InitiativeHolder;
+        var initiative = session.CurrentHistory.OfType<CampaignNativeTurnInitiativeV56>().LastOrDefault();
+        // V55 advances the card before V56 determines the new turn's initiative.
+        var cardHolder = CampaignGameTurn.IsInitialTurn(session)
+            ? snapshot.InitiativeHolder
+            : initiative?.GameTurn == turn ? initiative.Holder : null;
         var active = position?.ActorRole switch
         {
-            LandActorRole.InitiativeHolder => holder,
+            LandActorRole.InitiativeHolder => initiative?.Holder ?? snapshot.InitiativeHolder,
             LandActorRole.FirstActingSide => order?.FirstSide,
             LandActorRole.SecondActingSide => order?.SecondSide,
             LandActorRole.Commonwealth => LandSide.Commonwealth,
@@ -117,7 +120,7 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
                 value.CurrentLocationId, value.ElementId)).ToArray(), contacts)
         {
             Terminal = terminal,
-            Scenario = CampaignHostScenario.Project(session, world, side, turn, stage, holder, terminal),
+            Scenario = CampaignHostScenario.Project(session, world, side, turn, stage, cardHolder, terminal),
         };
     }
 
