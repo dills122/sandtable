@@ -76,6 +76,7 @@ public sealed class CampaignMovementOfferAcceptanceTests
         foreach (var label in new[] { "op1.first", "op2.first", "op3.first" })
         {
             var session = samples.Single(sample => sample.Label == label + ".reserve-release").Session;
+            var supported = label == "op1.first";
             var completed = CampaignExercises.QueryNativeReserveReleaseState(session);
             var elementId = completed.ActingSide == LandSide.Axis ? "north-rifle-10" : "south-rifle-13";
             var occupiedDestination = completed.ActingSide == LandSide.Axis ? "c01-r01" : "c09-r15";
@@ -88,6 +89,15 @@ public sealed class CampaignMovementOfferAcceptanceTests
                 NextMovement = [new(elementId, completed.CycleOrdinal + 1, element.BaseCapabilityPointAllowance)],
                 HasRetainedCombatRandomCursor = true,
             };
+            if (!supported)
+            {
+                // #779: the initial turn has no repeated cycle for the first side of Stages 2 and 3.
+                Assert.Throws<CampaignRuleNotImplementedException>(() => CampaignNativeCycleControlV28.Create(release,
+                    session.Context, session.CurrentContacts, CampaignNativeCycleControlChoiceV28.Repeat, session.CurrentHistory));
+                Assert.Equal([CampaignNativeCycleControlChoiceV28.Finish], CampaignCycleControlOwnerCutV28.Project(release,
+                    session.Context, session.CurrentContacts, release.ActingSide, session.CurrentHistory).Choices);
+                continue;
+            }
             var control = CampaignNativeCycleControlV28.Create(release, session.Context,
                 session.CurrentContacts, CampaignNativeCycleControlChoiceV28.Repeat);
             var contacts = session.CurrentContacts.AdvanceNativeCycleControl(control);
