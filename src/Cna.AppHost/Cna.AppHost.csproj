@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
     <PackageReference Include="Grpc.AspNetCore" />
     <!-- Patch Aspire's transitive MessagePack (GHSA-qhrr-8q5h-9q3h). -->
     <PackageReference Include="MessagePack" />
