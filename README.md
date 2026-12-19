@@ -5,13 +5,13 @@
 Sandtable is an independent, unofficial implementation of the rules of the 1979 board wargame *The
 Campaign for North Africa: The Desert War, 1940–43* (see [IP and non-affiliation](#ip-and-non-affiliation)).
 The original game simulates the desert war at an extreme level of detail:
-formations, supply, transport, hidden information, all of it. Sandtable keeps those decisions
-intact for the player and hands the bookkeeping to the computer: legality checks, dice, hidden
-information, and the campaign record.
+formations, supply, transport, hidden information, all of it. Sandtable aims to keep those
+decisions with the players while the computer handles legality checks, dice, hidden information,
+and the campaign record.
 
-This is not a simplified game using the same theme. The rules target is the original 1979 SPI
-edition, corrected by the September 1979 errata. Any place that required a judgment call is
-recorded explicitly rather than quietly decided.
+The long-term rules target is the original 1979 SPI edition, corrected by the September 1979
+errata. Any place that required a judgment call is recorded explicitly rather than quietly
+decided.
 
 The original game's box art, logos, counter art, scans, and page images are not part of this
 repository. They stay with the published game. Transcribed charts, tables, rosters, and a map
@@ -39,6 +39,72 @@ If you are a rights holder and want material removed or changed, tell us through
 vulnerability reporting (Security tab → Report a vulnerability; see [SECURITY.md](SECURITY.md))
 or by opening an issue. We take such requests seriously and will respond promptly.
 
+## Technical Preview
+
+The Technical Preview is a free, non-commercial, unofficial hot-seat game for two people
+sharing one browser. The goal is to play three turns of **Race to the Wells**, an invented
+scenario, as Axis and Commonwealth. This is a pre-alpha test of local play. It includes
+neither a published campaign nor remote multiplayer. Local play runs without telemetry.
+
+**What works today.** Both launchers start **Race to the Wells v2**
+(`tp.race-to-the-wells.v2`, seed 100) with Axis and Commonwealth seats.
+Separate HTTP tests have reached the start of Turn 2 Stage 2 Reserve.
+
+**In progress.** The rest of Turn 2, Turn 3, the end-of-game
+result and the live hex map. The planned result counts wells held at the end of Turn 3.
+More wells wins, and a tie is a draw. The Host still needs to supply the map layout
+([#748](https://github.com/dills122/sandtable/issues/748)). The development map uses sample
+data. See [disclosed simplifications](docs/preview-disclosed-simplifications.md) and
+[acceptance checks](docs/work/preview-acceptance.md).
+
+### Launch from a checkout
+
+On macOS or Linux, use Bash, the .NET 10 SDK, Node 22 and npm 10. From the repository root,
+build once, then launch with one command on subsequent runs (`scripts/play.sh`).
+
+```sh
+scripts/build-play.sh
+scripts/play.sh
+```
+
+The launcher opens the default browser and loads both seats. If it cannot open a browser,
+open the printed loopback URL. If setup appears, choose **Open local seat file** and select
+the printed `seats.jsonl` path. Use `SANDTABLE_PREVIEW_BROWSER=0 scripts/play.sh` for manual
+startup. Play uses the .NET 10 ASP.NET Core runtime.
+One Host process serves Maproom and the API without Docker or PostgreSQL.
+
+### Launch a self-contained bundle
+
+Build with the same tools plus Python 3.11+. Run `scripts/package-preview.sh` for all targets
+or name one, for example `scripts/package-preview.sh osx-arm64`. Extract the entire
+`dist/Sandtable-<target>.zip` with permissions intact. The player needs a browser and no
+development tools. Keep the terminal open.
+
+| Platform | Target | Launch | Verification so far |
+| --- | --- | --- | --- |
+| macOS Apple silicon | `osx-arm64` | Open `Play.command` | Native play and restart |
+| macOS Intel | `osx-x64` | Open `Play.command` | Play and restart under Rosetta |
+| Linux x64 (glibc desktop with `xdg-open`) | `linux-x64` | Run `./Play.sh` | Cross-publish and archive checks passed. Native desktop smoke pending |
+| Windows x64 | `win-x64` | Open `Play.bat` | **Experimental, untested on Windows** |
+
+The bundle opens the browser and loads both seats. If setup appears, including after a
+refresh, select the seat file as above. See [bundle checks and platform notes](docs/work/technical-preview-bundles.md).
+
+### Share the browser
+
+1. Pick one side each. At the neutral handoff screen, pass the device to the named player.
+   Only that player should confirm and reveal their seat.
+2. Choose and submit an offered action. Some forced steps advance automatically. Select
+   **Review and end phase** when prompted. Keep playing until the screen clears for handoff.
+3. Press Ctrl+C in the terminal to stop. Relaunch the same build to resume and renew both
+   seats. Decision clocks keep running while stopped. Keep the entire SQLite save directory
+   private (`~/Sandtable Saves/Race to the Wells v2/`). See [save and recovery](docs/work/embedded-local-play.md#save-and-recovery).
+
+Both launchers accept `SANDTABLE_PREVIEW_SCENARIO=wells-v2` (default) or `combat-gt1`.
+For the original synthetic combat demo run `SANDTABLE_PREVIEW_SCENARIO=combat-gt1 scripts/play.sh`.
+It keeps the original `~/Sandtable Saves/Technical Preview/` folder. If you set
+`SANDTABLE_LOCAL_PLAY_DATA`, use a separate absolute directory for each campaign.
+
 ## How a game plays
 
 A campaign runs through a digital Umpire. Players issue orders. The Umpire checks whether each
@@ -53,7 +119,7 @@ move-then-fight pass; it moves through repeated movement and combat segments. Ac
 players balance position, combat power, cohesion, supply, transport, reinforcements, and their
 scenario's victory conditions.
 
-The first playable release is planned to include:
+Beyond the Technical Preview, the first planned historical release aims to include:
 
 - the six-turn, Land-only Graziani's Offensive scenario
 - two-player local hot-seat play through the Maproom interface
@@ -68,26 +134,24 @@ decide the rules or change campaign state on its own.
 The [durable Orleans hosting plan](docs/work/plans/2026-10-24-orleans-hosting.md) records the
 path to multi-server campaigns. Its storage and scheduling groundwork has landed:
 
-- The durable campaign journal runs on PostgreSQL + Marten
+- The service stack's durable campaign journal runs on PostgreSQL + Marten
   ([migration design](docs/work/plans/2026-11-18-postgres-migration-design.md),
   [issue #439](https://github.com/dills122/sandtable/issues/439)).
 - Outside Development, Orleans clustering and reminders use Postgres through AdoNet, so the Host
   is no longer limited to a single dev machine for clustering.
-- A Development-only, API-only [embedded local-play pilot](docs/work/2026-11-embedded-local-play-pilot.md)
-  uses private SQLite saves, localhost clustering, and boot deadline re-arm without Postgres. It
-  is opt-in feasibility tooling, not a released player runtime.
+- [Embedded local play](docs/work/embedded-local-play.md) runs in Development with Maproom,
+  private SQLite saves, localhost clustering and deadline recovery on restart.
 - A measured [capacity budget](docs/work/plans/2026-11-20-phase-d-capacity-latency-benchmark.md)
   supports about 100 active campaigns per silo with histories under about 50 accepted steps. It
   requires Server GC and a capped Postgres connection pool.
 
-There is still no released deployment: publication certification and release packaging remain
-open.
+Preview bundles can be built locally. Publication certification remains open.
 
 ## Tech stack
 
 **Simulation engine and backend.** C# on .NET 10, run locally through .NET Aspire. Campaign hosting
-runs on Orleans grains. The durable campaign journal is stored in PostgreSQL through Marten, and
-round deadlines are enforced by per-campaign Orleans grain timers with a reminder backstop. The
+runs on Orleans grains. Embedded play uses SQLite. The service stack uses PostgreSQL through
+Marten for the durable journal. Per-campaign grain timers enforce round deadlines. The
 rules engine (`Cna.Core`) has no dependency on any of that: it is pure, in-process C# so it can be
 tested and replayed in isolation. Exercise pending decisions derive their occurrence from the accepted
 history cursor; retained event slots still supply checkpoint and reconstruction payloads.
@@ -109,7 +173,7 @@ outside any UI.
 | Path | What lives there |
 | --- | --- |
 | `src/Cna.Core` | The deterministic rules engine, including typed occurrence checkpoint bindings and retained event storage. No I/O, no UI, no network. |
-| `src/Cna.OrleansHost` | Campaign hosting: Orleans grains, the durable PostgreSQL + Marten campaign journal, the trusted server side. |
+| `src/Cna.OrleansHost` | Orleans grains and the durable campaign journal (PostgreSQL + Marten for the service stack, SQLite for embedded play). |
 | `src/Cna.AppHost` | .NET Aspire entry point that wires up the local development service stack. |
 | `src/Cna.Maproom` | The Angular frontend: map, orders, formation ledger. See its own [README](src/Cna.Maproom/README.md). |
 | `src/Cna.Game.Contracts` | The typed HTTP contract between Maproom and the host, including a generated client. |
@@ -129,13 +193,13 @@ outside any UI.
 | Area | Status | What that means |
 | --- | --- | --- |
 | Deterministic Umpire | Working | Versioned rules, seeded randomness, canonical commands and events, replay, checkpoints, and side-safe action boundaries are implemented. |
-| Synthetic HTTP rule path | Turn 1 through the Turn 2 Stage 2 preamble | Sampled HTTP campaigns reached the start of Stage 2 first-side Reserve. GT1 seeds 2 and 3 cover both initiative holders, contact-lab seed 100 covers second-side Repeat, and Wells v2 seed 106 covers the same boundary. See the [bounded soak procedure](docs/work/full-game-bot-soak.md#turn-2-stage-2-sample) for the separate seed-100 result. |
-| Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction is admitted across both roles in Stages 2 and 3 and at the successor-turn first-side Stage 1 Movement opening; this is not public Combat certification. |
+| Synthetic HTTP rule path | Turn 1 through Turn 2 Stage 3 and the Turn 3 entry | Wells v2 seed 106 reached Turn 3's first initiative declaration over HTTP with cold replay. The short GT1 and GT12 fixtures end at the close of their successor turn. The earlier [Stage 2 preamble soak](docs/work/full-game-bot-soak.md#turn-2-stage-2-sample) records the narrower seed-100 check. |
+| Combat and continual turn cycle | Bounded native implementation | Real HTTP Combat owner rounds work at Stages 2 and 3 (#658), with stage-local movement accounting (#654). Native Reaction covers both acting sides in Turn 1 Stages 2 and 3 and Turn 2 Stage 1 (#736, #752). |
 | Exercise and Maneuver tools | Working | Deterministic single runs, multi-run matrices, paired comparisons, and bounded Combat Runner adoption (020–023); separate from HTTP proof. |
 | Load harness | Working, synthetic only | Standalone in-process and HTTP drivers, SQLite/Postgres stores, policy/coverage reporting and optional operator state verification. |
-| User interface (Maproom) | Angular foundation, local read-only preview, plus a wired but unreachable action-submission path | A synthetic fixture study and a local, URL-backed campaign read mode. A real HTTP action-submission adapter and a real backend trust signal (bootstrap's `actionSubmissionTrusted`) are now wired end to end into `canSubmit` and covered by a browser test. No mounted route yet advances a campaign past its first System-only decision, so the bundled fixture never reaches a human decision point: nothing is actually clickable yet. |
+| User interface (Maproom) | Connected local hot-seat play | `/hot-seat` discovers and submits seat-specific choices over HTTP. The live view shows location IDs. The Wells hex map remains a development mock. |
 | Published scenario | Source data in progress | Six-turn Graziani's Offensive is the first target; historical campaign admission, content-pack separation, supply and victory remain incomplete. |
-| Durable save and resume | Durable Host implemented; product gate open | PostgreSQL + Marten journal and cold replay support bounded campaigns. Journal schema 14 persists Selection, RBA, Force, Retreat, Custody, Reserve Release and cycle-control deadlines at decision entry. Per-campaign Orleans grain timers, backed by reminders, expire those deadlines without any owner query. HOST-PUB-001 publication certification and user-facing campaign lifecycle acceptance remain open. |
+| Durable save and resume | Durable Host implemented; product gate open | Embedded SQLite and service-stack PostgreSQL + Marten journals support cold replay. Embedded play restores deadlines at startup. Outside Development, Orleans reminders back up the grain timers. HOST-PUB-001 publication certification and user-facing campaign lifecycle acceptance remain open. |
 | Model-backed commanders | Scaffold only | The gateway and worker processes exist. No model provider is configured, and AI will not hold authority over the rules. |
 
 ### In plain terms
@@ -144,15 +208,17 @@ What you can do today:
 
 - build the engine and run the full test suite
 - launch the Aspire service stack
+- [play the local hot-seat demo](#technical-preview) and resume a saved game
 - drive a fresh synthetic campaign through all three Operation Stages over Development-only HTTP
 - run bounded native Combat paths and verify deterministic replay, including selected real owner rounds
-- use the standalone load harness to verify the Turn 2 Stage 2 first-side Reserve checkpoint with `--until turn2-stage2-preamble-complete`
+- use the standalone load harness with `--until turn2-complete` on Wells v2 to verify the Turn 3 entry
 
-**You cannot yet play a public campaign end to end.** Turn 2 play from Stage 2 first-side Reserve onward,
-Turns 3–6, full supply/victory, real scenario content, executor migration,
-and end-user lifecycle acceptance remain open. The original Rules9 Exercise Runner profiles stop at
-Combat entry; bounded Combat adoption (Tasks 020–023) is a separate developer path, not proof of
-full HTTP play or a six-turn Runner. The sequence executor now selects checkpoint and
+**You cannot yet play a public campaign end to end.** Play beyond the Turn 3 entry,
+full supply/victory, real scenario content, executor migration,
+and end-user lifecycle acceptance remain open. The [Exercise Runner](docs/runbooks/exercise-runner.md)
+uses profile-specific stops. Retained Rules9 runs go at most to first-side Combat entry.
+Separate Combat tests drive selected first-cycle paths through Reserve Release and Cycle Control.
+The HTTP checkpoints above use the Host. The sequence executor now selects checkpoint and
 reconstruction payloads by a shared history-derived occurrence/mechanic key (S4). S5a retains
 preamble, turn-boundary, successor-turn and native Reaction events in an immutable occurrence-keyed
 store. S5b moves the Stage 1 second-side family into that store, including the
@@ -311,14 +377,19 @@ contract 50 unchanged. Reactor-opened chains remain explicitly unsupported. A1 e
 successor-turn first-side Reserve and Movement paths through the existing stage-entry openings.
 A2-1 retains the triggering event and native Reaction update under separate chronological addresses.
 A2-2 reuses the stage-entry and retained owner paths through the start of the second side.
-In the A3 HTTP samples above, both acting sides completed Stage 1 and reached Stage 2 first-side Reserve. Turn 2 play from Stage 2 first-side Reserve onward and Turns 3–6 remain open,
-as do source-backed campaign admission, supply/victory rulings, executor migration, release
-packaging and Maproom play. The intended distribution excludes source-derived data; the
+A3 completed Stage 1 for both sides and reached Stage 2 first-side Reserve. A4 exposes both sides
+in Stages 2 and 3 on Wells v2, followed by End of Turn and the next initiative declaration.
+Play beyond that boundary remains open,
+as do source-backed campaign admission, supply/victory rulings, executor migration and live
+map integration. The [preview bundles](docs/work/technical-preview-bundles.md) use synthetic
+scenario content but still contain compiled tables and historical resources. The planned
+separation of source-derived data is described in the
 [content-pack separation design](docs/work/plans/2026-11-25-content-pack-separation-design.md)
-is not yet implemented, and source-derived research/data remain in the repository.
+and remains open.
 
 The opt-in setups are `rules-lab.breakdown.turn-boundary.gt1.v1`,
-`rules-lab.breakdown.turn-boundary.gt12.v1`, and `rules-lab.breakdown.turn-boundary.combat.gt1.v1`.
+`rules-lab.breakdown.turn-boundary.gt12.v1`, `rules-lab.breakdown.turn-boundary.combat.gt1.v1`
+and the three [Race to the Wells setups](tools/race-to-the-wells/README.md).
 Existing non-opt-in setups do not roll over. The horizon is bounded by scenario end and Weather's
 maximum game turn. Selection of V58 resets stage-local expenditure only on the first accepted
 Reserve decision of a new stage; subsequent decisions in that stage retain V43. The successor
@@ -346,19 +417,7 @@ For every contract, every merged slice, and every open gate, see the
 
 ## Try it
 
-**Resume a local game.** On macOS or Linux, build this checkout once with `scripts/build-play.sh`
-(.NET 10 SDK, Node 22 and npm 10). Then play with the .NET 10 ASP.NET Core runtime and Bash:
-
-```sh
-scripts/play.sh
-```
-
-Open the printed loopback URL and choose **Open local seat file**. Select `seats.jsonl` from
-`~/Sandtable Saves/Technical Preview/`. Ctrl+C stops the Host. Running the same command reopens
-the campaign and renews its seats. Keep the whole save directory private. A stopped Host still
-counts toward decision deadlines. See [local play and recovery](docs/work/embedded-local-play.md).
-
-For a self-contained Technical Preview build, see [play bundles](docs/work/technical-preview-bundles.md).
+For local play with saves, see [Technical Preview](#technical-preview).
 
 **Disposable PostgreSQL demo.** Start a fresh synthetic hot-seat campaign:
 
@@ -435,7 +494,7 @@ Decision Worker, and Intelligence Gateway. It launches the development service s
 playable Maproom on its own. Stop with <kbd>Ctrl</kbd>+<kbd>C</kbd>.
 AppHost uses Aspire SDK 13.6.5. Builds may report ASPIRE010 when the optional CLI bundle is disabled.
 
-The durable campaign journal is off unless `SANDTABLE_POSTGRES_HOT_CONNECTION_STRING` and
+For this service stack, the durable campaign journal is off unless `SANDTABLE_POSTGRES_HOT_CONNECTION_STRING` and
 `CampaignJournal:OperatorSecret` are set. Copy [`.env.example`](.env.example) to `.env` for local
 Postgres values. Outside Development the Host also requires
 `SANDTABLE_POSTGRES_ORLEANS_CONNECTION_STRING` for clustering and reminders; Development keeps

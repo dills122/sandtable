@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -28,14 +29,18 @@ def rss(host):
 
 
 @contextmanager
-def launch(save, log, launcher, desktop):
+def launch(save, log, launcher, desktop, scenario=None):
     start = time.monotonic()
     with log.open("wb") as output:
+        env = {**os.environ, "SANDTABLE_LOCAL_PLAY_DATA": str(save),
+               "PATH": str(desktop), "SANDTABLE_TEST_BROWSER": str(log.with_suffix(".browser"))}
+        env.pop("SANDTABLE_PREVIEW_BROWSER", None)
+        env.pop("SANDTABLE_PREVIEW_SCENARIO", None)
+        if scenario:
+            env["SANDTABLE_PREVIEW_SCENARIO"] = scenario
         host = subprocess.Popen(
             [launcher], stdout=output, stderr=subprocess.STDOUT, cwd=log.parent,
-            env={**os.environ, "SANDTABLE_LOCAL_PLAY_DATA": str(save),
-                 "PATH": str(desktop) if desktop else os.environ["PATH"],
-                 "SANDTABLE_TEST_BROWSER": str(log.with_suffix(".browser"))},
+            env=env,
         )
         try:
             while time.monotonic() - start < 90 and host.poll() is None:
@@ -44,29 +49,26 @@ def launch(save, log, launcher, desktop):
                     address = match[1].decode()
                     with HTTP.open(address + "/hot-seat", timeout=5) as page:
                         assert b"<mr-root" in page.read()
-                    if desktop:
-                        opened = log.with_suffix(".browser")
-                        if not opened.exists() or not opened.stat().st_size:
-                            time.sleep(0.05)
-                            continue
-                        assert Path(opened.read_text().strip()) == save / "open-preview.htm"
+                    opened = log.with_suffix(".browser")
+                    if not opened.exists() or not opened.stat().st_size:
+                        time.sleep(0.05)
+                        continue
+                    assert Path(opened.read_text().strip()) == save / "open-preview.htm"
                     break
                 time.sleep(0.05)
             else:
                 raise RuntimeError("Local Host did not serve Maproom within 90 seconds.")
-            if desktop:
-                page = save / "open-preview.htm"
-                assert page.stat().st_mode & 0o777 == 0o600
-                token = re.search(rb"#launch=([a-f0-9]{64})", page.read_bytes())[1].decode()
-                reject_bootstrap(address, token, origin="https://unrelated.invalid")
-                reject_bootstrap(address, token, site="cross-site")
-                reject_bootstrap(address, "0" * 64)
-                reject_bootstrap(address, "")
+            page = save / "open-preview.htm"
+            assert page.stat().st_mode & 0o777 == 0o600
+            token = re.search(rb"#launch=([a-f0-9]{64})", page.read_bytes())[1].decode()
+            reject_bootstrap(address, token, origin="https://unrelated.invalid")
+            reject_bootstrap(address, token, site="cross-site")
+            reject_bootstrap(address, "0" * 64)
+            reject_bootstrap(address, "")
             print(f"Ready in {time.monotonic() - start:.2f}s, RSS {rss(host)} KiB", flush=True)
             yield address, host
-            if desktop:
-                reject_bootstrap(address, token)
-                assert token.encode() not in log.read_bytes()
+            reject_bootstrap(address, token)
+            assert token.encode() not in log.read_bytes()
         finally:
             if host.poll() is None:
                 host.send_signal(signal.SIGINT)
@@ -106,12 +108,24 @@ def verify(address, save):
     return result
 
 
-def browser_run(address, save, resume=False):
+def browser_run(address, save, resume=False, wells=False):
     subprocess.run(["npm", "run", "test:e2e:demo"], cwd=MAPROOM, check=True, env={
         **os.environ, "MAPROOM_DEMO_BASE_URL": address, "MAPROOM_DEMO_RESUME": str(int(resume)),
+        "MAPROOM_DEMO_WELLS": str(int(wells)),
         "MAPROOM_DEMO_LAUNCH_FILE": str(save / "open-preview.htm") if (save / "open-preview.htm").exists() else "",
         "MAPROOM_DEMO_CREDENTIAL_FILE": str(save / "seats.jsonl"),
     })
+
+
+def check_unknown_scenario(launcher, desktop, save):
+    result = subprocess.run(
+        [launcher], cwd=save.parent, capture_output=True, timeout=30,
+        env={**os.environ, "PATH": str(desktop), "SANDTABLE_LOCAL_PLAY_DATA": str(save),
+             "SANDTABLE_PREVIEW_SCENARIO": "wells-v1"},
+    )
+    assert result.returncode != 0
+    assert b"SANDTABLE_PREVIEW_SCENARIO" in result.stderr
+    assert not save.exists()
 
 
 def main():
@@ -120,20 +134,26 @@ def main():
     launcher = parser.parse_args().launcher
     with tempfile.TemporaryDirectory(prefix="sandtable-play-") as tmp:
         save = Path(tmp) / "save"
-        desktop = None
+        desktop = Path(tmp) / "desktop"
+        desktop.mkdir()
+        (desktop / "dirname").symlink_to("/usr/bin/dirname")
+        for name in ("open", "xdg-open"):
+            handler = desktop / name
+            handler.write_text('#!/bin/sh\nprintf "%s\\n" "$1" > "$SANDTABLE_TEST_BROWSER"\n')
+            handler.chmod(0o700)
         if launcher:
             launcher = launcher.resolve()
-            desktop = Path(tmp) / "desktop"
-            desktop.mkdir()
-            for name in ("dirname",):
-                (desktop / name).symlink_to(Path("/usr/bin") / name)
-            for name in ("open", "xdg-open"):
-                handler = desktop / name
-                handler.write_text('#!/bin/sh\nprintf "%s\\n" "$1" > "$SANDTABLE_TEST_BROWSER"\n')
-                handler.chmod(0o700)
+            installed = launcher.parent
         else:
             launcher = ROOT / "scripts/play.sh"
-        with launch(save, Path(tmp) / "first.log", launcher, desktop) as (address, host):
+            installed = HOST
+            for name in ("bash", "dotnet"):
+                (desktop / name).symlink_to(shutil.which(name))
+        check_unknown_scenario(launcher, desktop, Path(tmp) / "invalid")
+        wells = Path(tmp) / "wells"
+        with launch(wells, Path(tmp) / "wells.log", launcher, desktop) as (address, _):
+            browser_run(address, wells, wells=True)
+        with launch(save, Path(tmp) / "first.log", launcher, desktop, "combat-gt1") as (address, host):
             for path, mode in [(save, 0o700), (save / "operator.key", 0o600), (save / "seats.jsonl", 0o600)]:
                 assert path.stat().st_mode & 0o777 == mode
             for name in ("NOTICE", "LICENSE"):
@@ -151,9 +171,8 @@ def main():
             print(f"Connected route {time.monotonic() - started:.2f}s", flush=True)
             before = verify(address, save)
             print(f"Checkpoint RSS {rss(host)} KiB", flush=True)
-        installed = launcher.parent if desktop else HOST
         print(f"Stopped save {disk(save)} KiB; installed {disk(installed)} KiB", flush=True)
-        with launch(save, Path(tmp) / "restart.log", launcher, desktop) as (address, _):
+        with launch(save, Path(tmp) / "restart.log", launcher, desktop, "combat-gt1") as (address, _):
             assert verify(address, save) == before, "Committed checkpoint changed across restart"
             browser_run(address, save, resume=True)
             assert verify(address, save) == before, "Reopening the checkpoint changed history"

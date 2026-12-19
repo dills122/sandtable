@@ -55,6 +55,13 @@ async function fakeHost(
   wells = false,
   rejectMove = false,
   fullBoard = false,
+  final?: {
+    result: string;
+    axisWells: number;
+    commonwealthWells: number;
+    turn: number;
+    seat: string;
+  },
 ): Promise<Seen[]> {
   const seen: Seen[] = [];
   let axisInitiativeDone = false;
@@ -91,20 +98,65 @@ async function fakeHost(
       json: { contractVersion: 2, code: 'unavailable', requestId: 'rq' },
     };
     if (kind === 'observation') {
+      const inline = fullBoard && !wells;
+      const binding = {
+        version: 1,
+        campaignId,
+        audience: body.credential.audience,
+        observationRevision: (axisInitiativeDone ? 'b' : 'a').repeat(64),
+      };
+      const totals = {
+        turn: 1,
+        axis: { wellsHeld: 1, cumulativeLosses: 0 },
+        commonwealth: { wellsHeld: 0, cumulativeLosses: 2 },
+      };
       await route.fulfill({
         json: {
           contractVersion: 2,
           campaignId,
           audience: body.credential.audience,
+          terminal:
+            axisInitiativeDone && final?.seat === body.credential.audience
+              ? {
+                  result: final.result,
+                  turn: final.turn,
+                  axisWells: final.axisWells,
+                  commonwealthWells: final.commonwealthWells,
+                }
+              : null,
           observationRevision: (axisInitiativeDone ? 'b' : 'a').repeat(64),
           position: {
-            gameTurn: 1,
+            gameTurn: inline ? 2 : 1,
             operationStage: 1,
             positionId: 'mock-position',
             activeSide: body.credential.audience,
           },
           worldAvailable: true,
           deadline: null,
+          ...(inline
+            ? {
+                layoutVersion: 1,
+                layoutHash: geography.layoutHash,
+                layout: { ...binding, ...geography },
+                tally: {
+                  ...binding,
+                  wells: geography.markers.map(({ hexId }, i) => ({
+                    hexId,
+                    holder: ['axis', 'unknown', 'unheld'][i],
+                  })),
+                  current: totals,
+                  history: [totals],
+                  endSummary: null,
+                },
+                turnCard: {
+                  ...binding,
+                  turn: 2,
+                  totalTurns: 3,
+                  initiative: 'Axis',
+                  weather: 'Clear',
+                },
+              }
+            : {}),
           ownElements: [
             ...(fullBoard
               ? northStart.slice(1).map((currentLocationId, i) => ({
@@ -115,13 +167,16 @@ async function fakeHost(
               : []),
             {
               elementId: body.credential.audience + '-own',
-              currentLocationId: wells
-                ? axisInitiativeDone && body.credential.audience === 'axis'
-                  ? 'c02-r04'
-                  : fullBoard
-                    ? northStart[0]
-                    : 'c01-r01'
-                : 'mock-location',
+              ...(inline ? { strength: 7 } : {}),
+              currentLocationId: inline
+                ? northStart[0]
+                : wells
+                  ? axisInitiativeDone && body.credential.audience === 'axis'
+                    ? 'c02-r04'
+                    : fullBoard
+                      ? northStart[0]
+                      : 'c01-r01'
+                  : 'mock-location',
               displayLabel: fullBoard ? 'Foot-01' : body.credential.audience + '-own',
             },
           ],
@@ -335,6 +390,51 @@ async function startSession(page: Page, wells = false) {
   await page.getByRole('button', { name: 'Start session' }).click();
 }
 
+for (const final of [
+  { seat: 'axis', result: 'axis', title: 'Axis win', axisWells: 2, commonwealthWells: 1 },
+  {
+    seat: 'commonwealth',
+    result: 'commonwealth',
+    title: 'Commonwealth win',
+    axisWells: 0,
+    commonwealthWells: 2,
+  },
+  { seat: 'axis', result: 'draw', title: 'Draw', axisWells: 1, commonwealthWells: 1 },
+]) {
+  test('shared final score for ' + final.title, async ({ page }, testInfo) => {
+    const seen = await fakeHost(page, false, false, false, { ...final, turn: 3 });
+    await startSession(page);
+    await page.getByRole('button', { name: /I am the Axis player/ }).click();
+    await page.getByRole('radio', { name: 'act-first' }).check();
+    await page.getByRole('button', { name: 'Submit choice' }).click();
+    if (final.seat === 'commonwealth') {
+      await expect(page.getByText('Waiting for Axis: operation stage 1')).toBeVisible();
+      await page.getByRole('button', { name: /hand the device to the Commonwealth/ }).click();
+      await page.getByRole('button', { name: /I am the Commonwealth player/ }).click();
+    }
+    await expect(page.getByRole('heading', { name: final.title })).toBeFocused();
+    await expect(page.getByText(/Game over · Turn 3/)).toBeVisible();
+    await expect(page.locator('dt')).toHaveText(['Axis', 'Commonwealth']);
+    await expect(page.locator('dd')).toHaveText([
+      String(final.axisWells),
+      String(final.commonwealthWells),
+    ]);
+    await expect(page.getByRole('button')).toHaveCount(1);
+    await expect(page.locator('mr-opening-form, mr-seat-map, input')).toHaveCount(0);
+    expect(await page.content()).not.toMatch(
+      /axis-own|commonwealth-own|act-first|Choice accepted|Waiting for/,
+    );
+    expect(seen.filter((r) => r.kind === 'actions')).toHaveLength(1);
+    if (final.result === 'axis') {
+      expect((await axe(page)).violations).toEqual([]);
+      await page.screenshot({ path: testInfo.outputPath('result.png') });
+    }
+    await page.getByRole('button', { name: 'Start new game' }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Start a hot-seat session' })).toBeFocused();
+    await expect(page.getByLabel('Axis seat credential (JSON)')).toHaveValue('');
+  });
+}
+
 test('setup, hand-off and seat screens have no WCAG A/AA violations', async ({ page }) => {
   await fakeHost(page);
   await page.goto('/hot-seat');
@@ -456,6 +556,43 @@ test('ending the session forgets the credentials', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Start a hot-seat session' })).toBeVisible();
   expect(await page.content()).not.toContain(AXIS_SECRET);
   expect(seen.every((request) => request.kind === 'discovery')).toBe(true);
+});
+
+test('normal hot-seat renders inline seat geography, wells and own strength', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await fakeHost(page, false, false, true);
+  await startSession(page);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  const map = page.getByRole('region', { name: 'Seat map', exact: true });
+  await expect(map.locator('.coordinate')).toHaveCount(156);
+  await expect(map.locator('.ridge')).toHaveCount(40);
+  await expect(map.locator('.track')).toHaveCount(6);
+  await expect(map.locator('.road')).toHaveCount(2);
+  await expect(map.locator('.marker')).toHaveText([
+    /Well 1 · Axis/,
+    /Well 2 · unknown/,
+    /Well 3 · unheld/,
+  ]);
+  await map.getByRole('button', { name: /Foot-01, own unit.*strength 7/ }).press('Enter');
+  await expect(map.getByText(/Selected: Foot-01.*strength 7/)).toBeVisible();
+  await expect(page.locator('.state-summary')).toContainText('Strength 7');
+  const panel = page.getByRole('region', { name: 'Race to the Wells' });
+  await expect(panel).not.toContainText('Mock scenario');
+  await expect(panel).toContainText('Axis: 1/3 wells');
+  await expect(panel).toContainText('Commonwealth: 0/3 wells');
+  await panel.getByText('Completed turns').press('Enter');
+  await expect(panel.getByRole('table')).toContainText('2 lost');
+  expect((await axe(page)).violations).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('map.png'), fullPage: true });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(panel.getByRole('table')).toBeVisible();
+  await expect(page.locator('.state-summary')).toContainText('Strength 7');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByRole('button', { name: /hand the device to the Commonwealth/ }).click();
+  await expect(page.getByRole('heading', { name: /Pass the device/ })).toBeVisible();
+  expect(await page.content()).not.toMatch(/Foot-01|Strength 7|Running tally|Well 1/);
 });
 
 test('technical preview draws the full v2 board from mocked seat facts', async ({
@@ -684,4 +821,86 @@ test('two automatic choices and one phase review leave combat for the player', a
   expect(submitted).toEqual(phases.slice(0, 6).map((row) => row[0]));
   await expect(page.locator('body')).toHaveAttribute('data-actions', '3');
   await expect(page.getByRole('button', { name: 'Submit choice' })).toBeDisabled();
+});
+
+test('sole Second reserve completion uses its advertised ref without a player click', async ({
+  page,
+}, testInfo) => {
+  const campaignId = 'campaign-local-simulator';
+  const envelope = { contractVersion: 2, campaignId, audience: 'axis' };
+  const stage = 'second-reserve';
+  const actingElementId = 'land.second-reserve';
+  const positionId = 'land.position.operation-1.second-player.reserve-designation';
+  const submissions: string[] = [];
+  await page.route('**/api/v2/campaigns/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const body = request.postDataJSON();
+    if (path.endsWith('/openings/open')) {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          audience: body.credential.audience,
+          open: submissions.length
+            ? []
+            : [
+                {
+                  openingStage: stage,
+                  actionStage: stage,
+                  actingElementIds: [actingElementId],
+                  ruleNotImplemented: false,
+                },
+              ],
+        },
+      });
+    } else if (path.endsWith('/observation')) {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          observationRevision: (submissions.length ? 'b' : 'a').repeat(64),
+          position: {
+            positionId: submissions.length ? 'movement' : positionId,
+            gameTurn: 1,
+            operationStage: 1,
+            activeSide: 'axis',
+          },
+          deadline: null,
+          worldAvailable: false,
+          ownElements: [],
+          visibleLocations: [],
+        },
+      });
+    } else if (path.endsWith('/actions')) {
+      expect(body.stage).toBe(stage);
+      expect(body.openingRevision).toBe(8);
+      expect(body.credential.secret).toBe(AXIS_SECRET);
+      submissions.push(body.publicActionRef);
+      await route.fulfill({
+        json: { contractVersion: 2, accepted: true, openingRevision: 8, publicActionRef: AXIS_REF },
+      });
+    } else {
+      await route.fulfill({
+        json: {
+          ...envelope,
+          stage,
+          actingElementId,
+          revision: 8,
+          visibleCutBase64: cut({
+            campaignId,
+            side: 'Axis',
+            positionId,
+            choices: [{ kind: 'complete', elementId: null }],
+          }),
+          publicActionRefs: [AXIS_REF],
+        },
+      });
+    }
+  });
+  await startSession(page);
+  await page.getByRole('button', { name: /I am the Axis player/ }).click();
+  await expect(page.getByText('Automatically completed: Second reserve.')).toBeVisible();
+  await expect(page.getByText('Waiting for Axis: operation stage 1')).toBeVisible();
+  await expect(page.locator('mr-opening-form')).toHaveCount(0);
+  expect(submissions).toEqual([AXIS_REF]);
+  await page.screenshot({ path: testInfo.outputPath('second-reserve.png'), fullPage: true });
 });

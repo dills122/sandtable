@@ -2,7 +2,12 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async ({ page }) => {
+const wells = process.env['MAPROOM_DEMO_WELLS'] === '1';
+const route = wells
+  ? 'Wells v2 accepts Turn 1 choices from both seats'
+  : 'synthetic hot-seat completes Turn 1 and leaves next Reserve open';
+
+test(route, async ({ page }) => {
   page.setDefaultTimeout(15000);
   const path = process.env['MAPROOM_DEMO_CREDENTIAL_FILE'];
   if (!path) throw new Error('Set MAPROOM_DEMO_CREDENTIAL_FILE to fresh launcher credentials.');
@@ -129,6 +134,10 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
       return;
     }
     owners.add(await page.getByRole('heading', { name: /^(Axis|Commonwealth) seat$/ }).innerText());
+    if (wells) {
+      await expect(page.getByTestId('state-turn')).toHaveText('1');
+      await expect(page.locator('.state-summary dd div')).toHaveCount(14);
+    }
     const action = page.waitForResponse((r) => r.url().endsWith('/actions'));
     if (await review.isVisible()) {
       await review.click();
@@ -145,6 +154,15 @@ test('synthetic hot-seat completes Turn 1 and leaves next Reserve open', async (
       handoff.or(page.getByRole('status').filter({ hasText: 'Choice accepted.' })).first(),
     ).toBeVisible();
     await expect(page.locator('.decision-list[aria-busy="true"]')).toHaveCount(0);
+    if (wells && owners.size === 2) {
+      expect([...owners].sort()).toEqual(['Axis seat', 'Commonwealth seat']);
+      expect(externalRequests).toBe(0);
+      expect(rejected).toBe(0);
+      console.log(
+        JSON.stringify({ accepted, manualDecisions: decisions, seatChanges: reveals - 1 }),
+      );
+      return;
+    }
   }
   throw new Error('The synthetic checkpoint did not open within the bounded UI run.');
 });

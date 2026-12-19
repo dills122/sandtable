@@ -49,28 +49,59 @@ public sealed class EmbeddedPreviewTests
         Assert.True(EmbeddedMaproom.IsOutsideBundle(@"D:\save", '\\', true));
     }
 
-    [Fact]
-    public void PrivateSaveCredentialsCanReopen()
+    [Theory]
+    [InlineData(null, "wells-v2", "Race to the Wells v2")]
+    [InlineData("combat-gt1", "combat-gt1", "Technical Preview")]
+    public void PrivateSaveCredentialsCanReopen(string? initial, string resume, string expectedFolder)
     {
+        var preview = EmbeddedDemoFixture.Select(initial);
+        var reopened = EmbeddedDemoFixture.Select(resume);
+        Assert.Equal(expectedFolder, preview.SaveFolder);
+        Assert.Equal(preview, reopened);
+        if (resume == "combat-gt1")
+        {
+            Assert.Equal(EmbeddedDemoFixture.Request("technical-preview"), preview.Campaign);
+            Assert.Equal("rules-lab.breakdown.turn-boundary.combat.gt1.v1", preview.Campaign.SetupId);
+            Assert.Equal(12345ul, preview.Campaign.Seed);
+        }
+        else
+        {
+            CheckWellsIdentity(preview);
+        }
+
         var temp = Directory.CreateTempSubdirectory();
         try
         {
+            var directory = Path.Combine(temp.FullName, preview.SaveFolder);
             if (OperatingSystem.IsWindows())
             {
-                CheckWindowsSave(new DirectoryInfo(Path.Combine(temp.FullName, "save")));
+                CheckWindowsSave(new DirectoryInfo(directory));
             }
             else
             {
-                var secret = EmbeddedMaproom.ReadOperatorSecret(temp.FullName);
-                Assert.Equal(secret, EmbeddedMaproom.ReadOperatorSecret(temp.FullName));
+                Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                var secret = EmbeddedMaproom.ReadOperatorSecret(directory);
+                Assert.Equal(secret, EmbeddedMaproom.ReadOperatorSecret(Path.Combine(temp.FullName, reopened.SaveFolder)));
                 Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite,
-                    File.GetUnixFileMode(Path.Combine(temp.FullName, "operator.key")));
+                    File.GetUnixFileMode(Path.Combine(directory, "operator.key")));
             }
         }
         finally
         {
             temp.Delete(recursive: true);
         }
+    }
+
+    private static void CheckWellsIdentity(EmbeddedDemoFixture preview)
+    {
+        var request = preview.Campaign;
+        Assert.Equal("technical-preview", request.CampaignId);
+        Assert.Equal(100ul, request.Seed);
+        Assert.Equal("tp.race-to-the-wells.v2", request.SetupId);
+        Assert.Equal("sha256:57ca00e4c329fcea5ed1c5efdb1073d2847eb01adbe2f5ee7c30f00dd035dc8e", request.SetupHash);
+        Assert.Equal("rules-lab.content.race-to-the-wells.v2", request.ContentPackId);
+        Assert.Equal("sha256:d8acd7cc8f5ea1dcacdc3166a8caf1981b79ce40e23acba5f8b47df7a886e360", request.ContentHash);
+        Assert.Equal("race-to-the-wells-v2", request.ScenarioId);
     }
 
     [SupportedOSPlatform("windows")]

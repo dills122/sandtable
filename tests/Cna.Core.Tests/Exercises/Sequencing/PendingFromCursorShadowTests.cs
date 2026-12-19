@@ -61,22 +61,26 @@ public sealed class PendingFromCursorShadowTests
         {
             ["land.position.operation-1.initiative-declaration"] = ["stage-entry-initiative-declaration"],
             ["land.position.operation-2.initiative-declaration"] = ["stage-entry-initiative-declaration"],
+            ["land.position.operation-3.initiative-declaration"] = ["stage-entry-initiative-declaration"],
         };
-        foreach (var role in new[] { "first-player", "second-player" })
+        foreach (var stage in new[] { 1, 2, 3 })
         {
-            var prefix = $"land.position.operation-1.{role}.";
-            expected.Add(prefix + "reserve-designation", ["stage-entry-reserve"]);
-            expected.Add(prefix + "movement-and-combat.movement", ["stage-entry-movement", "stage-entry-movement-completion"]);
-            expected.Add(prefix + "movement-and-combat.combat.position-determination", ["combat-selection"]);
-            expected.Add(prefix + "movement-and-combat.combat.retreat-before-assault", ["retreat-before-assault"]);
-            expected.Add(prefix + "movement-and-combat.combat.force-assignment", ["force-assignment"]);
-            expected.Add(prefix + "movement-and-combat.combat.close-assault", ["post-assault-retreat", "custody"]);
-            expected.Add(prefix + "movement-and-combat.reserve-release", ["reserve-release", "cycle-control"]);
-            expected.Add(prefix + "truck-convoy-movement", ["truck-convoy-pass"]);
-            expected.Add(prefix + "commonwealth-rail-movement", ["post-combat-pass"]);
-            expected.Add(prefix + "repair.towing", ["post-combat-pass"]);
-            expected.Add(prefix + "repair.maintenance", ["post-combat-pass"]);
-            expected.Add(prefix + "patrol", ["post-combat-pass"]);
+            foreach (var role in new[] { "first-player", "second-player" })
+            {
+                var prefix = $"land.position.operation-{stage}.{role}.";
+                expected.Add(prefix + "reserve-designation", ["stage-entry-reserve"]);
+                expected.Add(prefix + "movement-and-combat.movement", ["stage-entry-movement", "stage-entry-movement-completion"]);
+                expected.Add(prefix + "movement-and-combat.combat.position-determination", ["combat-selection"]);
+                expected.Add(prefix + "movement-and-combat.combat.retreat-before-assault", ["retreat-before-assault"]);
+                expected.Add(prefix + "movement-and-combat.combat.force-assignment", ["force-assignment"]);
+                expected.Add(prefix + "movement-and-combat.combat.close-assault", ["post-assault-retreat", "custody"]);
+                expected.Add(prefix + "movement-and-combat.reserve-release", ["reserve-release", "cycle-control"]);
+                expected.Add(prefix + "truck-convoy-movement", ["truck-convoy-pass"]);
+                expected.Add(prefix + "commonwealth-rail-movement", ["post-combat-pass"]);
+                expected.Add(prefix + "repair.towing", ["post-combat-pass"]);
+                expected.Add(prefix + "repair.maintenance", ["post-combat-pass"]);
+                expected.Add(prefix + "patrol", ["post-combat-pass"]);
+            }
         }
         Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), openings.Select(p => p.PositionId).Order(StringComparer.Ordinal));
         foreach (var position in openings)

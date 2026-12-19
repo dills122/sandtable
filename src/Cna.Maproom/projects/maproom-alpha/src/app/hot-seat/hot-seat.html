@@ -85,6 +85,32 @@
         </div>
       </section>
     }
+    @case ('result') {
+      <section class="result" aria-labelledby="hs-result">
+        @if (session.terminal(); as final) {
+          @if (final === 'unavailable') {
+            <h1 #heading id="hs-result" tabindex="-1">Game over</h1>
+            <p>Final score unavailable. Check the Host result before starting another game.</p>
+          } @else {
+            <p class="fa-eyebrow">Race to the Wells · Game over · Turn {{ final.turn }}</p>
+            <h1 #heading id="hs-result" tabindex="-1">{{ final.result }}</h1>
+            <h2>Wells held</h2>
+            <dl>
+              <div>
+                <dt>Axis</dt>
+                <dd>{{ final.axisWells }}</dd>
+              </div>
+              <div>
+                <dt>Commonwealth</dt>
+                <dd>{{ final.commonwealthWells }}</dd>
+              </div>
+            </dl>
+          }
+        }
+        <p>Use new campaign credentials to play again.</p>
+        <button type="button" (click)="session.reset()">Start new game</button>
+      </section>
+    }
     @case ('seat') {
       <header>
         <p class="fa-eyebrow">Private to this seat</p>
@@ -164,9 +190,6 @@
               [busy]="session.busy()"
               (confirmed)="confirmMap($event)"
             />
-            @if (session.scenario(); as scenario) {
-              <mr-scenario-panel [tally]="scenario.tally" [card]="scenario.turnCard" />
-            }
           </div>
         }
         <div class="decision-with-state">
@@ -196,6 +219,13 @@
               }
             }
           </div>
+          @if (session.map() && session.scenario(); as scenario) {
+            <mr-scenario-panel
+              [fixture]="wellsPreview"
+              [tally]="scenario.tally"
+              [card]="scenario.turnCard"
+            />
+          }
           @if (state(); as state) {
             <fa-panel heading="State of play" eyebrow="Read only">
               <dl class="state-summary">
@@ -216,7 +246,12 @@
                 <dt>Own element locations</dt>
                 <dd>
                   @for (item of state.locations; track $index) {
-                    <div>{{ item.element }} — {{ item.location }}</div>
+                    <div>
+                      {{ item.element }} — {{ item.location }}
+                      @if (item.strength !== undefined) {
+                        <strong> · Strength {{ item.strength }}</strong>
+                      }
+                    </div>
                   } @empty {
                     Not exposed
                   }
