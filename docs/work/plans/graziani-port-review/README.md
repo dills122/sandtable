@@ -2,7 +2,7 @@
 
 **November 17 independent review:** [entry](reading-independent.json) and
 [raw comparison](comparison-independent.json) are retained; see the
-[independent review disposition](../2026-11-17-graziani-independent-reviews.md)
+[independent review disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md")
 for source-specific differences and limits.
 
 **Status:** one source reader and a blank second entry. Seven grouped records

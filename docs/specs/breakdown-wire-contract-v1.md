@@ -1,6 +1,6 @@
 # Breakdown v1 wire contract freeze
 
-**Status:** Normative BRK-TASK-001 freeze; dormant Rules schema 2 implemented in Task 002; Task 003 campaign codecs and sequence/catalog 4 implemented. Task 004 move codecs/accounting/replay implemented. Task 005 stop/completion codecs and dormant replay implemented. Task 006 activates the successor public identity set; Task 007 Runner migration is implemented. [Review 5](../reviews/brk-followup-review-5.md) accepts BRK-AC-009 transcript evidence, completing bounded Tasks 006–007; status-only follow-up is corrected. The historical freeze baseline below is unchanged.
+**Status:** Normative BRK-TASK-001 freeze; dormant Rules schema 2 implemented in Task 002; Task 003 campaign codecs and sequence/catalog 4 implemented. Task 004 move codecs/accounting/replay implemented. Task 005 stop/completion codecs and dormant replay implemented. Task 006 activates the successor public identity set; Task 007 Runner migration is implemented. [Review 5](../history/foundation-capabilities.md "archived: docs/reviews/brk-followup-review-5.md") accepts BRK-AC-009 transcript evidence, completing bounded Tasks 006–007; status-only follow-up is corrected. The historical freeze baseline below is unchanged.
 **Governing behavior:** [Breakdown specification](breakdown-adjudication-v1.md).
 **Baseline:** Every predecessor reference below means repository commit `a047547`, never an evolving
 file of the same name. This is a precise delta specification: inherit predecessor field names,
@@ -305,7 +305,7 @@ complete snapshots and re-adjudicates every event from prior authority. This reg
 not permit arbitrary JSON fields. Derive route/stop/check counts from existing action-kind counters and the new event payloads;
 final lots and exact cursors belong in those trusted payloads, with no extra report-root fields; player reports consume only projected history.
 
-Task 002 implementation/evidence: [dormant outcome Rules](../research/breakdown-outcome-rules.md).
-Its artifact and ruling factories are complete. [Task 003 campaign contracts](../research/breakdown-campaign-contracts.md)
+Task 002 implementation/evidence: [dormant outcome Rules](../history/foundation-capabilities.md "archived: docs/research/breakdown-outcome-rules.md").
+Its artifact and ruling factories are complete. [Task 003 campaign contracts](../history/foundation-capabilities.md "archived: docs/research/breakdown-campaign-contracts.md")
 add sequence/catalog 4 and compose the dormant Ruleset 9 hash. Coupled registration remains Task 006;
 active Ruleset 8 and schema 1 stay unchanged.

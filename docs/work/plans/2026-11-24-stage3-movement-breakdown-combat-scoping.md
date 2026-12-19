@@ -236,7 +236,7 @@ unrelated workstream not touching `ExerciseSession.cs`/`CampaignExercises.cs`/
 ## 4. Gates
 
 **PR #567** (`docs/maintainability-refactor-completion-summary`, open, unmerged): confirmed by
-direct diff read to add exactly one new file, `docs/work/plans/2026-11-24-maintainability-refactor-completion-summary.md`
+direct diff read to add exactly one new file, `docs-archive-2026-12-19:docs/work/plans/2026-11-24-maintainability-refactor-completion-summary.md`
 — a documentation-only completion record of already-merged PRs #551-566. **Not a code gate.**
 It does not need to merge before any slice in this plan starts, and nothing in this plan
 touches it.

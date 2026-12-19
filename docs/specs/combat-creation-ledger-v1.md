@@ -1,7 +1,7 @@
 # Combat creation and initial ledger contract
 
 **Status:** `CMB-TASK-003A`, input `4303004`, 2026-09-06. Contract-only slice of CON-002;
-parent TASK-003 remains open for003B–D. [Checkpoint A](../reviews/combat-checkpoint-a-author-check.md)
+parent TASK-003 remains open for003B–D. [Checkpoint A](../history/combat-delivery.md "archived: docs/reviews/combat-checkpoint-a-author-check.md")
 and owner continuation permit this work. No runtime registrations, migration or simulator changes.
 [Content7](combat-content-v7.md), [accepted policies](../design/combat-cycle-policy-reconciliation.md)
 and [source manifest](../research/combat-source-freeze-v1.md) govern these values.

@@ -57,7 +57,7 @@ architectural pivot was established; a bounded contract/plan correction is credi
 
 - Git status/head/log/stat and `git diff 2e7fbe0..9f683d1 --check`: scope matches, clean, whitespace passes.
 - `python3 docs/research/verify-reserve-release.py`:7 release,8 CP,7 scope,4 offensive-use cases pass.
-- `python3 docs/research/verify-combat-mutable-state.py`:8 boundaries,108 combinations,3 guard probes pass.
+- `python3 docs-archive-2026-12-19:docs/research/verify-combat-mutable-state.py`:8 boundaries,108 combinations,3 guard probes pass.
 - `python3 docs/research/verify-combat-rng.py`:12 seeded vectors pass.
 - Read-only structural checks:263 local links across seven changed docs resolve; ordered IDs,
   six12-AC tables and acyclic task graph pass.

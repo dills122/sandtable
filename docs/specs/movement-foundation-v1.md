@@ -13,11 +13,11 @@ merged through `MOV-TASK-010` / PR #79
 [Campaign Observation v1](campaign-observation-v1.md), and
 [Exercise Harness v1](exercise-harness-v1.md)
 
-**Research:** [Movement Foundation Spike](../research/movement-foundation-spike.md),
-[Movement Simulator Trajectories](../research/simulator-movement-trajectories.md), and
-[Movement Cost Sensitivity](../research/simulator-movement-cost-sensitivity.md)
+**Research:** [Movement Foundation Spike](../history/foundation-capabilities.md "archived: docs/research/movement-foundation-spike.md"),
+[Movement Simulator Trajectories](../history/foundation-capabilities.md "archived: docs/research/simulator-movement-trajectories.md"), and
+[Movement Cost Sensitivity](../history/foundation-capabilities.md "archived: docs/research/simulator-movement-cost-sensitivity.md")
 
-**Technical design:** [Movement Foundation v1](../design/movement-foundation-v1.md)
+**Technical design:** [Movement Foundation v1](../history/foundation-capabilities.md "archived: docs/design/movement-foundation-v1.md")
 
 ## Objective
 

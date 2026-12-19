@@ -2,7 +2,7 @@
 
 **November 17 independent review:** [fresh entry](reading-independent.json)
 and [raw comparison](comparison-independent.json) are retained. See
-[disposition](../2026-11-17-graziani-independent-reviews.md) for differing
+[disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md") for differing
 locators, quote marks and deployment wording; later identity remains open.
 
 **Status:** one reader and a blank second entry. Four grouped records cover the
@@ -26,5 +26,5 @@ python3 -B docs/work/plans/graziani-source-review/compare_readings.py \
   --source land-rules=/private/tmp/sandtable-land-rules.pdf
 ```
 
-See the [arrival analysis](../2026-11-12-graziani-arrival-scope.md). Matching
+See the [arrival analysis](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-arrival-scope.md"). Matching
 entries do not establish complete scenario setup, rights or release acceptance.

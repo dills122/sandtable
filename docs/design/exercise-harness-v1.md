@@ -10,9 +10,9 @@ Reaction in Core; `ZOR-TASK-007A` adds explicit bounded Reaction policies and a 
 
 **Specification:** [Exercise Harness v1](../specs/exercise-harness-v1.md)
 
-**Research:** [capability and replay](../research/exercise-capability-and-replay-spike.md),
-[evidence artifacts](../research/exercise-evidence-artifact-spike.md), and
-[reproducibility and pairing](../research/exercise-reproducibility-and-pairing-spike.md)
+**Research:** [capability and replay](../history/foundation-capabilities.md "archived: docs/research/exercise-capability-and-replay-spike.md"),
+[evidence artifacts](../history/foundation-capabilities.md "archived: docs/research/exercise-evidence-artifact-spike.md"), and
+[reproducibility and pairing](../history/foundation-capabilities.md "archived: docs/research/exercise-reproducibility-and-pairing-spike.md")
 
 ## Delivery shape
 
@@ -830,11 +830,11 @@ the bounded post-review patch received a separate Ready code-quality verdict.
 
 Task 015 paired comparison is a separate implemented track and is not a dependency of Reserve
 engine work. The delivered Stage Entry engine track is documented in the
-[Operation-Stage Entry research](../research/operation-stage-entry-spike.md),
+[Operation-Stage Entry research](../history/foundation-capabilities.md "archived: docs/research/operation-stage-entry-spike.md"),
 [specification](../specs/operation-stage-entry-v1.md), and
-[technical design](operation-stage-entry-v1.md), followed by the
+[technical design](../history/foundation-capabilities.md "archived: docs/design/operation-stage-entry-v1.md"), followed by the
 [Reserve Designation specification](../specs/reserve-designation-v1.md) and
-[technical design](reserve-designation-v1.md). The checked Reserve-terminal regression profile and
+[technical design](../history/foundation-capabilities.md "archived: docs/design/reserve-designation-v1.md"). The checked Reserve-terminal regression profile and
 the 12-step Reserve Designation profile prove the path through canonical first-side Movement using
 the unchanged harness authority boundary. Movement Foundation Tasks 001-010 now provide the merged
 rules/content/world, public observation-derived move/completion actions, internal non-contact
@@ -921,7 +921,7 @@ changing the Harness authority boundary.
   Reaction activation. With `ZOR-TASK-006C`, Reserve-none opens Reaction after its first move and
   the Runner deterministically fails closed after 11 accepted steps; Reserve-one/all retain their
   exact 13-step Breakdown evidence. Explicit `reaction-*` policies implement `ZOR-TASK-007A` participant/System selection; retained
-  Movement policy identities keep their original behavior. See [Reaction evidence](../research/simulator-reaction-trajectories.md).
+  Movement policy identities keep their original behavior. See [Reaction evidence](../history/foundation-capabilities.md "archived: docs/research/simulator-reaction-trajectories.md").
 - **Fingerprint/study:** two clean CLI executions into separate artifact roots reconfirmed
   `sha256:c1c20270dcd3402886931c28851bea7f23cd1e0778b45f94c43d85ed01d41c4b`; it does not bind detailed
   child event/ledger bytes. `MovementSimulatorStudyTests` executes four boundary/interior seeds by

@@ -3,7 +3,7 @@
 **Status:** implemented bounded synthetic transition model; not a published-scenario ruleset, campaign
 admission, save schema, public action or a replacement for the existing
 `ExplicitNone` policy. The [scenario draft](graziani-setup-draft.md) and
-[arrival handoff](../work/plans/2026-11-12-graziani-arrival-authority-handoff.md)
+[arrival handoff](../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-arrival-authority-handoff.md")
 record unresolved source, rights, destination, timing and integration work.
 
 ## Purpose and scope

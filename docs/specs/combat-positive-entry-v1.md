@@ -1,7 +1,7 @@
 # Actual positive-entry contract v1
 
 Task: `CMB-TASK-019E0`. Private executable contract; native adapter pending.
-Accepted [R1 decision](../research/combat-positive-entry-feasibility.md) supplies smallest
+Accepted [R1 decision](../history/engine-release-and-executor.md "archived: docs/research/combat-positive-entry-feasibility.md") supplies smallest
 creation-rooted candidate-before-selection prerequisite. No new gameplay or public registration.
 [Ordered inventory](combat-positive-entry-v1.schema.json), [literal fixture](fixtures/combat-positive-entry-v1.json)
 and [oracle](verify-combat-positive-entry-v1.py) define executable evidence.
@@ -159,7 +159,7 @@ cut/retry, source/event/proof forgery and canonical/capacity matrix. `--semantic
 transitions before fixture comparison. Retained fixture pins predecessor schemas/oracles/fixtures;
 source files are checked against those hashes. Unchanged Reserve designation, stage-entry,
 Movement lifecycle, Breakdown, empty selection, C3a, Round2 and Result2 oracles plus repository
-regression gate precede fresh independent review. [Handoff](../work/handoffs/2026-10-05-positive-entry-contract.md)
+regression gate precede fresh independent review. [Handoff](../history/foundation-capabilities.md "archived: docs/work/handoffs/2026-10-05-positive-entry-contract.md")
 records executed evidence, failures, hashes and review/publication state.
 
 Next separately frozen native manifest after accepted/merged019E0: `CampaignCombatPositiveEntry.cs`,

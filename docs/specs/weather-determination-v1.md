@@ -9,7 +9,7 @@
 **Capability:** `WEATHER-001`
 
 **Research decision:**
-[Operation-Stage Preamble Source and Contract Spike](../research/operation-stage-preamble-spike.md)
+[Operation-Stage Preamble Source and Contract Spike](../history/foundation-capabilities.md "archived: docs/research/operation-stage-preamble-spike.md")
 
 ## Objective
 

@@ -2,7 +2,7 @@
 
 **November 17 independent review:** [entry](reading-independent.json) and
 [raw comparison](comparison-independent.json) are retained; see the
-[independent review disposition](../2026-11-17-graziani-independent-reviews.md)
+[independent review disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md")
 for source-specific differences and limits.
 
 **Status:** one reader and a blank second entry. Nine grouped records cover the
@@ -29,4 +29,4 @@ python3 -B docs/work/plans/graziani-source-review/compare_readings.py \
 
 Agreement establishes only scoped transcription evidence. It does not approve
 the season ruling, resolve Land-only fuel loss, establish map rights or make a
-scenario playable. See [weather scope](../2026-11-12-graziani-weather-scope.md).
+scenario playable. See [weather scope](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-weather-scope.md").

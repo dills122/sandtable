@@ -8,9 +8,9 @@
 
 **Capability:** `STAGE-ENTRY-001`
 
-**Research:** [Operation-Stage Entry v1 source and contract spike](../research/operation-stage-entry-spike.md)
+**Research:** [Operation-Stage Entry v1 source and contract spike](../history/foundation-capabilities.md "archived: docs/research/operation-stage-entry-spike.md")
 
-**Technical design:** [Operation-Stage Entry v1](../design/operation-stage-entry-v1.md)
+**Technical design:** [Operation-Stage Entry v1](../history/foundation-capabilities.md "archived: docs/design/operation-stage-entry-v1.md")
 
 **Predecessors:** [Weather Determination v1](weather-determination-v1.md),
 [Legal Actions v1](legal-actions-v1.md)

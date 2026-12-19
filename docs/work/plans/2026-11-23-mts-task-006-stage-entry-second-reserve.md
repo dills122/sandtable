@@ -2,7 +2,7 @@
 
 **Status:** a real, test-verified slice of MTS-TASK-006 (generalize this
 stage's second acting side), not the whole checkpoint. Follows
-[`2026-11-23-mts-task-005-006-stage-entry-assault.md`](2026-11-23-mts-task-005-006-stage-entry-assault.md)
+[`2026-11-23-mts-task-005-006-stage-entry-assault.md`](../../history/engine-release-and-executor.md "archived: docs/work/plans/2026-11-23-mts-task-005-006-stage-entry-assault.md")
 (PR #529), which completed MTS-TASK-005: this stage's own first acting side
 is now fully generalized through the entire Combat chain. This slice begins
 MTS-TASK-006 -- the same repetition again, one more time, for this stage's

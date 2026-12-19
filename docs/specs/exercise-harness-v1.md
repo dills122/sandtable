@@ -22,19 +22,19 @@ the independent-review gate recorded in PR evidence. Future side-safe export, mo
 persistence/index, or parallel/distributed work requires separate authorization and does not block
 gameplay-engine work
 
-**Delivered engine track:** [Operation-Stage Entry research](../research/operation-stage-entry-spike.md),
+**Delivered engine track:** [Operation-Stage Entry research](../history/foundation-capabilities.md "archived: docs/research/operation-stage-entry-spike.md"),
 [specification](operation-stage-entry-v1.md), and
-[technical design](../design/operation-stage-entry-v1.md), followed by the
+[technical design](../history/foundation-capabilities.md "archived: docs/design/operation-stage-entry-v1.md"), followed by the
 [Reserve Designation specification](reserve-designation-v1.md) and
-[technical design](../design/reserve-designation-v1.md). Movement Foundation Tasks 001-008 provide
+[technical design](../history/foundation-capabilities.md "archived: docs/design/reserve-designation-v1.md"). Movement Foundation Tasks 001-008 provide
 the merged authoritative non-contact Movement vertical. Merged `MOV-TASK-009` adopts that public
 vertical into checked Exercise/Maneuver evidence without changing Core semantics or existing
 Harness contract identities
 
 **Research decisions:**
-[capability and replay](../research/exercise-capability-and-replay-spike.md),
-[evidence artifacts](../research/exercise-evidence-artifact-spike.md), and
-[reproducibility and pairing](../research/exercise-reproducibility-and-pairing-spike.md)
+[capability and replay](../history/foundation-capabilities.md "archived: docs/research/exercise-capability-and-replay-spike.md"),
+[evidence artifacts](../history/foundation-capabilities.md "archived: docs/research/exercise-evidence-artifact-spike.md"), and
+[reproducibility and pairing](../history/foundation-capabilities.md "archived: docs/research/exercise-reproducibility-and-pairing-spike.md")
 
 ## Objective
 
@@ -690,7 +690,7 @@ No remote provider, performance threshold, gameplay-balance conclusion, or unimp
 behavior participates in this evidence.
 
 `MOV-TASK-009` adds the checked Movement fixture and the retained
-[Movement Simulator Trajectories](../research/simulator-movement-trajectories.md) study. Its current
+[Movement Simulator Trajectories](../history/foundation-capabilities.md "archived: docs/research/simulator-movement-trajectories.md") study. Its current
 pre-Reaction aggregate fingerprint was
 `sha256:c1c20270dcd3402886931c28851bea7f23cd1e0778b45f94c43d85ed01d41c4b`, reconfirmed by two clean
 CLI executions into separate artifact roots before successor activation. Current fail-closed
@@ -698,7 +698,7 @@ aggregate fingerprint is
 `sha256:e0c0c0e7dcdaf5125d1b255a8796e92b4b22f531fe550e95abcfd42815354523`.
 PR #78 merged Task 009 on 2026-08-30.
 
-The follow-on [Movement Cost Sensitivity](../research/simulator-movement-cost-sensitivity.md) study
+The follow-on [Movement Cost Sensitivity](../history/foundation-capabilities.md "archived: docs/research/simulator-movement-cost-sensitivity.md") study
 uses the separate paired v1 contract to compare the unchanged stable-route controller with the
 additive lowest-public-cost controller from equal initial conditions. Under successor authority,
 the stable-route arm opens Reaction after its cost-8 move and fails closed after 11 actions; the
@@ -725,7 +725,7 @@ implementation.
 Owner ruling, 2026-11-21 (Task 023 option A, relayed). This is an interim, test-harness-only amendment.
 It is not Combat activation or certification, and it does not implement CMB-CON-006. The occurrence
 terminal and the B2 child-evidence format remain the planned Task 023. Scoping is in PR #482
-(`docs/work/plans/2026-11-21-task-023-runner-combat-bundle-scoping.md`).
+(`docs-archive-2026-12-19:docs/work/plans/2026-11-21-task-023-runner-combat-bundle-scoping.md`).
 
 - **Legal-action surface.** The Runner always uses `CampaignExercises.QueryWithCombat`/
   `SubmitWithCombat`. These are identical to `Query`/`Submit` outside first-cycle Combat, so no

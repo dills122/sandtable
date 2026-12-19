@@ -4,8 +4,8 @@ PAC01 is a private Python executable reference extending fully authenticated act
 through empty Reserve Release and guarded repeat/finish. Repeat stops at ordinal2 Movement opening;
 finish stops at same-slot Truck Convoy entry. Neither executes Movement, Convoy or housekeeping.
 This contract supplies no native, production ingress, public/player/host/Exercise, persistence or
-continual-cycle/parent completion. [Author plan](../work/plans/2026-10-11-actual-post-assault-continuation-contract.md)
-and [accepted research](../research/2026-10-11-actual-post-assault-continuation-recon.md) record scope.
+continual-cycle/parent completion. [Author plan](../history/combat-delivery.md "archived: docs/work/plans/2026-10-11-actual-post-assault-continuation-contract.md")
+and [accepted research](../history/combat-delivery.md "archived: docs/research/2026-10-11-actual-post-assault-continuation-recon.md") record scope.
 
 ## Ingress and source authority
 
@@ -149,7 +149,7 @@ Executed field padding accounts15660 control-metadata bytes,16370 proof-metadata
 bytes and854 input bytes: each non-World/paidProof string128ASCII and each int19digits, retaining
 maximal one-member/progress/witness, two end locations, four receipts, both Authority values, Timing
 and closure. Authentic fixed/derived labels cannot introduce arbitrary escaped user text.
-[Capacity evidence](../work/reviews/2026-10-11-pac01-capacity-model.json) distinguishes these upper
+[Capacity evidence](../history/combat-p01-evidence.md "archived: docs/work/reviews/2026-10-11-pac01-capacity-model.json") distinguishes these upper
 accounts from measured genuine65709 proof and308188 source bytes. Encoded bounds describe
 authenticated valid states; malformed syntax still obeys independent raw gates.
 

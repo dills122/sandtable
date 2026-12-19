@@ -34,7 +34,7 @@ decision because Reaction spends movement resources and accumulates BP.
 | --- | --- | --- |
 | [1979 Land Game rules](https://www.spigames.net/PDFv10/CNA_LandGameRules.pdf) | 8.14-8.25; 8.5-8.68; 10.1-10.3; 21.2-21.3 | Enemy-ZOC stopping, Reaction, Contact/Engaged distinction, ZOC qualification, and BP coupling |
 | [September 1979 errata](https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf) | 10.3 | Non-phasing ZOC-combat clarification |
-| [Reconnaissance/contact research](recon-contact-knowledge-spike.md) | future knowledge boundary | Existing representation/knowledge constraints |
+| [Reconnaissance/contact research](../history/foundation-capabilities.md "archived: docs/research/recon-contact-knowledge-spike.md") | future knowledge boundary | Existing representation/knowledge constraints |
 
 ## Evidence and recommended architecture
 

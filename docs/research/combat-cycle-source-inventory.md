@@ -10,11 +10,11 @@ three-cell source ruling are owner-approved. TASK-001 source research and the
 [TASK-002 Content7 contract packet](../specs/combat-content-v7.md) are complete. Checkpoint A author
 validation permits the next contract work; [TASK-003A](../specs/combat-creation-ledger-v1.md) is frozen,
 [TASK-003B](../specs/combat-world-settlement-v1.md) is complete as a contract slice;
-[review5](../reviews/combat-progress-review-5.md) returned Ready with non-blocking follow-ups,
+[review5](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-5.md") returned Ready with non-blocking follow-ups,
 status correction applied. [003C1 rules inputs/timing](../specs/combat-rules-inputs-v1.md) supplies
-complete canonical source/policy/config bytes; [review6](../reviews/combat-inputs-review-6.md) is Ready,
+complete canonical source/policy/config bytes; [review6](../history/combat-delivery.md "archived: docs/reviews/combat-inputs-review-6.md") is Ready,
 no actionable findings at that checkpoint. [003D1 sequence/cycle](../specs/combat-cycle-sequence-v1.md)
-is complete; [review7](../reviews/combat-sequence-review-7.md) returned Ready, no actionable findings
+is complete; [review7](../history/combat-delivery.md "archived: docs/reviews/combat-sequence-review-7.md") returned Ready, no actionable findings
 (7of7 used). [003C2 Rules10/creation envelopes](../specs/combat-authority-envelope-v1.md) are complete
 for the creation cut. [003C3a selection/step control](../specs/combat-selection-steps-v1.md) is complete
 with author checks; [003C3b sealed round/commitment](../specs/combat-sealed-round-v1.md) is complete
@@ -206,17 +206,17 @@ filled by accepted `CMB-SRC-RUL-001` (10%). Research-backed fidelity and uncerta
 intent are recorded. Calendar/break-off findings are retained. [TASK-002 Content7 freeze](../specs/combat-content-v7.md)
 is committed in `c465a0f`: reused component/class vocabulary, parent Morale, explicit scenario seeds,
 canonical bytes/hash,70 rejection vectors and eight initial geometry probes.
-[Checkpoint A author check](../reviews/combat-checkpoint-a-author-check.md) at `4303004` records
+[Checkpoint A author check](../history/combat-delivery.md "archived: docs/reviews/combat-checkpoint-a-author-check.md") at `4303004` records
 source/Content validation and the bounded003A–D split; no new independent verdict is claimed.
 [TASK-003A](../specs/combat-creation-ledger-v1.md) at `23c3fff` freezes Setup7 and initial authority
 values with63 rejection vectors. [003B World/settlement values](../specs/combat-world-settlement-v1.md) are complete as a contract slice; review5 covers progress through003B. Parent003,
 later combined contracts and future phase-specific maturity execution remain gated.
 [Review4](../reviews/combat-cycle-plan-review-4.md) records the combined assessment and author correction.
 
-[Independent design review 2](../reviews/combat-design-review-2.md) is Ready for the
+[Independent design review 2](../history/combat-delivery.md "archived: docs/reviews/combat-design-review-2.md") is Ready for the
 bounded `CMB-DES-001`/`002`/`003` inputs, with no actionable findings. This checkpoint does not replace
 the combined implementation-plan review or approve pending policy/production contracts; it does
-not cover subsequent DES-004/005. [Independent design review 3](../reviews/combat-settlement-review-3.md)
+not cover subsequent DES-004/005. [Independent design review 3](../history/combat-delivery.md "archived: docs/reviews/combat-settlement-review-3.md")
 returned Ready for those bounded inputs, with no actionable findings; subsequent CYCLE-DES-001
 is outside that checkpoint. User authorized review4, which found one missing ordinary break-off
 handoff in cycle/combined planning. Author correction assigns it without claiming an independent
@@ -237,9 +237,9 @@ Ready reassessment; remaining policy/production gates stay open.
 - Review4 returned Not ready at9f683d1. Its ordinary break-off finding is addressed by the author
   in cycle design and TASK-001/003/018/019; owner accepted that correction on2026-09-06. User-approved review
   budget was exhausted at4of4 at that historical checkpoint. Owner later authorized three more
-  passes; [review5](../reviews/combat-progress-review-5.md) returned Ready with non-blocking follow-ups
-  for progress through003B. Its status correction is applied. Later [review6](../reviews/combat-inputs-review-6.md) is Ready for003C1;
+  passes; [review5](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-5.md") returned Ready with non-blocking follow-ups
+  for progress through003B. Its status correction is applied. Later [review6](../history/combat-delivery.md "archived: docs/reviews/combat-inputs-review-6.md") is Ready for003C1;
   no material fix or further pass was required for that slice. Later
-  [review7](../reviews/combat-sequence-review-7.md) is Ready for003D1; use was7of7 at that checkpoint. Owner later authorized review8
+  [review7](../history/combat-delivery.md "archived: docs/reviews/combat-sequence-review-7.md") is Ready for003D1; use was7of7 at that checkpoint. Owner later authorized review8
   for003C2, which returned Ready; current use is8of8. Report retained in local planning files.
   No further independent pass is authorized by the current flow.

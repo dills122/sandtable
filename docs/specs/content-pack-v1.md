@@ -6,7 +6,7 @@
 
 **Rules target:** `cna-1979.1`
 
-**Research:** [Content Pack v1 spike](../research/content-pack-v1-spike.md)
+**Research:** [Content Pack v1 spike](../history/foundation-capabilities.md "archived: docs/research/content-pack-v1-spike.md")
 
 > **Current evolution:** This specification froze the original Content Pack foundation. Subsequent
 > `WORLD-001`, `OBS-001`, `ACTION-001`, turn-preamble, Reserve, Movement-foundation, and

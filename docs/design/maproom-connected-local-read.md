@@ -98,7 +98,7 @@ the view, then completes a real `resumeSeat()` handoff into commonwealth and
 asserts the rendered DOM contains none of axis's formation label, location
 label, or action label. As run against this code, the test **passes**: the two
 mechanisms above already clear everything the test can observe. This closes one
-narrow slice of the gap `docs/design/maproom-play-experience-plan.md` (§5) and
+narrow slice of the gap `docs-archive-2026-12-19:docs/design/maproom-play-experience-plan.md` (§5) and
 `docs/design/local-game-server-maproom-plan.md` (MAP-13) still flag as open —
 specifically, the DOM-content half of "invalidate drafts/DOM/storage/worker-state"
 for the state this app actually has today. It does not cover browser history,

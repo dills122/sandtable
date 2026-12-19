@@ -13,7 +13,7 @@ refactors (PR #525, PR #548), and checking `gh pr list` for in-flight collisions
 ## 0. Corrections to the audit findings (read this before the rest)
 
 1. **`CampaignHostAdapter.cs` (Finding A) does not need a registry.**
-   `docs/work/plans/2026-11-23-campaign-host-adapter-duplication-scoping.md` (landed as
+   `docs-archive-2026-12-19:docs/work/plans/2026-11-23-campaign-host-adapter-duplication-scoping.md` (landed as
    PR #524, the same week as this audit) already investigated this exact file in depth
    and proved, by direct grep (`grep -c "CampaignHostAdapter\." CampaignExercises.cs` → 0),
    that the dependency is strictly one-directional (`CampaignHostAdapter` →
@@ -379,7 +379,7 @@ whole plan, so there is no tension between "most urgent" and "do the easy one fi
   (`gh pr list --repo dills122/sandtable --state open`) touches any file this plan
   modifies.
 - **`CampaignHostAdapter.cs`'s "duplication" framing** is superseded by
-  `docs/work/plans/2026-11-23-campaign-host-adapter-duplication-scoping.md` (PR #524) —
+  `docs-archive-2026-12-19:docs/work/plans/2026-11-23-campaign-host-adapter-duplication-scoping.md` (PR #524) —
   treat that doc as authoritative; this plan does not re-litigate it (Correction 0.1).
 - **Section 3's codec-schema-fragment extraction** (the `CombatEvidenceRevisions.cs`
   SHA256 source-file provenance-pin gate) is unrelated to Findings A-C, but its

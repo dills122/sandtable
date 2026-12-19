@@ -4,7 +4,7 @@
 retained `r012-c01` root. This does not admit P01, append an event, create an
 owner opening, promise host recovery, or enable a native/public action. The
 complete AC-003/006/007/008 certificate remains open. The [owner-approved A1
-plan](../design/p01-private-authority-journal-proposal.md) defines this boundary.
+plan](../history/combat-p01-evidence.md "archived: docs/design/p01-private-authority-journal-proposal.md") defines this boundary.
 
 ## Trusted selection and physical source
 

@@ -206,7 +206,7 @@ and design scope before implementation.
 Run from repository root with Python 3 (standard library only):
 
 ```sh
-python3 docs/research/verify-combat-mutable-state.py
+python3 docs-archive-2026-12-19:docs/research/verify-combat-mutable-state.py
 ```
 
 The verifier checks independently specified boundary examples and 108 conditional arithmetic

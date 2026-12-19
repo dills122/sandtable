@@ -2,7 +2,7 @@
 
 **Status:** design spike, 2026-11-19. **No journal, sink, or grain code accompanies this
 document.** It answers the question the Phase C3b fork doc
-([`2026-11-19-phase-c3b-durable-non-event-state-fork.md`](2026-11-19-phase-c3b-durable-non-event-state-fork.md))
+([`2026-11-19-phase-c3b-durable-non-event-state-fork.md`](../../history/ci-capacity-and-hardening.md "archived: docs/work/plans/2026-11-19-phase-c3b-durable-non-event-state-fork.md"))
 raised, re-scoped by the project owner: rather than choosing among that doc's A/B/C, find the
 right storage shape for each kind of state the SQLite journal holds outside `accepted_steps`
 before any of the swap is implemented. Its shape follows PR #435's snapshotting spike: re-verify

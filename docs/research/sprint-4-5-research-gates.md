@@ -27,7 +27,7 @@ that the next owner decision must nevertheless precede `MOV-TASK-005`: choosing 
 now adds own BP/cohort facts to that observation clean cut, while choosing terminal histories keeps
 the original Task 005 shape but requires an explicit later migration.
 
-The retained [Breakdown packet](breakdown-continuity-spike.md) recommends continuity now and a
+The retained [Breakdown packet](../history/foundation-capabilities.md "archived: docs/research/breakdown-continuity-spike.md") recommends continuity now and a
 sequential-dice ruling. The [ZOC/Reaction packet](contact-reaction-zoc-spike.md) separates immediate
 enemy-ZOC interruption from Contact established at Movement-Segment entry and Engaged created by
 Close Assault. The
@@ -45,12 +45,12 @@ copyrighted rules prose.
 | --- | --- |
 | [1979 Land Game rules](https://www.spigames.net/PDFv10/CNA_LandGameRules.pdf), especially 5.2, 8.14-8.25, 8.5-8.68, 10.1-10.3, 11-15, 18, and 21 | Sequence, Movement/Reaction/Contact, stacking/ZOC, combat, and Breakdown boundaries |
 | [September 1979 errata](https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf), especially 8.17, 8.23, 8.37, and 21.12 | Corrected Movement and Breakdown inputs |
-| [Movement Foundation research](movement-foundation-spike.md) | Approved non-contact scope and explicit deferrals |
-| [Movement Foundation design](../design/movement-foundation-v1.md) | Current event/state/task ownership and dependency graph |
+| [Movement Foundation research](../history/foundation-capabilities.md "archived: docs/research/movement-foundation-spike.md") | Approved non-contact scope and explicit deferrals |
+| [Movement Foundation design](../history/foundation-capabilities.md "archived: docs/design/movement-foundation-v1.md") | Current event/state/task ownership and dependency graph |
 | [`Cna1979LandSequence`](../../src/Cna.Core/Rules/Cna1979LandSequence.cs) | Current single-pass Movement/Breakdown/Combat/Reserve Release catalog |
 | [`CampaignElementOperationalState`](../../src/Cna.Core/Campaigns/CampaignElementOperationalState.cs) | Current CP/Cohesion stage ledger |
-| [Reconnaissance/contact research](recon-contact-knowledge-spike.md) | Existing knowledge and representation boundary |
-| [Breakdown continuity packet](breakdown-continuity-spike.md) | Decision-ready BP/ruling/options and conditional Movement task graph |
+| [Reconnaissance/contact research](../history/foundation-capabilities.md "archived: docs/research/recon-contact-knowledge-spike.md") | Existing knowledge and representation boundary |
+| [Breakdown continuity packet](../history/foundation-capabilities.md "archived: docs/research/breakdown-continuity-spike.md") | Decision-ready BP/ruling/options and conditional Movement task graph |
 | [ZOC/Reaction interruption packet](contact-reaction-zoc-spike.md) | Post-Movement interruption boundary and proposed task graph |
 | [CONTACT-001 source/ruling lock](contact-reaction-zoc-source-ruling-lock.md) | Accepted reactor ordering, repeat, decline, fog, and positive-ZOC authority rulings |
 | [Combat-cycle source inventory](combat-cycle-source-inventory.md) | Minimal vector, private-choice/cycle architecture, and gated research/design graph |

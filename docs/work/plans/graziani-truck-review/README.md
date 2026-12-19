@@ -2,13 +2,13 @@
 
 **November 17 independent review:** [fresh entry](reading-independent.json)
 matches all 96 values; [raw comparison](comparison-independent.json) retains
-32 locator-wording differences. See [disposition](../2026-11-17-graziani-independent-reviews.md).
+32 locator-wording differences. See [disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md").
 The reader saw the README's disclosure of earlier agreement but not field values.
 
 **November 16 recheck:** [reading B](reading-b.json) and its [raw comparison](comparison-b.json)
 match all 96 recorded fields. The reader had prior planning context, so this is
 not a blind independent entry; all 32 locator-wording differences and the
-independent-review gate remain open. See the [research disposition](../2026-11-16-graziani-seam-supply-review.md#supply-and-truck-row-comparisons).
+independent-review gate remain open. See the [research disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-16-graziani-seam-supply-review.md").
 
 **Status:** existing researcher's first entry and blind template; no independent
 reading. The 32 source rows cover explicitly quantified first-line truck rows in

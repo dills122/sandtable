@@ -92,9 +92,9 @@ normalized facts and precise locators, with no copied source prose, chart layout
   Breakdown and ZOC/Reaction approval;
 - the [ZOC/Reaction packet](contact-reaction-zoc-spike.md), which keeps combat-created Contact and
   Engaged state out of the Movement interruption package;
-- the [Movement Foundation](movement-foundation-spike.md), which stops before Breakdown and Combat;
+- the [Movement Foundation](../history/foundation-capabilities.md "archived: docs/research/movement-foundation-spike.md"), which stops before Breakdown and Combat;
   and
-- the [reconnaissance/contact research](recon-contact-knowledge-spike.md), which separates real
+- the [reconnaissance/contact research](../history/foundation-capabilities.md "archived: docs/research/recon-contact-knowledge-spike.md"), which separates real
   force truth, map representation, and side knowledge.
 
 ## Documented facts
