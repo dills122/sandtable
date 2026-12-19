@@ -8,8 +8,8 @@
 
 **Specification:** [ZOC and Reaction v1](../specs/zoc-reaction-v1.md)
 
-**Research:** [Contact, Reaction, and ZOC ruling lock](../history/foundation-capabilities.md "archived: docs/research/contact-reaction-zoc-source-ruling-lock.md")
-and [Combat static-schema spike](../history/combat-delivery.md "archived: docs/research/combat-content-static-schema-spike.md")
+**Research:** [Contact, Reaction, and ZOC ruling lock](../research/contact-reaction-zoc-source-ruling-lock.md)
+and [Combat static-schema spike](../research/combat-content-static-schema-spike.md)
 
 ## Design summary
 
@@ -519,7 +519,7 @@ round-trip evidence remains owned by `ZOR-AC-014`.
   matching clean-run fingerprints, documentation synchronization, full `just check`, and independent
   review reconciliation.
 
-**Evidence:** [Reaction Maneuver study](../history/foundation-capabilities.md "archived: docs/research/simulator-reaction-trajectories.md") maps the
+**Evidence:** [Reaction Maneuver study](../research/simulator-reaction-trajectories.md) maps the
 15 children and Core acceptance suites. Explicit controller identities retain prior study semantics.
 Runner selects only public action IDs/kinds and accepted episode/window counts; all authority stays
 in Core. Current Movement completion reconstructs unchanged event v1 directly from Snapshot 10,

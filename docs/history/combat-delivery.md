@@ -3,7 +3,7 @@
 **Era:** 2026-08-28 (first Combat research) to 2026-11-28 (native Reaction, E4b). **Status:**
 closed as a delivery arc. The live plan is
 [`design/combat-cycle-implementation-plan.md`](../design/combat-cycle-implementation-plan.md), and
-the contracts are the `combat-*` files in [`docs/specs/`](../specs/). This page replaces about 630
+the contracts are the `combat-*` files in [`docs/specs/`](../specs/). This page replaces about 575
 removed plans, handoffs, author/bootstrap/review records, CI recovery notes and research files. The
 originals are in the `docs-archive-2026-12-19` tag.
 

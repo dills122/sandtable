@@ -6,7 +6,7 @@ registration, cycle event handler, Rules10 manifest, snapshot, migration or play
 [Plan](../design/combat-cycle-implementation-plan.md) orders003C2 full Rules/creation/snapshot next;
 003C3 event envelopes,003D2 movement/history and004 outward contracts remain required.
 
-Canonical requirements: [accepted cycle decisions](../history/combat-delivery.md "archived: docs/research/continual-cycle-identity-and-history-decision.md"),
+Canonical requirements: [accepted cycle decisions](../research/continual-cycle-identity-and-history-decision.md),
 [cycle composition](../design/continual-cycle-reserve-composition-v1.md),
 [Combat step design](../design/combat-step-transitions-v1.md),
 [accepted policies](../design/combat-cycle-policy-reconciliation.md) and

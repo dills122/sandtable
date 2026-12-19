@@ -20,7 +20,7 @@ and combined schema/implementation-plan review remain next.
 | Land rules, PDF p24, 15.81 | Surviving original participants still adjacent after assault have Contact when not Engaged. Movement-entry ZOC Contact is a different provenance. |
 | Land rules, PDF p40, 28.11-28.25 | Infantry capture becomes prisoners; initial relocation is at most three hexes. Guards require infantry TOE transfer; unguarded/excess prisoners escape. Nearby escapees leave play and become later replacements, not immediate unit strength. |
 | [September errata](https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf), 28.17 | Moving custody needs one guard per five prisoners, not per ten. |
-| [Mutable-state research](../history/combat-delivery.md "archived: docs/research/combat-mutable-state-spike.md") and [RNG goldens](../history/combat-delivery.md "archived: docs/research/combat-rng-golden-spike.md") | Selected surface includes both capture roles, one-hex retreat/refusal, 30% actual loss and zero-loss Engaged. All such branches need closure. |
+| [Mutable-state research](../research/combat-mutable-state-spike.md) and [RNG goldens](../research/combat-rng-golden-spike.md) | Selected surface includes both capture roles, one-hex retreat/refusal, 30% actual loss and zero-loss Engaged. All such branches need closure. |
 
 Land pages 13, 24, 25 and 40 were visually checked; errata 28.17 checked as text. Digital event
 boundaries, default choices and the custody rendezvous convention below are explicit proposals.

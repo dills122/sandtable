@@ -28,7 +28,7 @@ parent evidence are accepted with strict clock privacy and versioned round/settl
 | Public and simulator | Bounded 020–021 and 022–023 implemented; original P01/public release certification remains separate | Finish strict Runner reconstruction/repeat evidence and Task024; activate only reviewed, certified profiles |
 | Closeout | Task025 not started | Full gate, evidence reconciliation, and authentic loop demonstration without overstating retained obligations |
 
-The [preparation matrix](../history/combat-delivery.md "archived: docs/design/combat-inherited-movement-preparation.md") remains the field/provenance
+The [preparation matrix](combat-inherited-movement-preparation.md) remains the field/provenance
 baseline. Historical checkpoints and review verdicts are retained under
 [progressive execution evidence](#progressive-execution-evidence); they are not the current status
 source. The [roadmap](../roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates) owns
@@ -43,7 +43,7 @@ capability or durable provider is authorized by this documentation update.
 
 ## Outcome and boundary
 
-Deliver the [six bounded designs](../history/scenario-data-and-rulings.md "archived: docs/research/combat-cycle-source-inventory.md") through ordinary
+Deliver the [six bounded designs](../research/combat-cycle-source-inventory.md) through ordinary
 Core authority, then Exercise and strict Runner evidence: empty completion, a fully settled
 infantry assault, and a Movement/Reserve repeat. Each accepted transition has replayable authority
 and separately projected side evidence. The terminal is same-slot Truck Convoy **entry**; retained
@@ -1084,10 +1084,10 @@ into named tests/vectors; TASK-025 records actual results. Tasks005–007 and 00
 | [CYCLE-COMP-AC-001–012 / COMP-001–008](continual-cycle-reserve-composition-v1.md) | 003–004, 008, 017–024 | Identity/prefix, release, progress/continuation truth table, history, strict paired terminal evidence; **planned**. |
 
 Research checks provide arithmetic and logical evidence only: [mutable-state](../history/combat-delivery.md "archived: docs/research/verify-combat-mutable-state.py"),
-[RNG](../research/verify-combat-rng.py) and [Reserve](../history/combat-delivery.md "archived: docs/research/verify-reserve-release.py").
+[RNG](../research/verify-combat-rng.py) and [Reserve](../research/verify-reserve-release.py).
 They do not prove production source tables, live settlement, replay, privacy or simulator success.
 [Review3](../history/combat-delivery.md "archived: docs/reviews/combat-settlement-review-3.md") is Ready for DES-004/005 only.
-[Review4](../history/combat-delivery.md "archived: docs/reviews/combat-cycle-plan-review-4.md") assessed this plan and CYCLE-DES-001 at9f683d1:
+[Review4](../reviews/combat-cycle-plan-review-4.md) assessed this plan and CYCLE-DES-001 at9f683d1:
 **Not ready**, one P2 ordinary break-off handoff gap. Author accepted the finding and assigned
 source/contract/implementation/witness evidence to TASK-001/003/018/019 above. This correction
 has local checks only; no new independent Ready verdict is claimed. Historical user-approved limit at that checkpoint: **4/4 used**. The newly requested progress review below extends the initiating flow cap to7, preserving that count.
@@ -1434,7 +1434,7 @@ full World/Snapshot/capacity and003's Task004 handoff. ParentD2c/D2/003/004/B an
 open. This checkpoint has author verification only; review11's earlier scope is unchanged.
 
 Parallel Movement preparation checkpoint:
-[Inherited Movement field/provenance matrix](../history/combat-delivery.md "archived: docs/design/combat-inherited-movement-preparation.md") maps all26
+[Inherited Movement field/provenance matrix](combat-inherited-movement-preparation.md) maps all26
 Move3 and12 Completion2 fields, five legacy test cases and eight proof obligations. Eleven baseline
 source pins and four actual2d handoff pins bind field/API claims to source. Four entry signatures
 and21 ReserveState fields match the frozen2d reader/schema. The next packet must reconcile legacy
