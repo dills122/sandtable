@@ -3,7 +3,16 @@
 [README](../README.md) owns the project overview and setup, [technical design](../tech-design.md)
 owns architecture, and [naming](../naming-overview.md) owns vocabulary. The
 [pre-alpha roadmap](roadmap/pre-alpha-roadmap.md) is the canonical current delivery ledger.
-Research and reviews record their dated checkpoints; they are not competing status ledgers.
+Use the Preview acceptance checklist for release gates. Research and reviews record dated checkpoints.
+
+## Technical Preview
+
+- [Play from a checkout](work/embedded-local-play.md) or [build and check bundles](work/technical-preview-bundles.md)
+- [Disclosed simplifications](preview-disclosed-simplifications.md) and [Turn 3 result and well counts](work/wells-terminal-result.md)
+- [Acceptance checklist](work/preview-acceptance.md), [rehearsal commands](work/preview-rehearsal.md) and [20-seed HTTP soak](work/full-game-bot-soak.md)
+- [Seat observation v2](specs/campaign-seat-observation-v2.md) and [openings for a seat](work/plans/2026-11-25-open-for-seat-contract.md)
+- [HTTP API reference](work/plans/2026-11-22-outward-http-api-reference.md) and [load harness](../tools/Cna.LoadHarness/README.md)
+- [Rights and provenance](work/plans/2026-11-25-rights-and-provenance-memo.md) and [questions for counsel](work/2026-11-counsel-questions.md)
 
 ## Start here
 
@@ -27,15 +36,16 @@ Research and reviews record their dated checkpoints; they are not competing stat
 - [Combat verifier pin maintenance inventory](research/combat-verification-pin-maintenance.md)
 - [Measured CI Core capacity split](research/2026-10-14-ci-core-capacity-proposal.md): five exact-row leaves, unchanged budgets and exhaustive coverage
 
-Current checkpoint (2026-11-26, #669): the Development/loopback HTTP Host traverses
-all 112 Turn 1 catalog positions for a fresh synthetic campaign through both sides of
-Stages 1–3 and stops at the open, unaccepted Turn 2 Reserve. Seeded replay and bounded
-Combat owner rounds are witnessed; native Reaction resolution remains unsupported (#655).
-See the [roadmap](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates) and
-[load harness](../tools/Cna.LoadHarness/README.md) for distinct HTTP and automation scope.
-The six-turn sourced scenario, Maproom hot-seat acceptance, Turn 2 Reserve acceptance,
-victory/supply rulings and source-content separation are not complete. Dated research,
-reviews, specs and scoping papers retain their original evidence cut, not today's status.
+## Archived work
+
+The annotated tag `docs-archive-2026-12-19` preserves the tree before cleanup.
+Use the original repository-relative path to read a retired plan, handoff or review.
+If the tag is unavailable, substitute commit `b28d88c990854d95d0a2be79e5e9015b184b8e82`.
+
+```sh
+git ls-tree -r --name-only docs-archive-2026-12-19 -- docs/work
+git show docs-archive-2026-12-19:<path>
+```
 
 ## Governing capability packages
 
