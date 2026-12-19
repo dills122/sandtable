@@ -8,6 +8,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Cna.Core.Actions;
+using Cna.Core.Campaigns;
 using Cna.OrleansHost.Api;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
@@ -16,16 +17,15 @@ namespace Cna.OrleansHost.Embedded;
 
 internal static class EmbeddedMaproom
 {
-    private const string CampaignId = "technical-preview";
     private const UnixFileMode PrivateFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private static string Bundle => Path.Combine(AppContext.BaseDirectory, "maproom-client", "browser");
 
-    internal static string PrepareDirectory(string? configured)
+    internal static string PrepareDirectory(string? configured, string saveFolder)
     {
         if (!File.Exists(Path.Combine(Bundle, "index.html")) || !File.Exists(Path.Combine(Bundle, "notices", "NOTICE.txt")))
             throw new InvalidOperationException("Maproom build missing. Run scripts/build-play.sh first.");
         var directory = configured ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Sandtable Saves", "Technical Preview");
+            "Sandtable Saves", saveFolder);
         if (!Path.IsPathFullyQualified(directory))
             throw new InvalidOperationException("SANDTABLE_LOCAL_PLAY_DATA must be an absolute directory path.");
         // The build owns the public bundle. Saves must never be placed inside it.
@@ -106,20 +106,19 @@ internal static class EmbeddedMaproom
         return secret;
     }
 
-    internal static async Task PrepareAsync(WebApplication app, LocalPlayPilot pilot)
+    internal static async Task PrepareAsync(WebApplication app, LocalPlayPilot pilot, CampaignCreationRequest request)
     {
         var seatsPath = Path.Combine(pilot.DirectoryPath, "seats.jsonl");
         var journal = app.Services.GetRequiredService<CampaignDurableAuthorityJournalStore>();
         if (File.Exists(seatsPath) && !File.Exists(Path.Combine(pilot.DirectoryPath,
-                CampaignId + CampaignDurableAuthorityJournal.CampaignFileExtension)))
+                request.CampaignId + CampaignDurableAuthorityJournal.CampaignFileExtension)))
             throw new InvalidOperationException("Saved campaign journal is missing. Restore the complete save directory.");
-        var request = EmbeddedDemoFixture.Request(CampaignId);
         // Creation is idempotent, including after a crash between creation and issuing both seats.
         await journal.CreateCampaignAsync(request, EmbeddedDemoFixture.Timing(request));
         var seats = new List<string>(2);
         foreach (var audience in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
         {
-            var grant = await journal.IssueSeatGrantAsync(CampaignId, audience, pilot.OperatorSecret);
+            var grant = await journal.IssueSeatGrantAsync(request.CampaignId, audience, pilot.OperatorSecret);
             var seat = await journal.RedeemSeatGrantAsync(grant)
                 ?? throw new InvalidOperationException("Could not prepare local seat.");
             seats.Add(JsonSerializer.Serialize(new
@@ -158,7 +157,7 @@ internal static class EmbeddedMaproom
         if (app.Configuration["SANDTABLE_PREVIEW_BROWSER"] == "1")
             ConfigureBrowserLaunch(app, pilot.DirectoryPath, string.Join('\n', seats));
         app.Lifetime.ApplicationStarted.Register(() =>
-            Console.WriteLine($"Open {app.Urls.Single()}/hot-seat\nChoose the private seat file: {seatsPath}\nCtrl+C saves and closes the host."));
+            Console.WriteLine($"Open {app.Urls.Single()}/hot-seat\nIf prompted, choose the private seat file: {seatsPath}\nCtrl+C saves and closes the host."));
     }
 
     internal sealed class LaunchTicket(TimeProvider clock)

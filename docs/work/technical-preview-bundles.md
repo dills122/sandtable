@@ -20,7 +20,8 @@ provenance require a separate distribution step.
 
 Extract the whole ZIP with executable permissions preserved. Read `README-PLAY.txt` and run
 the launcher at the archive root. The bundled Host binds an OS-assigned IPv4 loopback port,
-starts its private Orleans silo, and serves the local Maproom build. Saves and renewed seat
+starts its private Orleans silo, and opens Race to the Wells v2 by default. Set
+`SANDTABLE_PREVIEW_SCENARIO=combat-gt1` for the original combat demo. Saves and renewed seat
 credentials stay under the player's home directory. See [save and recovery](embedded-local-play.md#save-and-recovery).
 
 ## Contents and checks
@@ -39,11 +40,12 @@ uncompressed .NET single-file image. Use the same checkout as the builder. The c
 smoke requires the pinned Playwright Chromium installation on the test machine
 (`npx playwright install chromium` from `src/Cna.Maproom`). It extracts the native ZIP into
 a temporary path containing spaces, launches it with SDK, Node and Docker absent from its
-PATH, checks the private file path sent to the desktop browser, plays the last-choice route, stops the
+PATH, checks the private file path sent to the desktop browser and submits Turn 1 choices
+for both Wells seats. It then selects `combat-gt1` on a fresh save, plays the last-choice route, stops the
 process and launches a fresh process over the saved Turn 2 checkpoint. It compares the full
 operator verification response and checks that reopening the choice submits zero actions.
 
-The packaged launcher opts into a two-minute, single-use launch ticket. The desktop opens a
+Both launch scripts opt into a two-minute, single-use launch ticket. The desktop opens a
 private HTML file in the save directory. That file navigates to the hot-seat page with the
 ticket in a URL fragment. Maproom removes the fragment, then exchanges the ticket in a
 same-origin POST for both seats. The request body contains only the 64-character ticket. The response disables caching. The terminal and desktop

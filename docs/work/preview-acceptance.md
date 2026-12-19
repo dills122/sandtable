@@ -32,11 +32,11 @@ scripts/play.sh
 ```
 
 Look for a single Host serving both Maproom and the API on the same loopback port.
-Check whether the browser opens by itself. The checkout launcher currently prints
-a URL. Open it and select **Open local seat file** with the printed `seats.jsonl` path
-to continue testing. Record manual startup separately from automatic launch.
+Confirm the browser opens with both seats loaded. If it fails, record the failure,
+open the printed URL and choose **Open local seat file** with the printed `seats.jsonl`
+path. Record manual startup separately from automatic launch.
 
-To resume, rerun just `scripts/play.sh` in the same shell and select the renewed file.
+To resume, rerun just `scripts/play.sh` in the same shell and check automatic seat renewal.
 For the macOS alternative, build as in check 6, extract the entire ZIP and open
 `Play.command`. Confirm the default browser opens with both seats loaded. Leave the
 terminal open. Stop with Ctrl+C and relaunch the same build and save to check resume.
@@ -44,8 +44,9 @@ terminal open. Stop with Ctrl+C and relaunch the same build and save to check re
 ### 2. Play both seats to the result
 
 1. Confirm the live campaign is **Race to the Wells v2**. Check for the 12 × 13 hex map
-   and three wells. The current GT1 launcher demo and the mocked `/hot-seat-wells` route
-   cannot satisfy this check. Wells launch, [Host layout](https://github.com/dills122/sandtable/issues/748),
+   and three wells. The optional `combat-gt1` demo and the mocked
+   `/hot-seat-wells` route cannot satisfy this check.
+   [Host layout](https://github.com/dills122/sandtable/issues/748),
    connected map, Turn 3 and the result are in progress.
 2. Assign Axis and Commonwealth to different players. Use one browser. At each neutral
    handoff, check that the previous seat's view is gone. Pass the device and let the
@@ -127,8 +128,9 @@ scripts/package-preview.sh "$rid"
 scripts/check-preview.sh "dist/Sandtable-$rid.zip"
 ```
 
-Confirm the connected browser plays the demo and reopens the same verified Turn 2
-checkpoint after restart without submitting another action. Also extract into a path
+Confirm the connected browser submits Turn 1 decisions for both Wells seats. The
+separate GT1 regression run must reopen the same verified Turn 2 checkpoint after
+restart without submitting another action. Also extract into a path
 with spaces on each player desktop. Preserve executable permissions. Open `Play.command`
 on macOS or run `./Play.sh` on Linux and verify automatic browser launch, handoff, stop
 and resume. An archive-only check cannot prove native execution. Check that the README

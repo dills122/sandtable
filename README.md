@@ -46,11 +46,11 @@ sharing one browser. The goal is to play three turns of **Race to the Wells**, a
 scenario, as Axis and Commonwealth. This is a pre-alpha test of local play. It includes
 neither a published campaign nor remote multiplayer. Local play runs without telemetry.
 
-**What works today.** Both launchers start a synthetic combat demo (GT1). Connected
-Maproom tests completed Turn 1 and reopened the first Turn 2 Reserve choice after a restart.
-Separate HTTP tests with Wells v2 have reached the start of Turn 2 Stage 2 Reserve.
+**What works today.** Both launchers start **Race to the Wells v2**
+(`tp.race-to-the-wells.v2`, seed 100) with Axis and Commonwealth seats.
+Separate HTTP tests have reached the start of Turn 2 Stage 2 Reserve.
 
-**In progress.** Launching Wells v2 directly, the rest of Turn 2, Turn 3, the end-of-game
+**In progress.** The rest of Turn 2, Turn 3, the end-of-game
 result and the live hex map. The planned result counts wells held at the end of Turn 3.
 More wells wins, and a tie is a draw. The Host still needs to supply the map layout
 ([#748](https://github.com/dills122/sandtable/issues/748)). The development map uses sample
@@ -67,8 +67,10 @@ scripts/build-play.sh
 scripts/play.sh
 ```
 
-Open the printed loopback URL. Choose **Open local seat file** and select the printed
-`seats.jsonl` path to load both seats. Play uses the .NET 10 ASP.NET Core runtime.
+The launcher opens the default browser and loads both seats. If it cannot open a browser,
+open the printed loopback URL. If setup appears, choose **Open local seat file** and select
+the printed `seats.jsonl` path. Use `SANDTABLE_PREVIEW_BROWSER=0 scripts/play.sh` for manual
+startup. Play uses the .NET 10 ASP.NET Core runtime.
 One Host process serves Maproom and the API without Docker or PostgreSQL.
 
 ### Launch a self-contained bundle
@@ -96,7 +98,12 @@ refresh, select the seat file as above. See [bundle checks and platform notes](d
    **Review and end phase** when prompted. Keep playing until the screen clears for handoff.
 3. Press Ctrl+C in the terminal to stop. Relaunch the same build to resume and renew both
    seats. Decision clocks keep running while stopped. Keep the entire SQLite save directory
-   private (`~/Sandtable Saves/Technical Preview/`). See [save and recovery](docs/work/embedded-local-play.md#save-and-recovery).
+   private (`~/Sandtable Saves/Race to the Wells v2/`). See [save and recovery](docs/work/embedded-local-play.md#save-and-recovery).
+
+Both launchers accept `SANDTABLE_PREVIEW_SCENARIO=wells-v2` (default) or `combat-gt1`.
+For the original synthetic combat demo run `SANDTABLE_PREVIEW_SCENARIO=combat-gt1 scripts/play.sh`.
+It keeps the original `~/Sandtable Saves/Technical Preview/` folder. If you set
+`SANDTABLE_LOCAL_PLAY_DATA`, use a separate absolute directory for each campaign.
 
 ## How a game plays
 

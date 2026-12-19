@@ -23,9 +23,9 @@ internal sealed class LocalPlayPilot : IDisposable
     internal string DirectoryPath { get; }
     internal string OperatorSecret { get; }
 
-    internal static LocalPlayPilot? Configure(WebApplicationBuilder builder, bool playMaproom = false)
+    internal static LocalPlayPilot? Configure(WebApplicationBuilder builder, EmbeddedDemoFixture? preview = null)
     {
-        if (!playMaproom && builder.Configuration["SANDTABLE_LOCAL_PLAY"] != "1") return null;
+        if (preview is null && builder.Configuration["SANDTABLE_LOCAL_PLAY"] != "1") return null;
         if (!builder.Environment.IsDevelopment())
             throw new InvalidOperationException("SANDTABLE_LOCAL_PLAY requires Development hosting; v2 gates are unchanged.");
         if (!string.IsNullOrWhiteSpace(builder.Configuration["SANDTABLE_POSTGRES_HOT_CONNECTION_STRING"])
@@ -35,7 +35,7 @@ internal sealed class LocalPlayPilot : IDisposable
         if (builder.Configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
             throw new InvalidOperationException("Local play cannot be combined with configured Kestrel endpoints.");
         var directory = builder.Configuration["SANDTABLE_LOCAL_PLAY_DATA"];
-        if (playMaproom) directory = EmbeddedMaproom.PrepareDirectory(directory);
+        if (preview is not null) directory = EmbeddedMaproom.PrepareDirectory(directory, preview.SaveFolder);
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
             throw new InvalidOperationException("Local play save directory does not exist. Create a private directory explicitly and set SANDTABLE_LOCAL_PLAY_DATA.");
         directory = Path.GetFullPath(directory);
@@ -44,7 +44,7 @@ internal sealed class LocalPlayPilot : IDisposable
                | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute)) != 0)
             throw new InvalidOperationException("Local play save directory must be private (chmod 700).");
         var secret = builder.Configuration["CampaignJournal:OperatorSecret"];
-        if (!playMaproom && string.IsNullOrWhiteSpace(secret))
+        if (preview is null && string.IsNullOrWhiteSpace(secret))
             throw new InvalidOperationException("Local play requires CampaignJournal:OperatorSecret; retain it separately for restart.");
 
         FileStream directoryLock;
@@ -61,7 +61,7 @@ internal sealed class LocalPlayPilot : IDisposable
         }
         try
         {
-            if (playMaproom) secret = EmbeddedMaproom.ReadOperatorSecret(directory);
+            if (preview is not null) secret = EmbeddedMaproom.ReadOperatorSecret(directory);
             var journals = Directory.GetFiles(directory, "*" + CampaignDurableAuthorityJournal.CampaignFileExtension);
             if (journals.Length != 0 && !File.Exists(CampaignDurableAuthorityJournal.HostIdentityPathForDirectory(directory)))
                 throw new InvalidOperationException("Local play host identity is missing; restore the full save directory before restarting.");

@@ -8,7 +8,8 @@ using Orleans.Configuration;
 
 var playMaproom = args is ["--play"];
 var builder = WebApplication.CreateBuilder(playMaproom ? [] : args);
-using var localPlay = LocalPlayPilot.Configure(builder, playMaproom);
+var preview = playMaproom ? EmbeddedDemoFixture.Select(builder.Configuration["SANDTABLE_PREVIEW_SCENARIO"]) : null;
+using var localPlay = LocalPlayPilot.Configure(builder, preview);
 
 if (localPlay is null)
     builder.AddServiceDefaults();
@@ -121,9 +122,9 @@ app.MapDefaultEndpoints();
 if (!playMaproom) app.MapLocalGameApi();
 if (localPlay is not null || builder.Configuration.GetValue<bool>("CampaignJournal:EnableOutwardApi"))
     app.MapDurableCampaignApi();
-if (playMaproom)
+if (preview is not null)
 {
-    await EmbeddedMaproom.PrepareAsync(app, localPlay!);
+    await EmbeddedMaproom.PrepareAsync(app, localPlay!, preview.Campaign);
 }
 else
 {

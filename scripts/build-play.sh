@@ -7,7 +7,8 @@ dotnet build src/Cna.OrleansHost/Cna.OrleansHost.csproj -c Release -m:1
 (
   cd src/Cna.Maproom
   npm ci --no-audit --no-fund
-  npm run ng -- build maproom-alpha --configuration production --output-path ../../artifacts/bin/Cna.OrleansHost/release/maproom-client
+  # The preview route enables the one-use launch ticket on /hot-seat.
+  npm run ng -- build maproom-alpha --configuration production,preview --output-path ../../artifacts/bin/Cna.OrleansHost/release/maproom-client
 )
 bundle="artifacts/bin/Cna.OrleansHost/release/maproom-client"
 target="$bundle/browser/notices"
