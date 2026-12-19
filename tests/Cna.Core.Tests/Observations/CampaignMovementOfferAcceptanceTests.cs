@@ -96,6 +96,7 @@ public sealed class CampaignMovementOfferAcceptanceTests
                     session.Context, session.CurrentContacts, CampaignNativeCycleControlChoiceV28.Repeat, session.CurrentHistory));
                 Assert.Equal([CampaignNativeCycleControlChoiceV28.Finish], CampaignCycleControlOwnerCutV28.Project(release,
                     session.Context, session.CurrentContacts, release.ActingSide, session.CurrentHistory).Choices);
+                AssertRetainedRepeatStillReplays(session, release);
                 continue;
             }
             var control = CampaignNativeCycleControlV28.Create(release, session.Context,
@@ -112,6 +113,38 @@ public sealed class CampaignMovementOfferAcceptanceTests
             }
             Assert.DoesNotContain(cut.Offers, offer => offer.DestinationLocationId == occupiedDestination);
         }
+    }
+
+    // A journal written before #779 can hold an accepted first-side Repeat at these cuts. Its exact
+    // event bytes still replay, while the same choice stays refused as a new offer or submission.
+    private static void AssertRetainedRepeatStillReplays(ExerciseSession session, CampaignNativeReserveReleaseStateV27 release)
+    {
+        var finish = CampaignNativeCycleControlV28.Create(release, session.Context, session.CurrentContacts,
+            CampaignNativeCycleControlChoiceV28.Finish, session.CurrentHistory);
+        // Repeat differs from Finish only in its choice, its same-slot Movement position and its witness.
+        var witness = Assert.IsType<MoveElementAction>(CampaignNativeCycleControlV28.RepeatWitness(release,
+            session.Context, session.CurrentContacts));
+        var movement = Cna1979LandSequenceV4.CreateTurn(release.Position.GameTurn).Single(value =>
+            value.OperationStage == release.Position.OperationStage && value.ActorRole == release.Position.ActorRole
+            && value.SegmentId == LandSegmentIds.Movement);
+        var retained = finish with
+        {
+            Choice = CampaignNativeCycleControlChoiceV28.Repeat,
+            NextPositionId = movement.PositionId,
+            MovementWitnessActionId = witness.ActionId,
+        };
+        var bytes = retained.SerializeCanonical();
+        foreach (var history in new[] { session.CurrentHistory, null })
+        {
+            var replayed = CampaignNativeCycleControlV28.Replay(release, session.Context, session.CurrentContacts, bytes, history);
+            Assert.Equal(CampaignNativeCycleControlChoiceV28.Repeat, replayed.Choice);
+            Assert.Equal(bytes, replayed.SerializeCanonical());
+        }
+        var tampered = bytes.ToArray();
+        var marker = System.Text.Encoding.UTF8.GetBytes(movement.PositionId);
+        tampered[tampered.AsSpan().IndexOf(marker) + marker.Length - 1] ^= 1;
+        Assert.ThrowsAny<Exception>(() => CampaignNativeCycleControlV28.Replay(release, session.Context,
+            session.CurrentContacts, tampered, session.CurrentHistory));
     }
 
     private static void AssertOffers(ExerciseSession session, LandSide side, bool native, bool stageEntry, bool selection)

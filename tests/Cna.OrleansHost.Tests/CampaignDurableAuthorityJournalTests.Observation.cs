@@ -55,6 +55,16 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         using var observation = JsonDocument.Parse(body);
         var root = observation.RootElement;
         Assert.Equal("axis", root.GetProperty("audience").GetString());
+        // Pinned bytes for a campaign that is not over. The terminal property is absent, so these
+        // are the same response and revision this fixture produced before the result existed.
+        Assert.DoesNotContain("\"terminal\"", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"terminal\"", discovery.Body, StringComparison.Ordinal);
+        Assert.Equal("55d4a0a7e9383dc82111a2f3cb7bde69ac977436cd40bcaaac71b674dff68d81", Convert.ToHexStringLower(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body))));
+        Assert.Equal("141ce768130cc2976470027ea5cfdcc401525ae3805736f80916e034c37e2e03",
+            root.GetProperty("observationRevision").GetString());
+        Assert.Equal("""{"contractVersion":2,"campaignId":"campaign-native-combat-infantry","audience":"axis","open":[{"openingStage":"initiative-order","actionStage":"initiative-order","actingElementIds":["land.initiative-order"],"ruleNotImplemented":false}]}""",
+            discovery.Body);
         Assert.Equal(1, root.GetProperty("position").GetProperty("gameTurn").GetInt32());
         Assert.NotEmpty(root.GetProperty("visibleLocations").EnumerateArray());
         Assert.NotEmpty(root.GetProperty("visibleEdges").EnumerateArray());

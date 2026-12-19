@@ -30,7 +30,14 @@ internal record CampaignNativeCycleControlV28(
         CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context,
         CampaignContactJournal contacts,
-        CampaignNativeCycleControlChoiceV28 choice, IReadOnlyList<object>? history = null)
+        CampaignNativeCycleControlChoiceV28 choice, IReadOnlyList<object>? history = null) =>
+        Create(release, context, contacts, choice, history, retained: false);
+
+    private static CampaignNativeCycleControlV28 Create(
+        CampaignNativeReserveReleaseStateV27 release,
+        CampaignContentContext context,
+        CampaignContactJournal contacts,
+        CampaignNativeCycleControlChoiceV28 choice, IReadOnlyList<object>? history, bool retained)
     {
         ArgumentNullException.ThrowIfNull(release);
         ArgumentNullException.ThrowIfNull(context);
@@ -48,7 +55,7 @@ internal record CampaignNativeCycleControlV28(
         string? witnessActionId = null;
         if (choice == CampaignNativeCycleControlChoiceV28.Repeat)
         {
-            if (!SupportsRepeatRole(release, history))
+            if (!SupportsRepeatRole(release, history) && !(retained && ReplaysRetainedRepeat(release)))
                 throw new CampaignRuleNotImplementedException(
                     "This occurrence does not support Repeat.");
             var witness = RepeatWitness(release, context, contacts)
@@ -91,6 +98,11 @@ internal record CampaignNativeCycleControlV28(
         && (history?.OfType<CampaignNativeEndOfTurnV55>().LastOrDefault()?.NextGameTurn == release.Position.GameTurn
             || release.Position is { ActorRole: LandActorRole.FirstActingSide, OperationStage: 1 });
 
+    // An already accepted first-side Repeat stays replayable, as it was before #779, so a journal
+    // that holds one still loads. Offers and new submissions never reach this: they use Create.
+    private static bool ReplaysRetainedRepeat(CampaignNativeReserveReleaseStateV27 release) =>
+        release.Position is { ActorRole: LandActorRole.FirstActingSide, OperationStage: 2 or 3 };
+
     internal static MoveElementAction? RepeatWitness(CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context, CampaignContactJournal contacts) =>
         release.CycleOrdinal >= 1 && release.HasRetainedCombatRandomCursor
@@ -108,7 +120,7 @@ internal record CampaignNativeCycleControlV28(
                 timeout.ConfigurationHash, timeout.OpenedAtUnixMilliseconds,
                 timeout.DeadlineUnixMilliseconds, timeout.HighWaterUnixMilliseconds,
                 timeout.CancelledAtUnixMilliseconds, timeout.Reason)
-            : Create(release, context, contacts, parsed.Choice, history);
+            : Create(release, context, contacts, parsed.Choice, history, retained: true);
         if (!canonicalEvent.Span.SequenceEqual(expected.SerializeCanonical()))
             throw new InvalidCampaignHistoryException(
                 "Cycle control differs from completed Reserve Release authority.");
