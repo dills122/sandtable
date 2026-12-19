@@ -28,8 +28,13 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     [Fact]
     public Task TurnThirteenCompletesLaterSuccessorStages() => DriveLaterSuccessorStages(12, 12345);
 
-    [Fact]
-    public Task WellsV2CompletesLaterSuccessorStages() => DriveLaterSuccessorStages(1, 106, wellsV2: true, holder: CampaignActionAudience.Axis);
+    // Split long journeys at the Turn 3 declaration. Each row starts a fresh HTTP campaign.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task WellsV2CompletesLaterSuccessorStages(bool turnThreeStageOne) =>
+        DriveLaterSuccessorStages(1, 106, wellsV2: true, holder: CampaignActionAudience.Axis,
+            audit: turnThreeStageOne ? LaterAudit.FromEntry : LaterAudit.ThroughEntry);
 
     [Fact]
     public Task AlternateWellsV2HolderReachesTurnThreeEntry() =>
@@ -39,17 +44,23 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     public Task ContactLabReachesTurnThreeEntry() =>
         DriveLaterSuccessorStages(1, 100, contactLab: true, holder: CampaignActionAudience.Axis);
 
-    [Fact]
-    public Task AlternateContactLabHolderReachesTurnThreeEntry() =>
-        DriveLaterSuccessorStages(1, 104, contactLab: true, holder: CampaignActionAudience.Commonwealth);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task AlternateContactLabHolderReachesTurnThreeEntry(bool turnThreeStageOne) =>
+        DriveLaterSuccessorStages(1, 104, contactLab: true, holder: CampaignActionAudience.Commonwealth,
+            audit: turnThreeStageOne ? LaterAudit.FromEntry : LaterAudit.ThroughEntry);
 
     [Fact]
     public Task CombatFixtureRefusesRolloverAtScenarioEnd() =>
         DriveLaterSuccessorStages(1, 66, combatFixture: true);
 
+    private enum LaterAudit { Full, ThroughEntry, FromEntry }
+
     private sealed record LaterContactBlock(string RolePrefix, string NextReserve);
     private sealed record LaterSuccessorJourney(bool ContactLab = false,
-        CampaignActionAudience? TurnThreeHolder = null, LaterContactBlock? CombatBlock = null);
+        CampaignActionAudience? TurnThreeHolder = null, LaterContactBlock? CombatBlock = null,
+        LaterAudit Audit = LaterAudit.Full);
 
     [Fact]
     public Task SecondSideCombatAndRepeatCrossSuccessorStageTwo() =>
@@ -62,9 +73,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             laterStages: new(ContactLab: true, CombatBlock: new("land.position.operation-3.first-player.", LaterSuccessorReserves[3])));
 
     private static Task DriveLaterSuccessorStages(int initialTurn, ulong seed, bool wellsV2 = false,
-        bool contactLab = false, bool combatFixture = false, CampaignActionAudience? holder = null) =>
+        bool contactLab = false, bool combatFixture = false, CampaignActionAudience? holder = null,
+        LaterAudit audit = LaterAudit.Full) =>
         RunSuccessorFirstMovementHttp(initialTurn, seed, wellsV2, false, wellsV2, completeFirstSide: true,
-            completeStageTwoPreamble: true, combatFixture: combatFixture, laterStages: new(contactLab, holder));
+            completeStageTwoPreamble: true, combatFixture: combatFixture, laterStages: new(contactLab, holder, Audit: audit));
 
     private static async Task AssertLaterSuccessorStages(OwnerHttpHarness http, CampaignSeatCredential[] seats,
         CampaignDurableAuthorityJournal journal, JournalFixture fixture, ManualClock clock,
@@ -141,7 +153,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             }
             if (position == stop)
             {
-                Assert.Equal(LaterSuccessorReserves, reserves);
+                if (journey.Audit == LaterAudit.FromEntry)
+                    Assert.Empty(reserves);
+                else
+                    Assert.Equal(LaterSuccessorReserves, reserves);
                 Assert.Equal(initialTurn + (rollsOver ? 2 : 1), CampaignHostObservation.Query(live, seats[0].Audience).Position?.GameTurn);
                 if (rollsOver)
                 {
@@ -163,7 +178,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(forward.EventStreamHash, cold.EventStreamHash);
                 Assert.Equal(forward.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
                 AssertCheckpointTamper(live, (await fixture.ReadCanonicalCheckpointEvents(request.CampaignId))[^1]);
-                if (!rollsOver) return;
+                if (!rollsOver || journey.Audit == LaterAudit.ThroughEntry) return;
                 turnThree = true;
                 reserves.Clear();
                 stop = LaterSuccessorReserves[0];
