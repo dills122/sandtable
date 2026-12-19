@@ -7,6 +7,7 @@ using Cna.Core.Exercises;
 using Cna.Core.Hosting;
 using Cna.Core.Rules;
 using Cna.Core.Setups;
+using Cna.Core.Tests.Campaigns;
 using Cna.Core.Tests.Exercises;
 using Cna.Core.Tests.Exercises.Sequencing;
 
@@ -32,7 +33,7 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
             position.GameTurn, session.CurrentSnapshot.RulesetHash, weather, native.WindowId);
         var refused = window.FrozenOpportunities.Where(opportunity =>
             cut.MoveOptions(opportunity).Any(option => option.DestinationLocationId == refusedDestination)
-            && Record.Exception(() => CampaignNativeReactionMoveV59.Create(native.Last, native.World, session.Context,
+            && Record.Exception(() => NativeReactionTestEvents.Move(native.Last, native.World, session.Context,
                 position.GameTurn, session.CurrentSnapshot.RulesetHash, weather, native.WindowId,
                 opportunity.OpportunityId, refusedDestination)) is CampaignRuleNotImplementedException).ToArray();
         Assert.NotEmpty(refused);
@@ -79,11 +80,11 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
             .Select(option => (opportunity, option))).ToArray();
         Assert.NotEmpty(options);
         foreach (var (opportunity, option) in options)
-            Assert.Throws<CampaignRuleNotImplementedException>(() => CampaignNativeReactionMoveV59.Create(
+            Assert.Throws<CampaignRuleNotImplementedException>(() => NativeReactionTestEvents.Move(
                 trigger, constrained, session.Context, position.GameTurn, ruleset, weather, native.WindowId,
                 opportunity.OpportunityId, option.DestinationLocationId));
         Assert.IsType<DeclineReactionWindowAction>(Assert.Single(CampaignNativeReactionActions.Derive(cut, CampaignActionAudience.Axis)));
-        var close = CampaignNativeReactionClosedV60.Create(trigger, constrained, session.Context, position.GameTurn,
+        var close = NativeReactionTestEvents.Close(trigger, constrained, session.Context, position.GameTurn,
             ruleset, weather, native.WindowId, CampaignNativeReactionCloseKind.PlayerDecline);
         Assert.Null(close.WindowAfter);
         Assert.Same(constrained, close.Replay(trigger, constrained, session.Context, position.GameTurn, ruleset, weather));
@@ -270,7 +271,7 @@ public sealed class CampaignOfferAcceptanceTests(ITestOutputHelper output)
                 var description = $"{position.PositionId}, {opportunity.OpportunityId.Value}, {option.OriginLocationId} -> {option.DestinationLocationId}";
                 try
                 {
-                    var transition = CampaignNativeReactionMoveV59.Create(predecessor, cut.World, context,
+                    var transition = NativeReactionTestEvents.Move(predecessor, cut.World, context,
                         position.GameTurn, ruleset, cut.Weather, window.WindowId, opportunity.OpportunityId, option.DestinationLocationId);
                     Assert.False(projection.WouldOpenWindow, $"{description}: projected D6 refusal but factory accepted.");
                     Assert.Equal(projection.World, transition.World);

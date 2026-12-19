@@ -58,7 +58,7 @@ public static partial class CampaignExercises
         ArgumentNullException.ThrowIfNull(submission);
         try
         {
-            var (cut, bound, gameTurn, weather) = BindNativeReaction(session);
+            var (cut, bound, _, _) = BindNativeReaction(session);
             if (submission.ContractVersion != CampaignActionSubmission.CurrentContractVersion
                 || !Enum.IsDefined(submission.Audience))
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidSubmission);
@@ -68,38 +68,25 @@ public static partial class CampaignExercises
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.StaleState);
             if (submission.ExpectedPositionId != cut.PositionId)
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.UnexpectedPosition);
-            var candidate = CampaignNativeReactionActions.Derive(bound, submission.Audience)
-                .SingleOrDefault(value => value.ActionId == submission.ActionId);
-            if (candidate is null)
+            // #726 L2: the submission is admitted by the same cut that advertised it, and the event
+            // factory takes the admitted option. An unadvertised id keeps its ActionNotLegal refusal.
+            if (CampaignNativeReactionDecisionCut.Bind(bound, submission.Audience).Admit(submission.ActionId).Option
+                is not { } candidate)
                 return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.ActionNotLegal);
-            var ruleset = session.CurrentSnapshot.RulesetHash;
             ExerciseSession next;
             byte[] bytes;
             long prior;
             long version;
-            if (candidate is MoveReactingElementAction move)
+            if (candidate.Choice is CampaignNativeReactionChoice.Move)
             {
-                var (moved, result) = CampaignNativeReactionMoveV59.Create(cut.Last, cut.World, session.Context, gameTurn,
-                    ruleset, weather, new(move.WindowId), new(move.OpportunityId), move.DestinationLocationId);
+                var (moved, result) = CampaignNativeReactionMoveV59.Create(candidate);
                 var contacts = session.CurrentContacts.AppendNativeReactionMove(cut.World, result, moved, session.Context);
                 next = session.WithNativeReactionEvent(moved, contacts, result);
                 (bytes, prior, version) = (moved.SerializeCanonical(), moved.PriorStateVersion, moved.StateVersion);
             }
             else
             {
-                var window = new CampaignReactionWindowId(WindowIdOf(candidate));
-                var kind = candidate switch
-                {
-                    DeclineReactionWindowAction => CampaignNativeReactionCloseKind.PlayerDecline,
-                    CloseReactionWindowUnavailableAction => CampaignNativeReactionCloseKind.ScriptedUnavailable,
-                    CloseReactionWindowTimeoutAction => CampaignNativeReactionCloseKind.Timeout,
-                    CloseReactionWindowNoEligibleAction => CampaignNativeReactionCloseKind.NoEligibleReactor,
-                    CompleteReactionParticipantAction => CampaignNativeReactionCloseKind.ParticipantCompleted,
-                    _ => throw new InvalidOperationException("Unknown native Reaction capability."),
-                };
-                var opportunity = candidate is CompleteReactionParticipantAction complete ? new CampaignReactionOpportunityId(complete.OpportunityId) : null;
-                var closed = CampaignNativeReactionClosedV60.Create(cut.Last, cut.World, session.Context, gameTurn,
-                    ruleset, weather, window, kind, opportunity);
+                var closed = CampaignNativeReactionClosedV60.Create(candidate);
                 next = session.WithNativeReactionEvent(closed, session.CurrentContacts.AdvanceNativeReactionClosed(closed));
                 (bytes, prior, version) = (closed.SerializeCanonical(), closed.PriorStateVersion, closed.StateVersion);
             }
@@ -107,18 +94,9 @@ public static partial class CampaignExercises
                 cut.PositionId, submission.Audience, candidate.ActionId);
             return ExerciseStepResult.Accepted(next, new ExerciseStepEvidence(receipt, bytes, bytes));
         }
-        catch (CampaignRuleNotImplementedException)
-        { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.RuleNotImplemented); }
         catch (Exception error) when (IsExpectedCampaignException(error))
         { return ExerciseStepResult.Rejected(CampaignActionSubmissionRejectionReason.InvalidAuthority); }
     }
-
-    private static string WindowIdOf(CampaignActionCandidate candidate) => candidate switch
-    {
-        ReactionWindowAction action => action.WindowId,
-        CompleteReactionParticipantAction complete => complete.WindowId,
-        _ => throw new InvalidOperationException("Capability has no Reaction window."),
-    };
 
     // Replays the V59/V60 at the head of `completedSession` from its predecessor cut.
     internal static ExerciseReconstructionResult ReconstructNativeReaction(ExerciseSession completedSession,
@@ -134,24 +112,24 @@ public static partial class CampaignExercises
                 ?? throw new InvalidCampaignHistoryException("Native Reaction event has no predecessor.");
             if (!predecessorVerified && !Reconstruct(predecessor, includeStreamHash: false).IsVerified)
                 throw new InvalidCampaignHistoryException("Native Reaction predecessor did not replay.");
-            var (cut, _, gameTurn, weather) = BindNativeReaction(predecessor);
-            var ruleset = predecessor.CurrentSnapshot.RulesetHash;
+            var (cut, bound, _, _) = BindNativeReaction(predecessor);
             byte[] bytes;
             CampaignWorldSnapshotV6 world;
             CampaignContactJournal contacts;
             switch (last)
             {
                 case CampaignNativeReactionMoveV59 moved:
-                    var (replayedMove, result) = CampaignNativeReactionMoveV59.Create(cut.Last, cut.World,
-                        predecessor.Context, gameTurn, ruleset, weather, moved.WindowId, moved.OpportunityId,
-                        moved.DestinationLocationId);
+                    var (replayedMove, result) = CampaignNativeReactionMoveV59.Create(
+                        CampaignNativeReactionDecisionCut.RequireRecordedMove(bound, moved.OpportunityId,
+                            moved.DestinationLocationId));
                     bytes = replayedMove.SerializeCanonical();
                     world = result;
                     contacts = predecessor.CurrentContacts.AppendNativeReactionMove(cut.World, result, replayedMove, predecessor.Context);
                     break;
                 case CampaignNativeReactionClosedV60 closed:
-                    var replayedClose = CampaignNativeReactionClosedV60.Create(cut.Last, cut.World, predecessor.Context,
-                        gameTurn, ruleset, weather, closed.WindowId, closed.CloseKind, closed.OpportunityId);
+                    var replayedClose = CampaignNativeReactionClosedV60.Create(
+                        CampaignNativeReactionDecisionCut.RequireRecordedClose(bound, closed.CloseKind,
+                            closed.OpportunityId));
                     bytes = replayedClose.SerializeCanonical();
                     world = cut.World;
                     contacts = predecessor.CurrentContacts.AdvanceNativeReactionClosed(replayedClose);
