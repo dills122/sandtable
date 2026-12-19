@@ -1,5 +1,6 @@
 """Black-box load harness contract tests; run with the Release harness already built."""
 import base64
+import gzip
 import hashlib
 import http.server
 import threading
@@ -635,6 +636,27 @@ class HarnessTests(unittest.TestCase):
                              (outputs[1] / 'fingerprints.json').read_bytes())
             self.assertEqual((outputs[0] / 'campaigns/0.jsonl').read_bytes(),
                              (outputs[1] / 'campaigns/0.jsonl').read_bytes())
+
+    def test_record_legality_fixture(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = pathlib.Path(tmp) / 'walk.json.gz'
+            bad = subprocess.run(['dotnet', str(DLL), '--record-legality-fixture', 'wells-v2', '66', 'stage2', 'sideways',
+                                  '10', str(output)], capture_output=True, text=True, timeout=600)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertFalse(output.exists())
+            result = subprocess.run(['dotnet', str(DLL), '--record-legality-fixture', 'wells-v2', '66', 'stage2', 'advance',
+                                     '200', str(output)], capture_output=True, text=True, timeout=600)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            fixture = json.loads(gzip.decompress(output.read_bytes()))
+            self.assertEqual((fixture['format'], fixture['setupId'], fixture['seed'], fixture['policy'], fixture['status']),
+                             (1, 'tp.race-to-the-wells.v2', 66, 'advance', 'stage2'))
+            rows = fixture['rows']
+            self.assertGreater(len(rows), 20)
+            # Accepted canonical records only: kind, acting element (owner steps), and four payloads.
+            self.assertTrue(all(len(row) == 6 and row[0] and all(base64.b64decode(cell) for cell in row[2:]) for row in rows))
+            self.assertTrue(any(row[1] is None for row in rows) and any(row[1] is not None for row in rows))
+            self.assertNotIn('secret', json.dumps(fixture))
+            self.assertNotIn('act.', json.dumps([row[:2] for row in rows]))
 
 
 if __name__ == '__main__':
