@@ -35,6 +35,14 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public CampaignHostTerminal? Terminal { get; init; }
 
+    /// <summary>
+    /// The Race to the Wells v2 scenario cut, null for every other campaign. Never written into
+    /// this record's JSON, so the retained observation bytes of every campaign are unchanged.
+    /// The outward observation publishes it as separate optional fields.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public CampaignHostScenario? Scenario { get; init; }
+
     public static CampaignHostObservation Unavailable(CampaignHostObservationPosition? position = null) =>
         new(position, false, [], [], [], []);
 
@@ -96,6 +104,7 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
                 value.ApparentLocationId, CampaignContactTransitionCodec.Identification(value.Identification),
                 value.Access == CampaignContactAccess.Side ? "side" : "observer", value.IsCurrent))
             .ToArray();
+        var terminal = CampaignHostAdapter.QueryTerminal(session);
         return new CampaignHostObservation(cursor, true,
             definition.Locations.OrderBy(value => value.LocationId, StringComparer.Ordinal)
                 .Select(value => new CampaignHostObservationLocation(value.LocationId, value.LocationId)).ToArray(),
@@ -106,7 +115,10 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
                 .Select(value => new CampaignHostObservationEdge(value.FirstLocationId, value.SecondLocationId)).ToArray(),
             own.Select(value => new CampaignHostObservationElement(value.ElementId, value.ParentFormationId,
                 value.CurrentLocationId, value.ElementId)).ToArray(), contacts)
-        { Terminal = CampaignHostAdapter.QueryTerminal(session) };
+        {
+            Terminal = terminal,
+            Scenario = CampaignHostScenario.Project(session, world, side, turn, stage, holder, terminal),
+        };
     }
 
     private static string? Side(LandSide? side) => side switch
