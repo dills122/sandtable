@@ -110,6 +110,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             var cut = ReadTerminalCheckpoint(campaignId);
             await RestoreTerminalCheckpoint(fixture, campaignId, cut);
             journal.ReadVerified(campaignId);
+            if (wells is not null) await wells.ResumeDrawCheckpoint(outward, seats);
             declarations = splitDeclaration;
             firstStep = cut.OwnerSteps;
             lastOwner = seats.Single(seat => seat.Audience == CampaignActionAudience.Commonwealth);
@@ -363,6 +364,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(prefix.OwnerSteps, step + 1);
                 var events = await fixture.ReadCanonicalCheckpointEvents(campaignId);
                 Assert.Equal(prefix.CanonicalEvents, events.Skip(1)); // Exclude genesis.
+                wells?.AssertDrawCheckpoint();
                 return;
             }
             if (setup && declarations >= 5) continue;

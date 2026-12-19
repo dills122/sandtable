@@ -151,9 +151,26 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     private sealed class WellsScenarioAudit
     {
         private const int InitialStrength = 10;
+        // Seed 104: south-rifle-03 reaches c10-r07 in Turn 1 and north-rifle-02 reaches
+        // c06-r07 in Turn 2. The live prefix checks these rows independently of the restore.
+        private static readonly string[] DrawCheckpointRows =
+        [
+            """{"turn":1,"axis":{"wellsHeld":0,"cumulativeLosses":0},"commonwealth":{"wellsHeld":1,"cumulativeLosses":0}}""",
+            """{"turn":2,"axis":{"wellsHeld":1,"cumulativeLosses":0},"commonwealth":{"wellsHeld":1,"cumulativeLosses":0}}""",
+        ];
         private readonly List<string> rows = [];
 
         public int CompletedTurns => rows.Count;
+
+        public void AssertDrawCheckpoint() => Assert.Equal(DrawCheckpointRows, rows);
+
+        public async Task ResumeDrawCheckpoint(OwnerHttpHarness http, CampaignSeatCredential[] seats)
+        {
+            Assert.Empty(rows);
+            rows.AddRange(DrawCheckpointRows);
+            await Observe(http, seats);
+            AssertDrawCheckpoint();
+        }
 
         public async Task<string[]> Observe(OwnerHttpHarness http, CampaignSeatCredential[] seats, CampaignHostTerminal? terminal = null)
         {
