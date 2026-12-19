@@ -39,7 +39,7 @@
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ContactLabAxisHolderPlaysToTheFinalResult": 230.000,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ContactLabCommonwealthHolderPlaysToTheFinalResult": 260.000,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ContactLabDirectedCombatReplaysThroughHttp": 31.936,
- "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ContactLabReachesTurnThreeEntry": 319.597,
+ "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ContactLabReachesTurnThreeEntry": 406.480,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.ContactMovementReferenceCommitsOnceAndReplaysAfterRestart": 0.770,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.CustodyRoundOpenAndCloseAreRecordedForTimerArming": 1.508,
  "Cna.OrleansHost.Tests.CampaignDurableAuthorityJournalTests.CustodyRoundTimeoutIsIdenticalViaGrainPathAndSweepPath": 3.125,

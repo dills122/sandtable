@@ -40,9 +40,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     public Task AlternateWellsV2HolderReachesTurnThreeEntry() =>
         DriveLaterSuccessorStages(1, 104, wellsV2: true, holder: CampaignActionAudience.Commonwealth);
 
-    [Fact]
-    public Task ContactLabReachesTurnThreeEntry() =>
-        DriveLaterSuccessorStages(1, 100, contactLab: true, holder: CampaignActionAudience.Axis);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ContactLabReachesTurnThreeEntry(bool turnThreeStageOne) =>
+        DriveLaterSuccessorStages(1, 100, contactLab: true, holder: CampaignActionAudience.Axis,
+            audit: turnThreeStageOne ? LaterAudit.FromEntry : LaterAudit.ThroughEntry);
 
     [Theory]
     [InlineData(false)]
