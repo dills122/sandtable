@@ -12,7 +12,7 @@
 [Campaign Observation v1](campaign-observation-v1.md)
 
 **Research decision:**
-[Turn-Preamble Action Boundary Spike](../research/turn-preamble-action-boundary-spike.md)
+Turn-Preamble Action Boundary Spike (archived: `docs/research/turn-preamble-action-boundary-spike.md`)
 
 **Current contract evolution:** Reserve Designation retains the Legal Actions v1 capability but
 clean-cuts the action-set envelope to contract 2 / `sandtable.legal-actions.v2`. Its `stateVersion`

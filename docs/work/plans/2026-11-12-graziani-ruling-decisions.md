@@ -105,7 +105,7 @@ This resolves the interaction for planning under RUL-GRA-03; it is not an
 official clarification or admitted runtime authority. This selects the general
 errata's additional-attachment rule over the OA's literal statement that at most
 six units may be attached to Matruh; the latter also supports an absolute count
-of all attached units. The [independent ruling review](2026-11-17-graziani-rulings-independent-review.md)
+of all attached units. The independent ruling review (archived: `docs/work/plans/2026-11-17-graziani-rulings-independent-review.md`)
 retains both as viable readings. Section §59.2 also has a special rule for
 source-listed formations exceeding organization limits; do not reject those
 automatically or allow new attachments in violation of its restrictions.
@@ -115,7 +115,7 @@ exception before versioned admission. Do not infer Essex or Durham's assigned
 parent from their `23/70` counter designation. The three additional units
 expressly attached in §60.41 are not thereby assigned to Matruh.
 
-The [independent capacity follow-up](2026-11-17-graziani-matruh-capacity-followup.md)
+The independent capacity follow-up (archived: `docs/work/plans/2026-11-17-graziani-matruh-capacity-followup.md`)
 supports the additional-slot interpretation without resolving the OA's
 six-total alternative. It also distinguishes a brigade-level HQ from the
 chart's brigade-equivalent free-company allowance, so eligibility for that
@@ -123,7 +123,7 @@ allowance remains open. Buffs and Hampshire's errata assignment alone does
 not specify their hex; apply the co-location default only after actual initial
 locations are established. Source-listed over-limit exceptions do not license
 an owner to create a new excess.
-The reacquired [counter-sheet reading](2026-11-17-graziani-matruh-company-next.md)
+The reacquired counter-sheet reading (archived: `docs/work/plans/2026-11-17-graziani-matruh-company-next.md`)
 finds one `Selby / Matruh` counter marked `X`, `G` and `(3)`. This supports
 nominal brigade-sized identity; it does not settle current shell status, the
 exceptional assignment denominator or free-company eligibility.
@@ -144,7 +144,7 @@ the separately listed 6th NZ Field Artillery arrives at turn 2/stage 3. Treat
 §20.11's example placing both at turn 2 as an apparent example error. A schedule
 and its OA chart are separate source records but not independent editions. A
 fresh-context agent separately checked the bounded transcription; see the
-[review disposition](graziani-source-review/review-disposition.md). This does
+review disposition (archived: `docs/work/plans/graziani-source-review/review-disposition.md`). This does
 not independently settle the conflicting example or approve the interpretation.
 
 **Alternatives:** follow the example's turn-2 brigade date, or defer admission
@@ -176,19 +176,19 @@ number in the inspected render, so the map's summary and adjacent numbering are
 the direct evidence. These records share an edition and cannot be counted as
 independent readers. A separately maintained project's published notes report
 using A4827, which corroborates another interpretation but is not official
-clarification or a second source transcription here. The [map pilot](2026-11-12-graziani-map-identity-pilot.md)
+clarification or a second source transcription here. The map pilot (archived: `docs/work/plans/2026-11-12-graziani-map-identity-pilot.md`)
 records hashes, links and caveats.
 
-**Independent source follow-up:** a [fresh-context map reading](2026-11-17-graziani-map-independent-review.md)
+**Independent source follow-up:** a fresh-context map reading (archived: `docs/work/plans/2026-11-17-graziani-map-independent-review.md`)
 separately confirms both scenario `B4827` entries and the map/land-distance
 `A4827` labels; its Map B inspection finds `B4827` inland without a visible
 Benghazi city/port mark. This is same-edition source corroboration, not an
 independent approval of this interpretation or a seam certificate.
-An [independent ruling review](2026-11-17-graziani-map-followup.md) separately
+An independent ruling review (archived: `docs/work/plans/2026-11-17-graziani-map-followup.md`) separately
 supports using A4827 as a versioned named-city interpretation while preserving
 both printed B4827 references. It found no coordinate correction in its bounded
 errata search; this is not an official correction or release admission.
-A [300-dpi geometry check](2026-11-17-graziani-map-next-review.md) uses the
+A 300-dpi geometry check (archived: `docs/work/plans/2026-11-17-graziani-map-next-review.md`) uses the
 six neighboring printed cell numbers to corroborate A4827 despite its obscured
 center, and directly reads B4827 as a different rock/gravel hex. The neighbor
 identification is geometric inference, not proof of edge traversability.
@@ -214,7 +214,7 @@ Use the September erratum's `D` marker for the 1st French Motor Marine Company
 instead of the OA sheet's printed `3/65`. Land §4.45 defines `D` as deployed
 at the first scenario start; §60.41 lists a matching 1st company at C3926 with
 two medium trucks. For planning, treat these as one initial company and do not
-create a second arrival from the superseded marker. The [source comparison](2026-11-12-graziani-arrival-scope.md)
+create a second arrival from the superseded marker. The source comparison (archived: `docs/work/plans/2026-11-12-graziani-arrival-scope.md`)
 retains the original marker, correction and locators.
 
 This follows an explicit correction rather than inventing a new date. Verify
@@ -226,8 +226,8 @@ truck conservation, scenario selection and replay.
 ## RUL-GRA-07: Bounded facility and victory planning policies
 
 For subsequent contract drafting, select the following **planning** policies
-from the [independent facility review](2026-11-17-graziani-facilities-independent-decision.md)
-and [victory review](2026-11-17-graziani-victory-independent-decision.md).
+from the independent facility review (archived: `docs/work/plans/2026-11-17-graziani-facilities-independent-decision.md`)
+and victory review (archived: `docs/work/plans/2026-11-17-graziani-victory-independent-decision.md`).
 These choices interpret ambiguous text; they are not official errata, admitted
 runtime data or proof of scenario reachability. Bind any implementation to new
 immutable ruleset identities, and retain alternatives for review.
@@ -268,7 +268,7 @@ separate from these bounded choices. The linked reviews retain competing
 readings and distinguishing test vectors; independent source/contract review
 and contract-first implementation remain required.
 
-[Independent policy review](2026-11-17-graziani-selected-policies-review.md)
+Independent policy review (archived: `docs/work/plans/2026-11-17-graziani-selected-policies-review.md`)
 checks these distinctions against the proposals. Block automatic Tobruk facility
 conversion on capture, allow intrinsic city levels to fall to zero, and defer
 rebuilding until its action rules are specified. Verify city hexes and control
@@ -304,11 +304,11 @@ hexes at/below/above three, major cities at five/six, unlimited box scope, the
 five initial Matruh units, attempted additions during overstacking, reduction to
 compliance, subsequent re-entry and all normal stacking limits, rejection of
 optional excess placement, and deterministic replay under an immutable ruleset
-identity. See [source interaction](2026-11-12-graziani-abstract-logistics-crosswalk.md#matruh-supply-stacking-interaction).
-The [independent source review](2026-11-17-graziani-supply-stacking-review.md)
+identity. See source interaction (archived: `docs/work/plans/2026-11-12-graziani-abstract-logistics-crosswalk.md`).
+The independent source review (archived: `docs/work/plans/2026-11-17-graziani-supply-stacking-review.md`)
 confirms the cited rule text and flags limits of its separate map check.
-The later [original-map/key inspection](2026-11-17-graziani-map-matruh-classification.md)
-and [independent visual check](2026-11-17-graziani-map-matruh-classification-review.md)
+The later original-map/key inspection (archived: `docs/work/plans/2026-11-17-graziani-map-matruh-classification.md`)
+and independent visual check (archived: `docs/work/plans/2026-11-17-graziani-map-matruh-classification-review.md`)
 corroborate D3714's Village/Bir symbol rather than a Major City symbol. This
 source observation does not decide the rule's on-map capacity wording or
 convert this planning interpretation into an admitted rule.
@@ -318,7 +318,7 @@ convert this planning interpretation into an admitted rule.
 Select these planning interpretations for a versioned Land-only contract,
 subject to review and admission. They do not establish official corrections or
 authorize a runtime change. See the independently source-checked
-[decision proposal](2026-11-17-graziani-rules-followup.md) for alternatives,
+decision proposal (archived: `docs/work/plans/2026-11-17-graziani-rules-followup.md`) for alternatives,
 locators and tests.
 
 - Use common chart §58.5 for §32.57's abstract motorization percentages and
@@ -334,9 +334,9 @@ locators and tests.
   encountered convoy stage. Decide whether it counts as September's first
   before assuming October is the first loss event. Under the selected previous-
   month key, a September event reads August's dash. Do not infer an initial-
-  month exemption. See [independent calendar check](2026-11-17-graziani-first-month-review.md).
+  month exemption. See independent calendar check (archived: `docs/work/plans/2026-11-17-graziani-first-month-review.md`).
 - For a numerical monthly percentage and an independently accepted snapshot,
-  use the [round-down planning candidate](2026-11-17-graziani-rules-next.md):
+  use the round-down planning candidate (archived: `docs/work/plans/2026-11-17-graziani-rules-next.md`):
   apply the percentage once to the player's total on-map motorization points
   including Tripolitania–Tunis boxes, and round down using exact integer
   arithmetic, with no minimum or carried fraction. This denominator is distinct
@@ -344,7 +344,7 @@ locators and tests.
   This is a project choice by analogy with the type-specific convoy rule, not
   a printed monthly rule. Insufficient eligible removal points leave the
   transaction unresolved and unchanged pending a separate shortfall policy.
-  An [independent review](2026-11-17-graziani-rounding-review.md) flags this
+  An independent review (archived: `docs/work/plans/2026-11-17-graziani-rounding-review.md`) flags this
   denominator/removal distinction and leaves assigned-point consequences open.
 - Under RUL-GRA-08's selected count limit, count both real and dummy Supply
   Units; the supply-unit name and §32.34's explicit inclusion for rail support
@@ -364,7 +364,7 @@ Do not synthesize an outcome for a dash, unavailable eligible
 points or unverified initial placement. Admission requires the proposal's
 month-boundary, side/rounding, exception, privacy and replay tests, as well as
 an immutable source/ruling identity.
-The [independent audit](2026-11-17-graziani-rul09-review.md) identifies these
+The independent audit (archived: `docs/work/plans/2026-11-17-graziani-rul09-review.md`) identifies these
 initial-stage, discovery and side-channel limits and does not approve runtime
 admission.
 
@@ -376,7 +376,7 @@ San Giorgio obstruction. This selects common chart §55.3, its starting-
 efficiency footnote, and Air/Logistics §§55.12 and 55.25 over scenario §60.7's
 explicit starting level of **7**. The seven is a genuine conflicting source
 statement, not a value to subtract the obstruction from again or an official
-erratum. Retain the [independent source review](2026-11-17-graziani-tobruk-port-independent.md)
+erratum. Retain the independent source review (archived: `docs/work/plans/2026-11-17-graziani-tobruk-port-independent.md`)
 and competing seven-level and five-level readings with the immutable ruling
 identity. This is a project interpretation for planning, not admitted runtime
 content or evidence of publisher intent.
@@ -391,10 +391,10 @@ own state rather than both subtracting it from the initial value and applying
 it a second time. For the initial snapshot, use nominal 5, remaining blockage
 3, and effective 2 derived once; later damage/clearance composition remains
 unadmitted. Capture alone does not erase or restore the blockage. An
-[independent policy review](2026-11-17-graziani-rul10-review.md) confirms the
+independent policy review (archived: `docs/work/plans/2026-11-17-graziani-rul10-review.md`) confirms the
 conditional calculation and identifies these accounting and capture guards.
 The threshold is stated for the **destination**; Tobruk's 2/5 alone does not
-bar a hypothetical outbound shipment to Alexandria. A [reachability check](2026-11-17-graziani-tobruk-reachability.md)
+bar a hypothetical outbound shipment to Alexandria. A reachability check (archived: `docs/work/plans/2026-11-17-graziani-tobruk-reachability.md`)
 finds initial Italian occupation but no complete capture-and-shipment proof;
 capture during the last movement phase cannot produce a later in-scenario
 arrival phase under the printed sequence. Port control and captured-supply
@@ -412,7 +412,7 @@ Obtain independent policy review before admission.
 ## RUL-GRA-11: Alexandria supply receipt placement, planning interpretation
 
 For a future versioned Land-only contract, select the independently reviewed
-[running receipt-cap proposal](2026-11-17-graziani-alexandria-ratio-next.md).
+running receipt-cap proposal (archived: `docs/work/plans/2026-11-17-graziani-alexandria-ratio-next.md`).
 For each Game Turn count actual qualifying Commonwealth receipts, excluding
 the scenario's initial setup stock. Once the count exceeds three, allow at
 most `floor(received / 3)` of those units to be placed in Alexandria; the owner
@@ -433,7 +433,7 @@ as a receipt or relocate initial scenario supply.
 
 Bind stock, owner choices and placements atomically and preserve the applicable
 fog-of-war, including observable option counts, timing and errors. The
-[independent review](2026-11-17-graziani-alexandria-ratio-review.md) confirms
+independent review (archived: `docs/work/plans/2026-11-17-graziani-alexandria-ratio-review.md`) confirms
 the arithmetic and identifies these admission conditions. Test the strict
 three/four threshold, cumulative 4+2, simultaneous versus sequential batches,
 unknown and duplicate receipt identities, unavailable destinations, replay,
@@ -443,7 +443,7 @@ correction, gameplay approval or evidence that synthetic cases are reachable.
 ## RUL-GRA-12: Engineer parenthesized defense, planning interpretation
 
 For a future versioned Italian `bbb` defensive close-assault contract, select
-the reviewed [cumulative precedence proposal](2026-11-17-graziani-engineer-policy-next.md).
+the reviewed cumulative precedence proposal (archived: `docs/work/plans/2026-11-17-graziani-engineer-policy-next.md`).
 Require an actual attack and apply corrected §23.11's prohibition whenever a
 friendly combat unit shares the hex, regardless of its ammunition or rating.
 Then apply corrected §3.4 to the particular defensive rating: a non-combat
@@ -464,7 +464,7 @@ predicate. Eligibility alone does not authorize resolution with other missing
 combat inputs. Preserve ordinary ammunition and other combat requirements,
 information boundaries and existing printed marks.
 
-The [independent policy review](2026-11-17-graziani-engineer-policy-review.md)
+The independent policy review (archived: `docs/work/plans/2026-11-17-graziani-engineer-policy-review.md`)
 and proposal retain alternate source hierarchies. No runtime behavior is
 admitted. Test alone versus a friendly combat unit, non-combat numeric zero,
 verified dash versus missing data, replacement points and represented HQs,
@@ -473,7 +473,7 @@ side-safe outcomes under immutable ruleset identity.
 
 ## RUL-GRA-13: Arrival and training order, planning interpretation
 
-Select the reviewed [training-order proposal](2026-11-17-graziani-training-order-next.md)
+Select the reviewed training-order proposal (archived: `docs/work/plans/2026-11-17-graziani-training-order-next.md`)
 for future versioned Land-only planning. A whole-unit reinforcement arriving
 after the Organization phase does not begin or receive whole-unit morale
 training credit in that OpStage; it can elect otherwise legal training at a
@@ -498,7 +498,7 @@ source exception to that movement bar if otherwise legal, but §17.33's CP
 expenditure interrupts training. Do not infer that interruption resets prior
 progress or that zero-CP reaction satisfies every other prerequisite. Do not
 extend the reinforcement disembarkation cost exemption to replacement points
-without source support. The [independent source review](2026-11-17-graziani-training-order-review.md)
+without source support. The independent source review (archived: `docs/work/plans/2026-11-17-graziani-training-order-review.md`)
 records competing readings and limits.
 
 This is a planning decision, not executable authority. Test arrival after
@@ -527,7 +527,7 @@ occupied by an Axis combat unit; its spatial relation and snapshot are not
 settled by the selected capacity interpretation. The scope of §8.75's two
 stacking points across the two directions also requires review.
 
-The reviewed [rail proposal](2026-11-17-graziani-rail-policy-next.md) retains
+The reviewed rail proposal (archived: `docs/work/plans/2026-11-17-graziani-rail-policy-next.md`) retains
 alternative additional-service and per-direction readings. Its more restrictive
 stationary-screen ZOC proposal is **not selected** here: the interaction of
 §8.73's specific rail prohibition and §10.26's friendly-combat-unit movement
@@ -537,8 +537,8 @@ qualify. Do not treat an enemy-occupied origin as explicitly prohibited by
 or dummy discovery. Actual paths, direction, track, stacking, timing, prior CP,
 controls, no-op handling and information-safe validation remain separate.
 
-The [independent review](2026-11-17-graziani-rail-policy-review.md) identifies
-these source and privacy boundaries; a [ruling audit](2026-11-17-graziani-rul14-review.md)
+The independent review (archived: `docs/work/plans/2026-11-17-graziani-rail-policy-review.md`) identifies
+these source and privacy boundaries; a ruling audit (archived: `docs/work/plans/2026-11-17-graziani-rul14-review.md`)
 additionally checks pickup/dropoff, the west-of-Axis restriction and the
 two-point scope. Before admission, test two real or dummy
 counters versus three, opposite-direction supply versus ordinary cargo, the
@@ -548,8 +548,8 @@ No legal historical rail trip or runtime behavior is asserted by this ruling.
 
 ## RUL-GRA-15: Abstract fleet attack order, planning interpretation
 
-For a future versioned Land-only contract, select the reviewed [fleet sequence
-proposal](2026-11-17-graziani-fleet-sequence-next.md): obtain the optional
+For a future versioned Land-only contract, select the reviewed fleet sequence
+proposal (archived: `docs/work/plans/2026-11-17-graziani-fleet-sequence-next.md`): obtain the optional
 secret Axis plot during Fleet Assignment, complete Fleet Repair, then resolve a
 valid abstract attack at a separate boundary before the first player's Reserve
 Designation. This is a project choice: §32.73 names a Tactical Naval Movement
@@ -570,9 +570,9 @@ aircraft or apply the separate Chariot Raid's timing merely because its result
 table is referenced. Preserve the corrected initial fleet and owner deployment
 choices, including up to two destroyers at Malta.
 
-An [independent source review](2026-11-17-graziani-fleet-sequence-review.md)
+An independent source review (archived: `docs/work/plans/2026-11-17-graziani-fleet-sequence-review.md`)
 confirms the segment gap and highlights repair ordering, private choice and
-crash recovery between already committed phases. A [ruling audit](2026-11-17-graziani-rul15-review.md)
+crash recovery between already committed phases. A ruling audit (archived: `docs/work/plans/2026-11-17-graziani-rul15-review.md`)
 also distinguishes sealed commitments from authorized reveal. Admission requires those
 contracts, source-specific weather and map E status, valid harbor snapshot,
 damage/repair ordering, replay and side-safe views. No attack, historic die
@@ -586,14 +586,14 @@ chart instructions, rather than the two-turn sequence-outline summary. Use
 the planning period for the production lookup as corrected by errata §20.72,
 while preserving §20.73's conflicting arrival-date wording. Four turns match
 one month for the inspected four-week rows, but this does not settle every
-partial-month boundary, stage or initial planning phase. The [source comparison](2026-11-17-graziani-cw-replacement-planning-next.md)
-and [independent review](2026-11-17-graziani-cw-replacements-review.md) retain
+partial-month boundary, stage or initial planning phase. The source comparison (archived: `docs/work/plans/2026-11-17-graziani-cw-replacement-planning-next.md`)
+and independent review (archived: `docs/work/plans/2026-11-17-graziani-cw-replacements-review.md`) retain
 the competing readings and chart-specific distinctions.
 
 Interpret §60.47's pre-November Commonwealth Replacement Point arrival ban as
 also blocking rate-based motorization received **as replacements** under
 §32.52. Section 32.51's medium-truck treatment and §20.74's Medium Truck
-replacement example support this choice; the [alternative analysis](2026-11-17-graziani-cw-motorization-arrivals-next.md)
+replacement example support this choice; the alternative analysis (archived: `docs/work/plans/2026-11-17-graziani-cw-motorization-arrivals-next.md`)
 preserves the argument for separate treatment. This does not automatically
 bar scenario-specified motorization reinforcements or the trucks accompanying
 whole-unit reinforcement rows; their Land-only conversion and actual receipt
@@ -602,7 +602,7 @@ need separate source contracts. A blocked arrival is not a zero production roll.
 This is a planning interpretation, not an official correction or admitted
 schedule. Initial pregame records, exact planning phase, later-than-GT6 plans,
 other replacement categories, independent arrival exceptions, allocations and
-privacy remain gates. An [independent ruling audit](2026-11-17-graziani-rul16-review.md)
+privacy remain gates. An independent ruling audit (archived: `docs/work/plans/2026-11-17-graziani-rul16-review.md`)
 confirms the bounded source basis while retaining truck-chart heading and
 physical-roll applicability questions. Test the two- versus four-turn alternative, planning-
 versus arrival-period lookup, the November boundary, rate-based replacements
@@ -621,7 +621,7 @@ consistent with the direction of the separately scoped §32.17 rounding rule;
 remains a distinct source interpretation. Use exact rational route costs,
 not per-edge rounding or an assumed universal half-CP grid.
 
-The [independent review](2026-11-17-graziani-supply-range-rounding-review.md)
+The independent review (archived: `docs/work/plans/2026-11-17-graziani-supply-range-rounding-review.md`)
 also compares the printed generic five-CP infantry example with the 1st Royal
 Northumberland Fusiliers' printed CPA 8. Section 6.14 describes that example
 as a non-motorized machine-gun battalion; whether it qualifies for the
@@ -636,7 +636,7 @@ This is a planning interpretation, not an admitted route or source correction.
 Test CPA 45 at 22.5, 23 and 23.5 CP, CPA 8 at 4 and 5 CP, the infantry trace
 type, directed terrain, source and incoming-ZOC uncertainty, altered parent
 CPA, resource conservation, hidden-state-safe views and versioned replay. The
-[ruling audit](2026-11-17-graziani-rul17-review.md) confirms the arithmetic
+ruling audit (archived: `docs/work/plans/2026-11-17-graziani-rul17-review.md`) confirms the arithmetic
 and direction while flagging that classification qualification.
 
 ## RUL-GRA-18: Anti-armor-only ammunition, bounded planning interpretation
@@ -658,13 +658,13 @@ separate source and contract review. Preserve actual component participation,
 legal source and timing, protected information and resource conservation.
 Assigned-but-not-fired, reassigned, merely targeted, aborted and partial-unit
 cases need an accepted participation definition; do not silently debit or
-waive them. The [ruling recheck](2026-11-17-graziani-rul18-review.md) is a
+waive them. The ruling recheck (archived: `docs/work/plans/2026-11-17-graziani-rul18-review.md`) is a
 fresh pass by an earlier researcher, not independent authorship.
 Compare an explicit no-separate-debit alternative and the source's printed
 non-phasing/phasing rates; test replay, aborted combat and allocation without
-inferring an outcome from a synthetic scenario. The [research and alternatives](2026-11-17-graziani-ammo-combat-next.md)
+inferring an outcome from a synthetic scenario. The research and alternatives (archived: `docs/work/plans/2026-11-17-graziani-ammo-combat-next.md`)
 retain these limits. This is planning, not admitted runtime authority.
-An [independent source review](2026-11-17-graziani-ammo-combat-independent.md)
+An independent source review (archived: `docs/work/plans/2026-11-17-graziani-ammo-combat-independent.md`)
 confirms the glossary's anti-armor inclusion while leaving participation and
 multi-step charging unresolved.
 
@@ -673,7 +673,7 @@ multi-step charging unresolved.
 The original scenario and Land rules were visually inspected in this session chain;
 the two scenario PDF packages contain the same printed pages. A fresh-context agent
 independently double-entered a bounded set of Matruh, NZ and formation source
-facts; [review disposition](graziani-source-review/review-disposition.md) preserves
+facts; review disposition (archived: `docs/work/plans/graziani-source-review/review-disposition.md`) preserves
 its scope and unresolved locator wording. It did not approve these decisions or
 provide a separate human review. No authoritative physical copy of the formation
 addenda has been obtained. Review must include source hierarchy, competing
@@ -744,7 +744,7 @@ No scenario map or fortification effect is admitted by this note.
 
 ## Open interaction: repair supplies in Land-only mode
 
-The [repair resource matrix](2026-11-13-graziani-repair-resource-matrix.md)
+The repair resource matrix (archived: `docs/work/plans/2026-11-13-graziani-repair-resource-matrix.md`)
 separates source categories and records a candidate no-ordinary-debit reading;
 repair availability and independent review remain open.
 
@@ -767,7 +767,7 @@ separate expenditure question.
 
 ## RUL-GRA-19: Patrol history, bounded planning interpretation
 
-Select the reviewed [patrol history proposal](2026-11-17-graziani-patrol-policy-proposal.md)
+Select the reviewed patrol history proposal (archived: `docs/work/plans/2026-11-17-graziani-patrol-policy-proposal.md`)
 for planning. At each player's patrol boundary, evaluate completed events
 earlier in the same Operations Stage: any qualifying anti-armor combat or
 close assault by either side blocks patrol, and a barrage or air bombardment
@@ -787,7 +787,7 @@ causal-completion proof through the current boundary, regardless of that
 internal result. Land-only patrol has no supply expenditure under §32.25;
 weather, points, path, target and other prerequisites remain separate.
 
-The [final independent review](2026-11-17-graziani-patrol-policy-final-review.md)
+The final independent review (archived: `docs/work/plans/2026-11-17-graziani-patrol-policy-final-review.md`)
 finds this coherent for bounded planning and stresses that §5.2 also supports
 phasing-player alternatives. Runtime admission remains blocked on classified
 combat and bombardment events, air-event coverage, causal closure and
@@ -795,12 +795,12 @@ correction/replay, complete history and map evidence, and an audience-safe
 protocol covering actual downstream results as well as responses. Apply the
 proposal's synthetic validation matrix only after those contracts are defined;
 no runtime rule, readiness status or gameplay test changes here.
-See the independent [RUL-GRA-19–21 audit](2026-11-17-graziani-rul19-21-audit.md)
+See the independent RUL-GRA-19–21 audit (archived: `docs/work/plans/2026-11-17-graziani-rul19-21-audit.md`)
 for the retained alternatives and remaining admission gates.
 
 ## RUL-GRA-20: Sheferzen initial organizational size, bounded planning
 
-Select the [reviewed size interpretation](2026-11-17-graziani-sheferzen-size-policy.md)
+Select the reviewed size interpretation (archived: `docs/work/plans/2026-11-17-graziani-sheferzen-size-policy.md`)
 for the scenario's Sceferzen Oasis Garrison at its verified initial `dd`,
 `N`, one-of-one TOE baseline: use **company-equivalent** when a rule requires
 its organizational level under §9.22. The printed stacking value `0`, full
@@ -817,7 +817,7 @@ garrison stacking, shell status and organizational level. The possible
 Autoblinda assignment and maximum-TOE interaction remain unresolved. This
 choice does not establish co-located forces, ZOC or a legal action.
 
-The [independent policy review](2026-11-17-graziani-sheferzen-size-policy-review.md)
+The independent policy review (archived: `docs/work/plans/2026-11-17-graziani-sheferzen-size-policy-review.md`)
 supports this bounded planning choice while requiring explicit lifecycle,
 consumer, replay and audience contracts before admission. Retain source
 alternatives and the proposal's synthetic tests; no runtime, map content,
@@ -834,8 +834,8 @@ overruns are assigned. Those questions remain open and block a numerical
 runtime debit. This choice is a project interpretation, not an explicit
 source-stated override.
 
-The [source comparison](2026-11-17-graziani-destruction-cost-hierarchy.md)
-and [independent review](2026-11-17-graziani-destruction-cost-hierarchy-review.md)
+The source comparison (archived: `docs/work/plans/2026-11-17-graziani-destruction-cost-hierarchy.md`)
+and independent review (archived: `docs/work/plans/2026-11-17-graziani-destruction-cost-hierarchy-review.md`)
 find that Logistics §54.14 explicitly uses a one-third-basic-CPA procedure
 matching the common chart, while §32.17 has different actors, basis, targets
 and timing. Abstract Supply Units use Supply Dump counters, however, and the
@@ -845,7 +845,7 @@ both costs for the same attempt.
 
 This selection does not settle a distinct detailed-game dump action, an
 optional target subset, dummies, cycle/sub-segment identity, CPA allocation,
-rounding, legal overruns, visibility or retry semantics. The [timing proposal](2026-11-17-graziani-destruction-timing-policy.md)
+rounding, legal overruns, visibility or retry semantics. The timing proposal (archived: `docs/work/plans/2026-11-17-graziani-destruction-timing-policy.md`)
 remains unadmitted. Implement only after those contracts, counter semantics,
 privacy, replay and the source comparison's distinguishing tests are reviewed.
 No runtime rule, readiness status or gameplay test changed here.
@@ -862,11 +862,11 @@ supply. Preserve the Cairo-only parenthesis, all-city-hex and separate-witness
 alternatives. This selection does not apply the Italian parenthesis to the
 Commonwealth's different source wording.
 
-The [source reading](2026-11-17-graziani-victory-city-hex-scope.md) and its
-[independent source review](2026-11-17-graziani-victory-city-hex-scope-review.md)
+The source reading (archived: `docs/work/plans/2026-11-17-graziani-victory-city-hex-scope.md`) and its
+independent source review (archived: `docs/work/plans/2026-11-17-graziani-victory-city-hex-scope-review.md`)
 identify both city location lists and distinguish the distance chart's
-representative hexes from victory endpoints. The [policy proposal](2026-11-17-graziani-victory-city-policy-proposal.md)
-and [independent policy review](2026-11-17-graziani-victory-city-policy-proposal-review.md)
+representative hexes from victory endpoints. The policy proposal (archived: `docs/work/plans/2026-11-17-graziani-victory-city-policy-proposal.md`)
+and independent policy review (archived: `docs/work/plans/2026-11-17-graziani-victory-city-policy-proposal-review.md`)
 support this bounded choice while preserving other source readings.
 
 This selection does not settle city membership and topology, control or
@@ -894,10 +894,10 @@ source clarification or a finding that any candidate is a legal placement.
 Retain alternatives excluding the origin or outer ring and do not assume a
 Libya-only restriction from the separate preceding scenario row.
 
-The [radius source](2026-11-17-graziani-c0716-radius-source.md) and
-[independent review](2026-11-17-graziani-c0716-radius-source-review.md)
-support the local geometry; the [planning proposal](2026-11-17-graziani-saharan-radius-policy.md)
-and [independent critique](2026-11-17-graziani-saharan-radius-policy-review.md)
+The radius source (archived: `docs/work/plans/2026-11-17-graziani-c0716-radius-source.md`) and
+independent review (archived: `docs/work/plans/2026-11-17-graziani-c0716-radius-source-review.md`)
+support the local geometry; the planning proposal (archived: `docs/work/plans/2026-11-17-graziani-saharan-radius-policy.md`)
+and independent critique (archived: `docs/work/plans/2026-11-17-graziani-saharan-radius-policy-review.md`)
 record evidence and admission gates. They use the same scanned edition.
 
 This selection does not decide terrain, political-boundary effects, stacking,
@@ -922,8 +922,8 @@ with one supply and one motorization point loses both at 5%, but the reviewed
 printed 10% branch loses neither. If this consequence is unacceptable, the
 entire result hierarchy needs a separate redesign, not a silent change to the
 printed 10% branch. Preserve combined ceiling, per-group floor, zero and
-convoy-wide minimum as alternatives. The [comparison](2026-11-17-graziani-land5-policy-compare.md)
-and [independent critique](2026-11-17-graziani-land5-policy-compare-review.md)
+convoy-wide minimum as alternatives. The comparison (archived: `docs/work/plans/2026-11-17-graziani-land5-policy-compare.md`)
+and independent critique (archived: `docs/work/plans/2026-11-17-graziani-land5-policy-compare-review.md`)
 document their tradeoffs and limits.
 
 Grouping and allocation among models, chooser authority, legal loads and
@@ -942,7 +942,7 @@ different objectives may use different cities or hexes. Bind the route to the
 same qualifying objective hex that meets the separately accepted possession
 and history conditions. This is a project interpretation, not an official
 clarification; preserve single-subject, common-city, designated-hex and other
-alternatives in the [proposal](2026-11-17-graziani-cw-city-policy-proposal.md).
+alternatives in the proposal (archived: `docs/work/plans/2026-11-17-graziani-cw-city-policy-proposal.md`).
 
 This choice is limited to hypothetical non-consuming connectivity: separate
 witnesses do not prove jointly feasible shipments or shared capacity. Initial
@@ -950,7 +950,7 @@ stock or an actual shipment is not an additional endpoint test solely because
 of this ruling. Positive and negative route proofs require the accepted map,
 control, route and snapshot contracts; an unresolved possible route remains
 unknown, while RUL-GRA-07's known-false row rule still applies. The
-[independent review](2026-11-17-graziani-cw-city-policy-proposal-review.md)
+independent review (archived: `docs/work/plans/2026-11-17-graziani-cw-city-policy-proposal-review.md`)
 identifies multi-hex witness binding, shared-resource and disclosure gates.
 
 Before admission define objective-hex quantifiers, route direction and
@@ -973,8 +973,8 @@ rail under §54.4 remains open. These are project interpretations, not explicit
 A proven witness blocks the selected western use even when other candidates
 are unknown; a known false predicate excludes its candidate, while no witness
 can be established only with complete relevant coverage. Otherwise preserve
-unknown. The [proposal](2026-11-17-graziani-destroyed-rail-policy.md) and
-[independent critique](2026-11-17-graziani-destroyed-rail-policy-review.md)
+unknown. The proposal (archived: `docs/work/plans/2026-11-17-graziani-destroyed-rail-policy.md`) and
+independent critique (archived: `docs/work/plans/2026-11-17-graziani-destroyed-rail-policy-review.md`)
 retain operational-track alternatives and distinguish physical track status
 from full action legality.
 
@@ -993,10 +993,10 @@ as an airfield or a place dot. This is a source-precedence choice for planning,
 not proof that either coordinate describes the historical facility or that the
 same facility changed location.
 
-The [source comparison](2026-11-18-graziani-amiriya-coordinate-conflict.md),
-[independent source review](2026-11-18-graziani-amiriya-coordinate-conflict-review.md),
-[policy options](2026-11-18-graziani-amiriya-coordinate-policy.md), and
-[independent policy review](2026-11-18-graziani-amiriya-coordinate-policy-review.md)
+The source comparison (archived: `docs/work/plans/2026-11-18-graziani-amiriya-coordinate-conflict.md`),
+independent source review (archived: `docs/work/plans/2026-11-18-graziani-amiriya-coordinate-conflict-review.md`),
+policy options (archived: `docs/work/plans/2026-11-18-graziani-amiriya-coordinate-policy.md`), and
+independent policy review (archived: `docs/work/plans/2026-11-18-graziani-amiriya-coordinate-policy-review.md`)
 retain an E3212 project-correction alternative and deferral. A verified applicable
 correction would require reevaluation, not silent reinterpretation.
 
@@ -1030,9 +1030,9 @@ characteristics page, the September 1979 errata, the counter sheet, or the
 scenario - names a weapon for either HQ; the adjacent Legion HQs' explicit
 `1 x 65/17 Gun` listings belong to those separate units and cannot supply the
 division HQ's model. See
-[2026-11-17-graziani-blocker-ccnn-hq.md](2026-11-17-graziani-blocker-ccnn-hq.md),
-its [independent review](2026-11-17-graziani-blocker-ccnn-hq-review.md), and
-the [implementation evidence handoff](2026-11-17-graziani-ccnn-unknown-implementation-evidence.md)
+2026-11-17-graziani-blocker-ccnn-hq.md,
+its independent review (archived: `docs/work/plans/2026-11-17-graziani-blocker-ccnn-hq-review.md`), and
+the implementation evidence handoff (archived: `docs/work/plans/2026-11-17-graziani-ccnn-unknown-implementation-evidence.md`)
 for the full source check; those checks are bounded to the 1st CCNN HQ's row,
 but the 4th CCNN HQ's row carries the identical `g`/`N` pattern, so the same
 reading applies to it without a separate source re-check.
@@ -1041,8 +1041,8 @@ reading applies to it without a separate source re-check.
 the point's presence nor its weapon established - and leave both facts
 unknown, as the source's missing weapon-specific listing would otherwise
 support. The
-[gun-capacity policy proposal](2026-11-17-graziani-ccnn-gun-capacity-policy.md)'s
-own [independent review](2026-11-17-graziani-ccnn-gun-capacity-policy-review.md)
+gun-capacity policy proposal (archived: `docs/work/plans/2026-11-17-graziani-ccnn-gun-capacity-policy.md`)'s
+own independent review (archived: `docs/work/plans/2026-11-17-graziani-ccnn-gun-capacity-policy-review.md`)
 found "insufficient basis to rank [the one-point reading] above the competing
 unresolved-assignment reading." This ruling selects the one-point reading
 anyway, as a project decision resolving a genuine, acknowledged source
@@ -1085,7 +1085,7 @@ treats the terrain-blocked-assault case as the more specific rule, pre-
 empting the general compulsory-combat retreat.
 
 **Evidence:** a source-constructed synthetic state (see
-[2026-11-17-graziani-retreat-overlap-source.md](2026-11-17-graziani-retreat-overlap-source.md))
+2026-11-17-graziani-retreat-overlap-source.md)
 proves both predicates can hold at the same time on the same unit: a
 non-motorized enemy force in salt marsh projects ZOC onto an adjacent
 motorized unit on clear terrain; that unit cannot assault (§8.44/§15.34's
@@ -1097,8 +1097,8 @@ pages. A negative control in the same research (enemy source across an
 escarpment hexside instead of marsh) shows §10.21(b) blocks that ZOC outright,
 so the overlap never arises there - the conflict is real only in the specific
 terrain-blocked-assault case, not a false alarm from an overly generic test.
-See the [four-option comparison](2026-11-17-graziani-retreat-overlap-policy.md)
-and the [decision packet](2026-11-18-rul-gra-29-combat-continuation-retreat-decision.md)
+See the four-option comparison (archived: `docs/work/plans/2026-11-17-graziani-retreat-overlap-policy.md`)
+and the decision packet (archived: `docs/work/plans/2026-11-18-rul-gra-29-combat-continuation-retreat-decision.md`)
 that raised this choice; none of the four candidates is a "more correct"
 reading of the source text, and this selection is a project decision, not a
 finding that new evidence settles it - the same posture as RUL-GRA-24's and

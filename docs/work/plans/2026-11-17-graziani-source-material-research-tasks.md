@@ -2,7 +2,7 @@
 
 **Supersedes:** the earlier same-day draft of this file. That draft didn't
 account for findings already recorded in
-[2026-11-16-graziani-source-material-research.md](2026-11-16-graziani-source-material-research.md)
+2026-11-16-graziani-source-material-research.md
 (PR #353) and re-listed work as open that's already resolved. This version
 only lists what's actually still open.
 

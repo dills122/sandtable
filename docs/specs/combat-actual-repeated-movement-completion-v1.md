@@ -89,13 +89,13 @@ opponent/origins/components/TOE/ammo/readiness/parents/settlements/future duties
 
 Measured closure:68external=ARMV66+its schema/oracle,2separate own deliveries; fixtures
 remain test-only. The fourth own fixture is registered after explicit generation; its separate
-[acquisition observation](../work/reviews/2026-10-13-rmc-closure-fixture.json) sees all74files
+acquisition observation (archived: `docs/work/reviews/2026-10-13-rmc-closure-fixture.json`) sees all74files
 (68external+2own+4test), with unknown0 and no runtime promotion. Cold/core/adversarial acquisition observed every pinned material path with no
 unknown reads. All340external missing/changed/unreadable/null/after-first-read faults plus2own
 warm drift faults reject009. Preserve unchanged ARMV66/PAC64/paid62/admission59 maps.
-[Physical receipts](../work/reviews/2026-10-13-rmc-closure-core.json) retain the acquisition inventory;
-[adversarial](../work/reviews/2026-10-13-rmc-closure-adversarial.json) and
-[fault](../work/reviews/2026-10-13-rmc-closure-dependencies.json) observations corroborate it.
+Physical receipts (archived: `docs/work/reviews/2026-10-13-rmc-closure-core.json`) retain the acquisition inventory;
+adversarial (archived: `docs/work/reviews/2026-10-13-rmc-closure-adversarial.json`) and
+fault (archived: `docs/work/reviews/2026-10-13-rmc-closure-dependencies.json`) observations corroborate it.
 
 Frozen caps are Source64MiB/Proof4MiB/Control512KiB/Event32KiB/Input1KiB/lifecycle ledger8KiB/depth40.
 Inherited Source is still independently parsed under ARMV's32MiB cap. Domination uses valid
@@ -108,7 +108,7 @@ receipts and all3own receipts, and measures every positive4move frame. Control m
 and Proof metadata21,182 fit the131,072allowance; largest event metadata6,856 fits16,384.
 Input structural maximum544 fits1,024; ledger ≤3×1,024+4=3,076. Own proof wrappers add2 to
 borrowed depth38, giving40. The closed grammar lists each own array cap.
-[Capacity receipt](../work/reviews/2026-10-13-rmc-capacity-first.json) and schema retain these accounts.
+Capacity receipt (archived: `docs/work/reviews/2026-10-13-rmc-capacity-first.json`) and schema retain these accounts.
 Measured positive4move payloads were Source1,014,043/Proof102,663/Control19,082/Event2,973/
 Input458/ledger1,334. These samples corroborate rather than replace the structural bounds.
 `closureFrozen:true` enables public proof/control/source claim publication only after full replay.

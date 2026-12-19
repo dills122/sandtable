@@ -10,9 +10,9 @@ Reaction in Core; `ZOR-TASK-007A` adds explicit bounded Reaction policies and a 
 
 **Specification:** [Exercise Harness v1](../specs/exercise-harness-v1.md)
 
-**Research:** [capability and replay](../research/exercise-capability-and-replay-spike.md),
-[evidence artifacts](../research/exercise-evidence-artifact-spike.md), and
-[reproducibility and pairing](../research/exercise-reproducibility-and-pairing-spike.md)
+**Research:** capability and replay (archived: `docs/research/exercise-capability-and-replay-spike.md`),
+evidence artifacts (archived: `docs/research/exercise-evidence-artifact-spike.md`), and
+reproducibility and pairing (archived: `docs/research/exercise-reproducibility-and-pairing-spike.md`)
 
 ## Delivery shape
 
@@ -830,11 +830,11 @@ the bounded post-review patch received a separate Ready code-quality verdict.
 
 Task 015 paired comparison is a separate implemented track and is not a dependency of Reserve
 engine work. The delivered Stage Entry engine track is documented in the
-[Operation-Stage Entry research](../research/operation-stage-entry-spike.md),
+Operation-Stage Entry research (archived: `docs/research/operation-stage-entry-spike.md`),
 [specification](../specs/operation-stage-entry-v1.md), and
-[technical design](operation-stage-entry-v1.md), followed by the
+technical design (archived: `docs/design/operation-stage-entry-v1.md`), followed by the
 [Reserve Designation specification](../specs/reserve-designation-v1.md) and
-[technical design](reserve-designation-v1.md). The checked Reserve-terminal regression profile and
+technical design (archived: `docs/design/reserve-designation-v1.md`). The checked Reserve-terminal regression profile and
 the 12-step Reserve Designation profile prove the path through canonical first-side Movement using
 the unchanged harness authority boundary. Movement Foundation Tasks 001-010 now provide the merged
 rules/content/world, public observation-derived move/completion actions, internal non-contact

@@ -85,7 +85,7 @@ Coordinator reran two original verifiers at this baseline; both remain failed:
 No source-pin edits planned. Other retained oracles remain unrun in this packet.
 Never refresh hashes simply to bypass a failed preflight.
 
-[Six-turn inventory](../../research/2026-10-18-graziani-six-turn-surface-inventory.md)
+Six-turn inventory (archived: `docs/research/2026-10-18-graziani-six-turn-surface-inventory.md`)
 is research, not MVP-GATE-01 freeze. Exact setup/content/reachable-rule counts and
 source gaps remain open; the overnight engine packet does not close them.
 

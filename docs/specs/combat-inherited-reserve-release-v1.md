@@ -3,7 +3,7 @@
 Status: `CMB-TASK-003D2c.3i` contract checkpoint, accepted by owner on 2026-09-11. The
 [combined Combat plan](../design/combat-cycle-implementation-plan.md),
 [private Release contract](combat-reserve-release-v1.md), and
-[inherited Reserve-cycle parent](combat-inherited-reserve-cycle-v1.md) remain governing authority.
+inherited Reserve-cycle parent (archived: `docs/specs/combat-inherited-reserve-cycle-v1.md`) remain governing authority.
 
 ## Objective
 

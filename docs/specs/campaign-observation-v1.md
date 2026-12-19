@@ -12,7 +12,7 @@
 [Campaign World v1](campaign-world-v1.md)
 
 **Research decision:**
-[Observation and Fog Boundary Spike](../research/observation-and-fog-boundary-spike.md)
+Observation and Fog Boundary Spike (archived: `docs/research/observation-and-fog-boundary-spike.md`)
 
 **Current contract evolution:** `MOV-TASK-005` advances Campaign Observation to contract 5 with
 policy `sandtable.observation.movement-side-safe.v1`. Contract 3 added owner Reserve status;

@@ -118,7 +118,7 @@ not tests that already exist.
 | `CMB-TASK-001` / M, 3–5 files | Produce selected-table source manifest and calendar mapping decision; resolve ordinary Contact/Engaged break-off cost precedence under Land8.15/8.24 and the applicable Contact rules. Cover all reachable coordinates/effects and record independent source cross-check; define one-game-month maturity/guard obligation boundaries or leave an explicit activation blocker. | Coordinate-domain enumeration against source, discrepancy log; month-boundary examples independently calculated. Research scripts alone cannot certify untranscribed rows. | G0; [research](../research/), [Rules](../../src/Cna.Core/Rules/) source manifest and new focused oracle fixtures. |
 | `CMB-TASK-002` / M, 3–5 files | Freeze CON-001 names/versions/capability, source-parent/class vocabulary, scenario seed types and canonical fixture format. Reuse existing facts; reject partial/extra categories and absent seed/readiness provenance. | Positive canonical bytes plus single-field negative mutations; review policy/source-to-field mapping. | 001; [Content7 contract](../specs/combat-content-v7.md), [canonical fixture](../specs/fixtures/combat-content-v7.canonical.json), [rejection vectors](../specs/fixtures/combat-content-v7.vectors.json), [oracle](../specs/verify-combat-content-v7.py). Production test fixtures follow in006. |
 
-Checkpoint A: [author check at57866a7](../reviews/combat-checkpoint-a-author-check.md) and owner
+Checkpoint A: author check at57866a7 (archived: `docs/reviews/combat-checkpoint-a-author-check.md`) and owner
 continuation permit TASK-003; no independent Ready verdict is claimed. Unresolved source/calendar facts stay
 visible. No favorable-vector or synthetic arithmetic result substitutes for full selected coverage.
 
@@ -428,7 +428,7 @@ only after all four slices and their cross-contract checks pass; this is not a l
 | Slice | Frozen output | Verification / successor |
 | --- | --- | --- |
 | `CMB-TASK-003A` | Registry inventory, Setup7 binding/initialization, initial component/CP/ammo/readiness value shapes | [Setup/initial-value packet](../specs/combat-creation-ledger-v1.md) complete:63 negative vectors, hash/provenance/stage checks; implementation remains gated |
-| `CMB-TASK-003B` | Durable World7, relationship/loss/capture/guard/escape/future-obligation values and settlement receipts | [World7/settlement packet](../specs/combat-world-settlement-v1.md) complete:6goldens/57 negatives/112 isolated cuts; [review5](../reviews/combat-progress-review-5.md) Ready with non-blocking follow-ups, status correction applied |
+| `CMB-TASK-003B` | Durable World7, relationship/loss/capture/guard/escape/future-obligation values and settlement receipts | [World7/settlement packet](../specs/combat-world-settlement-v1.md) complete:6goldens/57 negatives/112 isolated cuts; review5 (archived: `docs/reviews/combat-progress-review-5.md`) Ready with non-blocking follow-ups, status correction applied |
 | `CMB-TASK-003C` | Exact Rules10/config bundle bytes/hash, Snapshot/creation and sealed selection/round/step/commit/result command/event envelopes | Exact version/identity/hash framing, deadline/retry suffix and restart-cut matrix; after003B |
 | `CMB-TASK-003D` | Cycle/release/history and ordinary break-off movement receipts; combined CON-002–004 reconciliation | Cumulative CP/immediate DP, affected-membership endings, prefix/release/history/continuation vectors and parent003 closeout; after003C |
 
@@ -642,7 +642,7 @@ unavailable closure, another participant or move, positive vehicle/Reserve movem
 continuation, .4 composition,004/B, runtime and simulator remain open.
 
 D2c.3h execution boundary (input `f75710a`, owner-approved 2026-09-11): one new
-[spec/schema/fixture/oracle packet](../specs/combat-inherited-reserve-cycle-v1.md) plus this plan.
+spec/schema/fixture/oracle packet (archived: `docs/specs/combat-inherited-reserve-cycle-v1.md`) plus this plan.
 Consume only 2d's accepted seed1 Normal-Weather `I` histories for both owners. Owner directly
 completes idle Movement without a fabricated route or stop; System completes idle Breakdown,
 opens/closes an empty Combat selection and emits six no-attack step completions to same-slot
@@ -678,7 +678,7 @@ canonical-byte, mutation and capacity failures reject. Guarded repeat/finish com
 Reserve movement, broader profiles, .4/004/B, runtime and simulator remain open.
 
 D2c.3n execution boundary (input `e2302d2`, owner-approved 2026-09-12): one new
-[spec/schema/fixture/oracle packet](../specs/combat-inherited-reaction-closure-v1.md) plus this plan.
+spec/schema/fixture/oracle packet (archived: `docs/specs/combat-inherited-reaction-closure-v1.md`) plus this plan.
 Replay both exact3f one-opportunity trigger terminals and fork each into reacting-owner
 `player-decline`, System `scripted-unavailable`, or System `timeout`. One compatible
 `reaction-window-closed`3 event closes the sole unresolved opportunity, clears the window and
@@ -691,7 +691,7 @@ are separate successors; multiple opportunities, positive vehicle Breakdown, .4/
 simulator remain open.
 
 D2c.3o execution boundary (owner-approved 2026-09-12): one new
-[spec/schema/fixture/oracle packet](../specs/combat-inherited-reaction-active-fallback-v1.md) plus
+spec/schema/fixture/oracle packet (archived: `docs/specs/combat-inherited-reaction-active-fallback-v1.md`) plus
 this plan. Replay each exact3g post-first-move active Reaction state and fork it through System
 `scripted-unavailable` or `timeout`. One compatible `reaction-window-closed`3 event closes the
 active unresolved opportunity, clears the window, and records a reason-specific
@@ -716,7 +716,7 @@ and closure are handled by `.3q`; multiple opportunities, positive vehicle Break
 runtime, public activation and simulator remain open.
 
 D2c.3q execution boundary (owner-approved 2026-09-13): one new
-[spec/schema/fixture/oracle packet](../specs/combat-inherited-reaction-movement-completion-v1.md)
+spec/schema/fixture/oracle packet (archived: `docs/specs/combat-inherited-reaction-movement-completion-v1.md`)
 plus this plan. Replay each exact3p authority15 terminal and accept owner
 `complete-reaction-participant`, System `resolve-breakdown-stop`, then System
 `close-reaction-window-no-eligible-reactor`. Compatible completion3/resolution2/closure3 events
@@ -750,7 +750,7 @@ Historical pre-B gate: Task003 authority contracts were accepted by retained com
 Task004 then froze outward contracts and reconciled all 72 ACs. Checkpoint B is now accepted;
 the checks below remain constraints on runtime implementation.
 
-[Author planning audit](../reviews/combat-delivery-plan-author-review.md) identifies an inherited
+Author planning audit (archived: `docs/reviews/combat-delivery-plan-author-review.md`) identifies an inherited
 campaign-path handoff that this gate must make concrete. These are completion checks on the existing
 compatibility/replay requirements, not permission to broaden the certified capability:
 
@@ -771,7 +771,7 @@ compatibility/replay requirements, not permission to broaden the certified capab
   unsupported-history rejection. Fragment oracles alone do not close003; neither003 alone nor the
   handoff alone closes checkpoint B.
 
-Owner accepted the [review direction](../reviews/combat-delivery-plan-author-review.md#owner-disposition)
+Owner accepted the review direction (archived: `docs/reviews/combat-delivery-plan-author-review.md`)
 to split008 into codec/restore and inherited-path adapters, bringing first opening forward from019
 as needed for composed tests. [D2c.1](../specs/combat-inherited-successors-v1.md#bounded-implementation-ownership) now declares008A–H
 and019A with bounded scope/dependencies. Checkpoint B is now accepted; the numbered parent rows below retain their identities.
@@ -835,17 +835,17 @@ Objective: implement canonical Combat creation, snapshot and inherited-history c
 
 `019A` is the separately owned first-cycle-opening projector after `008D2`; it must precede inherited Movement replay, `008H` and the first predecessor-to-Combat integration test. B–G may need smaller PRs at the five-primary-file limit. A1c is accepted at `a8eed35` ([PR124](https://github.com/dills122/sandtable/pull/124)); A2 at `b67b4f9` ([PR125](https://github.com/dills122/sandtable/pull/125)); B1 at `22f8da6` ([PR126](https://github.com/dills122/sandtable/pull/126)); C at `a0babdb` ([PR127](https://github.com/dills122/sandtable/pull/127)); B2 at `3ded1eb` ([PR128](https://github.com/dills122/sandtable/pull/128)); D1 at `073423f` ([PR129](https://github.com/dills122/sandtable/pull/129)); D2 at `fa5e723` ([PR130](https://github.com/dills122/sandtable/pull/130));019A at `ba58c43` ([PR131](https://github.com/dills122/sandtable/pull/131)); E1 at `e641bd3` ([PR132](https://github.com/dills122/sandtable/pull/132)); E2/G1 at `e177a4b` ([PR133](https://github.com/dills122/sandtable/pull/133)); G2 at `b9cb26f` ([PR134](https://github.com/dills122/sandtable/pull/134)); F1 at `32e4e6d` ([PR135](https://github.com/dills122/sandtable/pull/135)); F2 participant lifecycle is accepted after dev review and three Ready independent rounds; publication targets main. Main inclusion through F1 is verified by complete-tree equality after squash reconciliation, not original slice commit ancestry.
 
-**B execution refinement.** [Opening preamble](../specs/combat-opening-preamble-v1.md#replay-retry-and-next-family-handoff) ends at state5 Weather entry; [Weather](../specs/combat-weather-v1.md) consumes all four accepted opening events, and [stage entry](../specs/combat-stage-entry-v1.md) reconstructs completed Weather before its four transitions. Therefore execution is **A2 → B1 → C → B2 → D**. B remains the parent ownership group for opening/stage adapters; C depends on B1, not completion of parent B. No wire contract changes. A supplied synthetic Weather state cannot substitute for C's creation-rooted runtime evidence in B2.
+**B execution refinement.** Opening preamble (archived: `docs/specs/combat-opening-preamble-v1.md`) ends at state5 Weather entry; [Weather](../specs/combat-weather-v1.md) consumes all four accepted opening events, and [stage entry](../specs/combat-stage-entry-v1.md) reconstructs completed Weather before its four transitions. Therefore execution is **A2 → B1 → C → B2 → D**. B remains the parent ownership group for opening/stage adapters; C depends on B1, not completion of parent B. No wire contract changes. A supplied synthetic Weather state cannot substitute for C's creation-rooted runtime evidence in B2.
 
 **D execution refinement.** [Reserve designation and first opening](../specs/combat-reserve-designation-v1.md) requires a single completion2 event containing atomic ordinal1 authority. Execute **B2 → D1 designation → D2 completion codec → 019A projection → E** within the five-primary-file cap. D2 derives its internal OpeningBase only from actual history and validates exact completion bytes; it does not admit a caller-supplied base or claim post-completion replay.019A applies that same event, with no additional command/event. Full terminal Reserve parity, designation retry after completion and Movement-entry handoff remain open until019A. D1 also adds bounded causal Reserve World serialization without weakening initial-only World7 readback. No wire contract or parent-task scope changes.
 
 **E/G execution refinement.** [Inherited Movement](../specs/combat-inherited-movement-v1.md) requires completed019A history and provides ordinary Move4. [Route lifecycle](../specs/combat-inherited-movement-lifecycle-v1.md) then requires owner stop2, System stop-resolved2 and owner Movement-completed3 before [Breakdown completion](../specs/combat-inherited-breakdown-completion-v1.md). Execute **019A → E1 Move4 → E2/G1 route lifecycle → G2 Breakdown completion**. The frozen successor inventory assigns stop/resolution to Breakdown, so E2/G1 has explicit shared ownership; G does not wait for an already completed E parent before supplying mandatory resolution. Parent E/G close only with their assigned event evidence. No synthetic idle flow, skipped empty-cohort resolution, changed wire contract or positive vehicle-check claim. Reaction F and full restore H remain separate gates. Each packet retains the five-primary-file cap; split further by causal event if implementation exceeds it.
 
-**F execution refinement.** [Trigger](../specs/combat-inherited-reaction-trigger-v1.md) consumes exactly the first E1 move, then commits the actual return Move4 opening one Reaction opportunity. Execute **F1 → F2**, with [direct closure F3](../specs/combat-inherited-reaction-closure-v1.md) branching from F1. [Active fallback F4](../specs/combat-inherited-reaction-active-fallback-v1.md) and [second move F5](../specs/combat-inherited-reaction-second-move-v1.md) branch from F2's first-participant-move cut; [completion F6](../specs/combat-inherited-reaction-movement-completion-v1.md) follows F5. [F2 lifecycle](../specs/combat-inherited-reaction-lifecycle-v1.md) supplies the actual participant/stop/closure sequence. G2-before-F1 is execution order, not a fabricated G2-terminal dependency. F3–F6 are required by the selected Reaction traces in [authority composition](../specs/combat-authority-composition-v1.md#selected-profile-and-trace-set); F1/F2 alone do not close F. Each child retains the five-primary-file limit; split by causal event if needed. Persisted window/opportunity identities remain distinct from later public handles. Positive vehicles and multiple opportunities remain unsupported.
+**F execution refinement.** [Trigger](../specs/combat-inherited-reaction-trigger-v1.md) consumes exactly the first E1 move, then commits the actual return Move4 opening one Reaction opportunity. Execute **F1 → F2**, with direct closure F3 (archived: `docs/specs/combat-inherited-reaction-closure-v1.md`) branching from F1. Active fallback F4 (archived: `docs/specs/combat-inherited-reaction-active-fallback-v1.md`) and [second move F5](../specs/combat-inherited-reaction-second-move-v1.md) branch from F2's first-participant-move cut; completion F6 (archived: `docs/specs/combat-inherited-reaction-movement-completion-v1.md`) follows F5. [F2 lifecycle](../specs/combat-inherited-reaction-lifecycle-v1.md) supplies the actual participant/stop/closure sequence. G2-before-F1 is execution order, not a fabricated G2-terminal dependency. F3–F6 are required by the selected Reaction traces in [authority composition](../specs/combat-authority-composition-v1.md#selected-profile-and-trace-set); F1/F2 alone do not close F. Each child retains the five-primary-file limit; split by causal event if needed. Persisted window/opportunity identities remain distinct from later public handles. Positive vehicles and multiple opportunities remain unsupported.
 
 **Initial H boundary.** Restore every retained cut of implemented B–G/019A families with fresh admission disabled. Checkpoint D explicitly covers states whose handlers exist; Tasks009–019 extend the same restore contract and cumulative 28-trace target as their authority becomes available. Requiring later Reserve/repeat authority before the initial H dependency gate would invert Task009's dependency on005–008. Keep every selected trace and its later owner visible; do not claim all28 runtime traces, parent publication closure or completed later gameplay from initial H. HOST-PUB-001 remains open independently.
 
-**H execution refinement.** [Literal inherited Snapshot12](../specs/combat-inherited-snapshot-v1.md) supplies additive H0 contract evidence before runtime routing. Preserve the existing nineteen-field root and exact creation bytes; typed Reserve/inherited-cycle arms retain actual membership, route, progress and interruption evidence. Equal trusted histories must yield equal root bytes across family interfaces. H1 covers pre-cycle routing, H2 ordinary Movement/Breakdown, H3 Reaction, and H4 the full-root codec with actual fresh-admission-disabled restore. Split a runtime child further if needed to retain bounded review scope; H5 is reserved for cumulative proof if H4 cannot contain it. Each child requires dev review and three independent rounds. Contract vectors alone do not close H, and later Tasks009–019 must extend reachable composition without discarding inherited evidence.
+**H execution refinement.** Literal inherited Snapshot12 (archived: `docs/specs/combat-inherited-snapshot-v1.md`) supplies additive H0 contract evidence before runtime routing. Preserve the existing nineteen-field root and exact creation bytes; typed Reserve/inherited-cycle arms retain actual membership, route, progress and interruption evidence. Equal trusted histories must yield equal root bytes across family interfaces. H1 covers pre-cycle routing, H2 ordinary Movement/Breakdown, H3 Reaction, and H4 the full-root codec with actual fresh-admission-disabled restore. Split a runtime child further if needed to retain bounded review scope; H5 is reserved for cumulative proof if H4 cannot contain it. Each child requires dev review and three independent rounds. Contract vectors alone do not close H, and later Tasks009–019 must extend reachable composition without discarding inherited evidence.
 
 **Gate audit.** A1c→A2 is the immediate creation-binding path; B1→C→B2→D1→D2→019A→E→F/G, then H, provide the inherited replay path. The [creation contract](../specs/combat-authority-envelope-v1.md#creation-publication-and-recovery-contract) additionally asks Task008 to prove atomic uniqueness and lost-response behavior using actual persistence, while this plan's checkpoint D describes in-process recovery and [HOST-RSH-001](../research/orleans-publication-feasibility.md) leaves durable provider choice open. A2 pins the Core seam and remaining provider evidence as `HOST-PUB-001` below; its actual-persistence obligation stays open. A1c/A2 codec parity alone cannot satisfy publication or parent restore. Do not infer durable process restart from a memory CAS test.
 
@@ -992,7 +992,7 @@ dormant authority. No second assault is claimed without a separately certified s
 World-derived apparent opponent location. Retain that codec for historical
 P01/private replay; do not publish it as the new campaign visibility rule.
 Freeze a versioned successor to `CMB-CON-005` first, following the
-[permanent fog architecture plan](../research/combat-fog-of-war-architecture-spike.md).
+permanent fog architecture plan (archived: `docs/research/combat-fog-of-war-architecture-spike.md`).
 Its contract must define Core-owned side contact transitions, audience-safe
 loss/rediscovery, public revision distinct from private authority version,
 same-cut action offers, owner opening/submission, and source-backed forced and
@@ -1083,10 +1083,10 @@ into named tests/vectors; TASK-025 records actual results. Tasks005–007 and 00
 | [CMB-SET-AC-001–012 / SET-001–008](combat-settlement-disclosure-v1.md) | 001, 003–004, 007–009, 014–016, 020–024 | Every retreat/capture/fallback/disclosure branch and future-obligation persistence; **planned**. |
 | [CYCLE-COMP-AC-001–012 / COMP-001–008](continual-cycle-reserve-composition-v1.md) | 003–004, 008, 017–024 | Identity/prefix, release, progress/continuation truth table, history, strict paired terminal evidence; **planned**. |
 
-Research checks provide arithmetic and logical evidence only: [mutable-state](../research/verify-combat-mutable-state.py),
+Research checks provide arithmetic and logical evidence only: mutable-state (archived: `docs/research/verify-combat-mutable-state.py`),
 [RNG](../research/verify-combat-rng.py) and [Reserve](../research/verify-reserve-release.py).
 They do not prove production source tables, live settlement, replay, privacy or simulator success.
-[Review3](../reviews/combat-settlement-review-3.md) is Ready for DES-004/005 only.
+Review3 (archived: `docs/reviews/combat-settlement-review-3.md`) is Ready for DES-004/005 only.
 [Review4](../reviews/combat-cycle-plan-review-4.md) assessed this plan and CYCLE-DES-001 at9f683d1:
 **Not ready**, one P2 ordinary break-off handoff gap. Author accepted the finding and assigned
 source/contract/implementation/witness evidence to TASK-001/003/018/019 above. This correction
@@ -1159,7 +1159,7 @@ At the historical003B checkpoint, owner requested independent-review rounds on t
 already locally committed; the review target is the unmerged feature branch plus the explicit new
 working-tree boundary, with unrelated main-checkout edits excluded. The initiating review flow now
 permits at most7 total passes (four prior, up to three newly authorized); **5 of7 used**.
-[Review5](../reviews/combat-progress-review-5.md) assessed all28 frozen branch/working-tree files
+Review5 (archived: `docs/reviews/combat-progress-review-5.md`) assessed all28 frozen branch/working-tree files
 and returned **Ready with non-blocking follow-ups**. Its independent fixture sweep passed19,456
 World materializations. Sole P3 finding: stale navigation/status summaries; accepted and corrected
 without changing schema, goldens or verifier logic. No further pass is warranted for this status-only
@@ -1173,7 +1173,7 @@ TASK-003C1 checkpoint, 2026-09-06 (input `8bbea59`, merged PR91):
 [oracle](../specs/verify-combat-rules-inputs-v1.py) complete. Three canonical artifacts,47 isolated
 mutations,39 raw-byte rejections,7 clock cases,14 window/budget/UTC boundaries and full360-cell/36-Morale
 source checks pass. Existing source/Content/creation/World oracles pass unchanged.
-[Independent review6](../reviews/combat-inputs-review-6.md) returned **Ready**, no actionable findings;
+Independent review6 (archived: `docs/reviews/combat-inputs-review-6.md`) returned **Ready**, no actionable findings;
 all five reviewed target hashes verified before/after. Author accepts the result; no material fix
 or additional pass warranted. Cumulative use is **6of7**. Only plan status/navigation and retained
 review evidence changed after review; contract/schema/golden/verifier bytes remain frozen.
@@ -1191,7 +1191,7 @@ goldens,38 mutations,3,996 scoped identities and896 actor materializations pass,
 framing/fork and occurrence-binding negatives. Existing rules-input/World/creation/Content/source
 oracles pass. Reviewer used explicit Homebrew Python3.14/.NET10 for checks where default PATH
 selected incompatible older runtimes; details retained in report.
-[Independent review7](../reviews/combat-sequence-review-7.md) returned **Ready**, no actionable findings.
+Independent review7 (archived: `docs/reviews/combat-sequence-review-7.md`) returned **Ready**, no actionable findings.
 All five target hashes matched before and after review. Author accepts result; no material fix or
 additional pass warranted. Cumulative use is **7of7**, exhausting current independent-review budget.
 Only plan status/navigation and review retention changed after review; four contract artifacts remain
@@ -1348,13 +1348,13 @@ and one isolated Reserve-completion2 transition. Four traces/eight replay cuts,2
 008A–H/019A provide a bounded, acyclic inherited-path owner graph, with first opening before shared
 restore composition and no registration shortcut. Full predecessor provenance, armed continuation,
 nonempty obligations, general Snapshot12 and capacity remain D2c.2–4/004/B. No runtime or simulator
-claim. NextD2c.2 must split preamble/Weather/Reserve families before edits. [Independent review10of10](../reviews/combat-progress-review-10.md) assessed progress since
+claim. NextD2c.2 must split preamble/Weather/Reserve families before edits. Independent review10of10 (archived: `docs/reviews/combat-progress-review-10.md`) assessed progress since
 review9, including D2b.2: Ready with non-blocking follow-ups. Both planning/status findings are
 accepted and corrected; parent003 stays open.
 
 
 TASK-003D2c.2a checkpoint (input `387445b`):
-[Opening preamble contract](../specs/combat-opening-preamble-v1.md),
+Opening preamble contract (archived: `docs/specs/combat-opening-preamble-v1.md`),
 [schema](../specs/combat-opening-preamble-v1.schema.json),
 [vectors](../specs/fixtures/combat-opening-preamble-v1.json) and
 [oracle](../specs/verify-combat-opening-preamble-v1.py) freeze four declared inherited successors.
@@ -1622,7 +1622,7 @@ Multiple participant moves/opportunities, alternate closure reasons, vehicle/Res
 armed continuation, .4 composition, Tasks004/021/022 and runtime/simulator remain open.
 
 TASK-003D2c.3h checkpoint, 2026-09-11 (input `f75710a`):
-[Inherited Reserve-cycle specification](../specs/combat-inherited-reserve-cycle-v1.md), inventory,
+Inherited Reserve-cycle specification (archived: `docs/specs/combat-inherited-reserve-cycle-v1.md`), inventory,
 vectors and oracle branch from 2d's real both-owner Normal-Weather `I` designation histories.
 Owner no-move Movement completion, System idle Breakdown completion, empty Combat selection and six
 System no-attack completions form the exact ten-event path to same-slot Reserve Release. Final state
@@ -1638,7 +1638,7 @@ vectors and oracle replay both 3h terminals and freeze System open, owner releas
 completion. Six events across two traces advance authority22→25, preserve cycle ordinal1 and all
 prior history, change only the own member's Reserve I→none status, and record a pending ordinal-2
 Movement exception with CPA basis/ceiling10. Eight cuts, six retries,658 mutations,24 malformed-byte
-rejections,31 boundaries, ten recovery paths and seven source pins pass. [Independent review15](../reviews/combat-inherited-reserve-release-review-15.md)
+rejections,31 boundaries, ten recovery paths and seven source pins pass. Independent review15 (archived: `docs/reviews/combat-inherited-reserve-release-review-15.md`)
 returned Ready with non-blocking follow-ups; its P3 retained-negative-coverage finding was accepted
 and corrected before commit `719ea0d`. Guarded repeat, positive Reserve movement, alternate
 conversion profiles, .4/004/B, runtime and simulator remain open. The authorized Combat review
@@ -1686,7 +1686,7 @@ Broader Reaction/vehicle and remaining `.3` families, .4/004/B, runtime and simu
 Author verification only; review15 remains exhausted.
 
 TASK-003D2c.3n checkpoint, 2026-09-12 (input `e2302d2`):
-[Inherited direct Reaction-closure specification](../specs/combat-inherited-reaction-closure-v1.md),
+Inherited direct Reaction-closure specification (archived: `docs/specs/combat-inherited-reaction-closure-v1.md`),
 inventory, six vectors and oracle replay both exact3f trigger terminals through owner decline or
 System unavailable/timeout. One compatible `reaction-window-closed`3 event advances authority13→14,
 closes the sole unresolved opportunity, clears the interrupt, restores the suspended sequence
@@ -1697,7 +1697,7 @@ fallback and second-move branches are frozen separately; multiple opportunities,
 .4/004/B, runtime and simulator remain open. Author verification only; review15 remains exhausted.
 
 TASK-003D2c.3o checkpoint, 2026-09-12:
-[Inherited active Reaction-fallback specification](../specs/combat-inherited-reaction-active-fallback-v1.md),
+Inherited active Reaction-fallback specification (archived: `docs/specs/combat-inherited-reaction-active-fallback-v1.md`),
 inventory, four vectors and oracle replay both exact3g post-first-move states through System
 unavailable/timeout closure and mandatory empty-stop resolution. Eight compatible v3/v2 events
 advance authority14→16, record reason-specific `reactor-stop-closed`, remove the window, and resume
@@ -1719,7 +1719,7 @@ vehicle profiles, .4/004/B, runtime, public activation and simulator remain open
 only; independent-review sequence remains exhausted.
 
 TASK-003D2c.3q checkpoint, 2026-09-13:
-[Inherited Reaction movement-completion specification](../specs/combat-inherited-reaction-movement-completion-v1.md),
+Inherited Reaction movement-completion specification (archived: `docs/specs/combat-inherited-reaction-movement-completion-v1.md`),
 ordered inventory, two retained vectors and executable oracle replay both exact3p authority15
 terminals through owner completion, mandatory empty-stop resolution and System no-eligible closure.
 Six compatible v3/v2/v3 events advance authority15→18 while retaining supply/CP4 World, exact
@@ -1742,7 +1742,7 @@ Tasks018–019, public activation and HOST-PUB-001 remain open.
 
 
 Task018 planning checkpoint, 2026-09-23 (merged PR141 `54029a5`): user approved dependency
-reconciliation and smallest Movement slice. [Delivery plan](combat-cycle-movement-delivery-plan.md)
+reconciliation and smallest Movement slice. Delivery plan (archived: `docs/design/combat-cycle-movement-delivery-plan.md`)
 separates018A relation-aware assessment,018B atomic trusted-boundary Movement,019 continuation and
 repeat authority, then actual018 repeat-dependent Movement and remaining017 lineage. Coarse parent
 arrows do not require full later-history closure before implementing their own prerequisites.
@@ -1908,13 +1908,13 @@ build/format, and fresh-context independent code-and-plan review (maximum three 
 No Breakdown execution, Runner/Orleans behavior, Snapshot routing or public activation.
 Parents017–019 remain open; settled source/progress and later-II/consumed lineage remain subsequent.
 Evidence and reviewer report will be retained in
-[Task018D handoff](../work/handoffs/2026-10-04-combat-movement-completion.md).
+Task018D handoff (archived: `docs/work/handoffs/2026-10-04-combat-movement-completion.md`).
 
 Task018D locally accepted:18 focused,2,475 full and81 Boundary cases passed with zero failures/skips;
 build zero warnings/errors, whole-solution format and four unchanged frozen oracles passed.
 Fresh independent review1 of3 returned Ready with no actionable findings; final gate conditions
-fulfilled with executable hashes unchanged. [Handoff](../work/handoffs/2026-10-04-combat-movement-completion.md)
-and [review](../work/reviews/2026-10-04-combat-movement-completion-review.md) retain exact evidence.
+fulfilled with executable hashes unchanged. Handoff (archived: `docs/work/handoffs/2026-10-04-combat-movement-completion.md`)
+and review (archived: `docs/work/reviews/2026-10-04-combat-movement-completion-review.md`) retain exact evidence.
 Parent017–019 remains open.
 
 
@@ -1922,8 +1922,8 @@ Parent017–019 remains open.
 
 Dispatched on2026-10-04 after merged018D/3m and planning PR147, base
 `ec0db5319d9598313372ab239253ac1bde351594`. Coordinator grants this slice canonical-plan ownership.
-The [019D0 packet](combat-cycle-post-movement-dispatch.md#frozen-next-dispatch-cmb-019d0-result2-settled-continuation-contract-bridge)
-is implemented by the [contract](../specs/combat-settled-continuation-v1.md), ordered schema,
+The 019D0 packet (archived: `docs/design/combat-cycle-post-movement-dispatch.md`)
+is implemented by the contract (archived: `docs/specs/combat-settled-continuation-v1.md`), ordered schema,
 retained fixture and Python oracle, plus this plan: exactly five primary files, no C# or old fixture edits.
 Administrative review/handoff evidence is separate.
 
@@ -1936,7 +1936,7 @@ Historical Result1 settled-control bytes remain frozen and cannot substitute nat
 The proof grants no repeat authority, spend, release exception, catalogue advance or public activation.
 
 Semantic RED/GREEN, final gates and fresh independent review are recorded in the
-[019D0 handoff](../work/handoffs/2026-10-04-settled-continuation-contract.md).
+019D0 handoff (archived: `docs/work/handoffs/2026-10-04-settled-continuation-contract.md`).
 Status: executable contract locally verified; fresh independent review1 of3 Ready with no findings.
 Full2,475/Boundary81 and seven direct oracles pass. Draft publication metadata is retained in the
 handoff. No .NET consumer
@@ -1982,17 +1982,17 @@ files remain byte-identical to base. Full unchanged `just check` passes restore,
 (0warnings/errors),Boundary81/81 and2496solution tests (0failed/skipped,7m33.826s).
 First complete gate had one existing Runner aggregation failure; isolated and unchanged full
 reruns passed, with no confirmed root cause. Evidence and independent review are retained in
-[handoff](../work/handoffs/2026-10-04-native-settled-continuation.md). Parents017–019 remain open.
+handoff (archived: `docs/work/handoffs/2026-10-04-native-settled-continuation.md`). Parents017–019 remain open.
 
 ### Task019D2 — settled-control executable contract
 
 Manifest frozen2026-10-04, exact baseline d919749b9969fd3c86e6a6ba72243d992d3cda5a (PR150 OPEN at dispatch). Five primary paths: new settled-control spec/schema/fixture/oracle and this plan. Complete019D0 packet+proof admission, receipt/hash progress, explicit supported witnesses, owner and forced repeat/finish, deadlines/fallback/retries/restart, pure preservation and new identity domains are required. No historical Result1 identity reuse. No-progress truth-table rows remain independent policy probes; pinned descriptor empty-witness outcomes are supported synthetic probes.
 
-[Contract](../specs/combat-settled-control-v1.md#frozen-manifest-and-acceptance) contains exact acceptance and next five-path native manifest. Semantic RED/GREEN precedes byte freeze; seven unchanged oracles and `just check`, fresh independent review up to3 instances precede draft publication. Any sixth primary/new gameplay/incompatible revision returns a bounded gate. Parents017–019, actual positive entry/ordinary repeated Movement/later-II/consumed and public activation remain open. Sole canonical-plan ownership belongs to019D2 until handoff.
+Contract (archived: `docs/specs/combat-settled-control-v1.md`) contains exact acceptance and next five-path native manifest. Semantic RED/GREEN precedes byte freeze; seven unchanged oracles and `just check`, fresh independent review up to3 instances precede draft publication. Any sixth primary/new gameplay/incompatible revision returns a bounded gate. Parents017–019, actual positive entry/ordinary repeated Movement/later-II/consumed and public activation remain open. Sole canonical-plan ownership belongs to019D2 until handoff.
 
 ### Task019D2 executed evidence
 
-Semantic RED1 preceded implementation;10semantic groups then80frozen control traces/readback pass.32admitted contexts,64owner outcomes,4forced synthetic descriptors,236cuts/464retries,3676replay forgeries,341source attacks,valid re-signed lineage rejection and93capacity/canonical cases preserve literal policy/authority/resources. Seven unchanged oracles pass;140prior frozen JSON/oracle files remain byte-identical. Repository `just check` passes0warnings/errors,Boundary81/81 and2496solution tests0failed/skipped. Fresh GPT-6.1medium review1of3 is Ready with no actionable findings; independent new oracle and9supplementary malformed probes pass. Exact evidence/limits and proposed next native manifest live in [019D2 handoff](../work/handoffs/2026-10-04-settled-control-contract.md). No native settled-control/public capability or parent closure is claimed.
+Semantic RED1 preceded implementation;10semantic groups then80frozen control traces/readback pass.32admitted contexts,64owner outcomes,4forced synthetic descriptors,236cuts/464retries,3676replay forgeries,341source attacks,valid re-signed lineage rejection and93capacity/canonical cases preserve literal policy/authority/resources. Seven unchanged oracles pass;140prior frozen JSON/oracle files remain byte-identical. Repository `just check` passes0warnings/errors,Boundary81/81 and2496solution tests0failed/skipped. Fresh GPT-6.1medium review1of3 is Ready with no actionable findings; independent new oracle and9supplementary malformed probes pass. Exact evidence/limits and proposed next native manifest live in 019D2 handoff (archived: `docs/work/handoffs/2026-10-04-settled-control-contract.md`). No native settled-control/public capability or parent closure is claimed.
 
 Task019D2 published [stacked draft PR151](https://github.com/dills122/sandtable/pull/151) after independent Ready review; dependency PR150 verified OPEN at d919749, so target is codex/native-settled-continuation. Implementation8b9eff4; publication metadata followup changes no reviewed executable bytes. No merge or parent/native/public closure.
 
@@ -2029,7 +2029,7 @@ files are byte-identical. Earlier full gates passed2504then2512tests/Boundary81;
 final exact-byte `just check` passed2512solution tests/Boundary81,0fail/skips and
 0build warnings/errors. Fresh GPT-6.1medium independent review set1/pass1 (total1of9,
 max3per set) is Ready with no findings. Draft publication/final-head CI remain pending. No parent/public/actual-history closure. See the
-[N1 handoff](../work/handoffs/2026-10-05-native-settled-control.md).
+N1 handoff (archived: `docs/work/handoffs/2026-10-05-native-settled-control.md`).
 
 
 ### Task019E0 — actual positive-entry executable contract
@@ -2060,7 +2060,7 @@ review must dispose baseline gate failure before acceptance/dependent native wor
 Serialized binlogged just-check-equivalent restore/format/build passes0warnings/errors,
 Boundary81/81 and2512solution tests0fail/skips.204old spec files byte-identical.
 Fresh review/publication/final-head CI pending; native/public/C3a/Result2 and parents017–019
-remain open. See [019E0 handoff](../work/handoffs/2026-10-05-positive-entry-contract.md).
+remain open. See 019E0 handoff (archived: `docs/work/handoffs/2026-10-05-positive-entry-contract.md`).
 
 Task019E0 review reconciliation: same fresh N2set1/pass1,total1of9 returns **Ready with
 non-blocking follow-up** for unchanged5ba58040. No implementation findings. Coordinator
@@ -2069,7 +2069,7 @@ original oracle remains FAILED. Reviewer separately passes eight retained semant
 traces; these do not convert original command to pass. Separate reviewed pin maintenance
 is coordinator-tracked follow-up. Reviewed contract artifacts unchanged; acceptance-gate
 disposition is complete. Publication/final-head CI/merge remain pending before native work.
-[Full report and reconciliation](../work/reviews/2026-10-05-positive-entry-review.md).
+Full report and reconciliation (archived: `docs/work/reviews/2026-10-05-positive-entry-review.md`).
 
 
 ### Task019E1 — native actual positive-entry adapter
@@ -2095,7 +2095,7 @@ retries include Movement retry after13; full source/event/re-signed/input/proof/
 size/ownership matrix passes. Actual binlogged `just check` passes2530solution tests and Boundary81,
 0fail/skips, clean restore/format/build with0warnings/errors. All208 specs and686 existing source/test
 paths remain byte-identical to84f1fac. Final oracle/review reconciliation belongs in
-[019E1 handoff](../work/handoffs/2026-10-05-native-positive-entry.md). Fresh review/final-head CI/merge
+019E1 handoff (archived: `docs/work/handoffs/2026-10-05-native-positive-entry.md`). Fresh review/final-head CI/merge
 remain pending; no parent/public/selection/result closure.
 
 
@@ -2137,7 +2137,7 @@ Actual entry reaches a candidate before selection only. C3a/Result2 request, see
 receipt and position provenance require a separate contract-first gate; synthetic Result2
 contexts are not promoted and all32 are not claimed reachable. Parents017–019 remain open.
 Original Breakdown pin oracle remains FAILED; separate reviewed pin maintenance is
-coordinator-owned. [Final session handoff](../work/handoffs/2026-10-05-overnight-session.md)
+coordinator-owned. Final session handoff (archived: `docs/work/handoffs/2026-10-05-overnight-session.md`)
 records the integrated evidence and safe next actions.
 
 ### Task019F0 — actual-selection executable contract (session2 S3)
@@ -2318,7 +2318,7 @@ manifest. Runtime activation, frozen contract changes, synthetic-history relabel
 separate predecessor pin repair are outside this research slice. Independent review must pass
 before advancing to contract implementation.
 
-The [actual round-entry feasibility report](../research/combat-actual-round-entry-feasibility.md)
+The actual round-entry feasibility report (archived: `docs/research/combat-actual-round-entry-feasibility.md`)
 proposes a separate private Prepared boundary: actual selection20, assignment opening21,
 two seals22/23, Force Assignment completion24 and certified empty Anti-Armor completion25
 at Close Assault. No cost commitment or result draw is admitted. Its contract/native manifests
@@ -2326,8 +2326,8 @@ and cancellation, clock, conservation and provenance gates await fresh independe
 
 REL-AUD-02A fresh independent review instance1of9 returned **Ready** with no actionable
 findings. Coordinator accepts the research recommendation; see the
-[review record](../work/reviews/2026-10-09-actual-round-entry-review-1.md) and
-[handoff](../work/handoffs/2026-10-09-actual-round-entry-research.md).
+review record (archived: `docs/work/reviews/2026-10-09-actual-round-entry-review-1.md`) and
+handoff (archived: `docs/work/handoffs/2026-10-09-actual-round-entry-research.md`).
 This closes research only. REL-AUD-02B is the next executable-contract milestone; proposed
 bytes, added dependency closure and native behavior remain unimplemented and require their
 own TDD evidence and fresh review before advancement.
@@ -2388,7 +2388,7 @@ remains passing; this normal run adds54 RoundEffect checks. Four original predec
 remain separately recorded without new redundant sweeps. Draft PR167 is stacked on researchPR166.
 Correction is author REVIEW_READY for fresh review instance2of9/set1pass2; review count is1of9,
 research recoveries0of2, no heavy pivot or reset. No native work or merge. See the dated
-[review reconciliation](../work/reviews/2026-10-10-actual-round-entry-contract-review-1-response.md).
+review reconciliation (archived: `docs/work/reviews/2026-10-10-actual-round-entry-contract-review-1-response.md`).
 
 
 ### Task019F3 — private native actual round entry (REL-AUD-02C / DAY-A)
@@ -2398,8 +2398,8 @@ Current disposition (October10 Toronto closeout): **MERGED bounded private entry
 `94cf23883978f7fd9726f4bdd4f63677c6af6a9f`, reviewed head
 `0fac88f625dad8d25a6e5d62e619db683be1871a`. Fresh implementation review2/9 Ready,
 round1 pass2, recovery0/2; exact-head Release CI38094052388 passed2770/2770.
-The [retained final review](../work/reviews/2026-10-10-native-actual-round-entry-final-review.md)
-and [session handoff](../work/handoffs/2026-10-10-combat-loop-day.md) supersede the draft
+The retained final review (archived: `docs/work/reviews/2026-10-10-native-actual-round-entry-final-review.md`)
+and session handoff (archived: `docs/work/handoffs/2026-10-10-combat-loop-day.md`) supersede the draft
 readiness statements below. Historical failures/timings remain retained evidence.
 Public activation and parent017–019 completion remain open.
 
@@ -2478,7 +2478,7 @@ and derives separately labelled pure arithmetic evidence. A later paid actual-as
 is the intended consumer; it must separately certify complete actual result/settlement before
 debit. No paid/native/public capability or new event/RNG/cost/settlement is admitted.
 
-The [contract](../specs/combat-actual-assault-v1.md) and ordered inventory freeze closed proof
+The contract (archived: `docs/specs/combat-actual-assault-v1.md`) and ordered inventory freeze closed proof
 grammar, exact byte identities,59 runtime physical dependencies plus one test-only ARE
 fixture, and a streamed16616-record catalogue. All57 ARE pins stay unchanged. Pure1296
 Morale/6480 assault/8840 capture-refusal combinations are arithmetic evidence, not actual
@@ -2524,8 +2524,8 @@ no-cost admission and arithmetic checkpoint** in
 `80f633f11271e8a0d4470459fee41bac7a014e61`, reviewed head
 `d4ce0c1695579f21cb81a2bc7ef7a5a83c73ab72`. Fresh implementation review3/9 Ready,
 round1 pass3, recovery0/2; no recovery spike required. The
-[verbatim final review](../work/reviews/2026-10-10-actual-assault-final-review-3.md) and
-[immutable CI receipt](../work/reviews/2026-10-10-actual-assault-ci-38105360059.json)
+verbatim final review (archived: `docs/work/reviews/2026-10-10-actual-assault-final-review-3.md`) and
+immutable CI receipt (archived: `docs/work/reviews/2026-10-10-actual-assault-ci-38105360059.json`)
 retain separate evidence. Run38105360059 completed all13 checks SUCCESS, 2770/2770 Release
 rows with zero failures/skips/errors. Receipt `fresh_review_pending: true` records creation
 before the later Ready disposition; it is intentionally unchanged. Corrected normal379.819s,
@@ -2561,8 +2561,8 @@ Final disposition, 2026-10-11: **MERGED private executable reference** in
 `f7030d220a4a8881d4c43b52de7e683dc07711c2`, reviewed head
 `a1b4462ae48c7349176927c5166762672e4ce6a9`, base
 `a7c9fcbd44568c88dc5f61a7a10a35c2328dc2e0`. The
-[contract](../specs/combat-actual-paid-assault-v1.md) and
-[author plan](../work/plans/2026-10-11-actual-paid-assault-contract.md) govern PA01–PA10.
+contract (archived: `docs/specs/combat-actual-paid-assault-v1.md`) and
+author plan (archived: `docs/work/plans/2026-10-11-actual-paid-assault-contract.md`) govern PA01–PA10.
 This supersedes the preceding next-contract/pending statements for this slice only.
 
 The separate successor authenticates complete actual prepared lineage, independent selection,
@@ -2575,12 +2575,12 @@ Four genuine ordinary histories (both owners and seal orders) retain nine-cut re
 Isolated 16616 support facts and 9728 settlement cases per owner are mechanical coverage,
 not alternative actual campaign histories. Actual RNG authority remains seed1/cursor2.
 
-Fresh [implementation review](../work/reviews/2026-10-11-paid-assault-independent-implementation-review-1.md)
+Fresh implementation review (archived: `docs/work/reviews/2026-10-11-paid-assault-independent-implementation-review-1.md`)
 returned Ready with no actionable findings: instance1/9, round1 pass1, recovery0/2.
 Local author full normal passed exit0 in267.82s under900s; the fresh reviewer reproduced focused
-checks. [Normal receipt](../work/reviews/2026-10-11-paid-assault-normal-gate.json) and its log
+checks. Normal receipt (archived: `docs/work/reviews/2026-10-11-paid-assault-normal-gate.json`) and its log
 retain this Python evidence. The GitHub CI workflow does not run the new Python oracle.
-Separate exact-head [CI receipt](../work/reviews/2026-10-11-paid-assault-ci-38162075200.json)
+Separate exact-head CI receipt (archived: `docs/work/reviews/2026-10-11-paid-assault-ci-38162075200.json`)
 records run38162075200, attempt1, all13 checks SUCCESS and2770/2770 Release rows:
 Core A71, Core B2220, Exercise469, Contracts10, zero failures/skips/errors; SDK10.0.401.
 Tested merge270fd6b4785488104df859633892f771ed69d9ad has the recorded base/head parents.
@@ -2603,8 +2603,8 @@ merge `4a6cc395acc6c2e3795cf1b01edca9c75b436816`; reviewed head
 `ec0c6d813eea23866bba73ad882d801d4af41348`, correction freeze
 `31f445c988d404d07b07041874d04beeda69303b`, on `codex/native-paid-assault-consumer` from
 `6334a7c87446ef5c7694ac325f7650819d891413`. The
-[author plan](../work/plans/2026-10-11-native-paid-assault-consumer.md) owns NP01–NP10;
-the unchanged [paid contract](../specs/combat-actual-paid-assault-v1.md) governs wire behavior.
+author plan (archived: `docs/work/plans/2026-10-11-native-paid-assault-consumer.md`) owns NP01–NP10;
+the unchanged paid contract (archived: `docs/specs/combat-actual-paid-assault-v1.md`) governs wire behavior.
 Fresh review1/9 returned Not ready with one accepted independent-ledger diagnostic P2;
 review2/9 returned Ready after correction, round1pass2/recovery0/2. Exact-head CI38174571457
 passed2803/2803 Release rows,71/2253/469/10,SDK10.0.401; all2770 baseline rows +33new native
@@ -2645,9 +2645,9 @@ aggregation/CoreB139 remain unwaived and are not claimed fixed by native paid-as
 ### PAC01 — actual post-assault continuation executable contract
 
 Brain accepted one additive private successor on2026-10-11, baseline4a6cc395acc6c2e3795cf1b01edca9c75b436816.
-[Contract](../specs/combat-actual-post-assault-continuation-v1.md),
-[author plan](../work/plans/2026-10-11-actual-post-assault-continuation-contract.md) and
-[research](../research/2026-10-11-actual-post-assault-continuation-recon.md) govern the four accepted
+Contract (archived: `docs/specs/combat-actual-post-assault-continuation-v1.md`),
+author plan (archived: `docs/work/plans/2026-10-11-actual-post-assault-continuation-contract.md`) and
+research (archived: `docs/research/2026-10-11-actual-post-assault-continuation-recon.md`) govern the four accepted
 suffix events. Full actual paid replay and four independent ledgers derive original actual iml
 Movement proof, complete entry members/history updated to paid spentCP, and actual paid commitment
 receipt/hash progress. Same-cycle empty Release publishes34/35; System control opening36 and owner
@@ -2680,7 +2680,7 @@ Candidate implementation, October12 Toronto, baseline44cf98656350b29e2f1074f2a9a
 branchcodex/native-post-assault-continuation. PAC01 merged inPR178 at44cf986 after fresh review1/9
 Ready/Accept and exact-head CI38189033953 passed all2803 existing Release rows. Its full Python
 normal431.075s is separate from CI, which does not execute the reference oracle.
-[Native author plan](../work/plans/2026-10-12-native-post-assault-continuation.md) owns NC01–NC08.
+Native author plan (archived: `docs/work/plans/2026-10-12-native-post-assault-continuation.md`) owns NC01–NC08.
 
 The additive native engine/codec require authentic CampaignCombatCreationContext plus independent
 selection, round, paid and continuation ledgers. Full native paid replay supplies actual ancestry;
@@ -2717,8 +2717,8 @@ CoreB139 remain unwaived. No synthetic mechanical probe becomes an actual source
 ### CS04 — private actual repeated ordinary Movement reference
 
 [Contract](../specs/combat-actual-repeated-movement-v1.md),
-[author plan](../work/plans/2026-10-12-actual-repeated-movement-contract.md), and
-[accepted research](../research/2026-10-12-actual-repeated-movement-recon.md) define RM01–RM07.
+author plan (archived: `docs/work/plans/2026-10-12-actual-repeated-movement-contract.md`), and
+accepted research (archived: `docs/research/2026-10-12-actual-repeated-movement-recon.md`) define RM01–RM07.
 Baseline6ed3846387fd787692971c9926a76663bf9368da is merged native CS01/PR179; its independent
 Ready review and exact-head CI2843/2843 are retained on the native continuation handoff branch.
 
@@ -2761,7 +2761,7 @@ new milestone review0/9 recovery0/2, max3passes/round. Session deadline is uncha
 ### NRM01 — private native actual repeated Movement
 
 New October13 delivery, baseline1ef2d038125eb03ed39b6e08aeea5e3ada75983c,
-branchcodex/native-actual-repeated-movement. [Dated native plan](../work/plans/2026-10-13-native-actual-repeated-movement.md)
+branchcodex/native-actual-repeated-movement. Dated native plan (archived: `docs/work/plans/2026-10-13-native-actual-repeated-movement.md`)
 implements NM01–NM08 against unchanged frozen CS04 spec/schema/oracle/fixture. The prior
 session's native continuation PR179 and reference PR180 are merged; prior deadline does not apply.
 
@@ -2807,7 +2807,7 @@ aggregation/CoreB139 remain unwaived. No new product scope follows automatically
 ### C02 — authentic actual repeated Movement completion reference
 
 Accepted October13 research at baselinec43b9caec452c152a086412c779bb6495ef1a0ad; branch
-`codex/actual-repeated-movement-completion`. The [accepted plan](../work/plans/2026-10-13-actual-repeated-movement-completion.md)
+`codex/actual-repeated-movement-completion`. The accepted plan (archived: `docs/work/plans/2026-10-13-actual-repeated-movement-completion.md`)
 tracks MC01–MC07. Five primary paths are the new spec/schema/oracle/fixture and this canonical plan;
 README/tech-design/roadmap/delivery-plan and dated evidence accompany. Frozen predecessors and
 native code remain unchanged.
@@ -2842,7 +2842,7 @@ CoreB139 are unwaived. Brain owns fresh review, exact-reviewed-head CI reconcili
 C02 author finalnormal PASS824.354s/1200, exit0/no timeout:20traces/52events/72owncuts/100prior
 retries, all4root recovery/owned readbacks and retained literal equality. Oracle/schema/fixture
 pre/post hashes identical. All342faults/capacity/grammar/clock/context/rejections passed.
-[Exact receipt](../work/reviews/2026-10-13-rmc-final-normal.json) retains command/identities/logSHA;
+Exact receipt (archived: `docs/work/reviews/2026-10-13-rmc-final-normal.json`) retains command/identities/logSHA;
 author five-axis self-review completed, separate neutral/rationale prepared. Independent review,
 exact-reviewed-head CI and merge remain Brain-owned; review0/9 at handoff. No local.NET suite
 or native completion consumer was added.
@@ -2871,7 +2871,7 @@ sufficient remaining time; session deadlines unchanged.
 
 Merged basea2a21cdfa8511f55efdde56eb11d9bad09537c4a (PR182), branch
 codex/native-actual-repeated-movement-completion. Actualstart01:56:40UTC left156minutes, satisfying
-conditionalgate. [Accepted plan](../work/plans/2026-10-13-native-actual-repeated-movement-completion.md)
+conditionalgate. Accepted plan (archived: `docs/work/plans/2026-10-13-native-actual-repeated-movement-completion.md`)
 NC01–NC07. Additiveconsumer/result+codec,2focusedtestclasses,fixtureprojectcopylink andcanonicalplan;
 README/design/naming/roadmap/delivery/index anddatedevidence accompany. Allfrozenpredecessor files
 and oldnative/runtime/CI partition remain unchanged.
@@ -2909,8 +2909,8 @@ CI2943coverage/merge remain Brain-owned separate gates. Onlymetadata edits follo
 ### B02 — authentic actual ordinal2 Breakdown completion reference
 
 User-approved six-hour extension; Brain GO after B00 PR184 merged4191d5e. Accepted
-[research](../research/2026-10-14-actual-breakdown-completion-research.md) and
-[plan](../work/plans/2026-10-14-actual-breakdown-completion.md) govern additive private reference.
+research (archived: `docs/research/2026-10-14-actual-breakdown-completion-research.md`) and
+plan (archived: `docs/work/plans/2026-10-14-actual-breakdown-completion.md`) govern additive private reference.
 [Specification](../specs/combat-actual-repeated-breakdown-completion-v1.md), schema/oracle/literals
 admit full terminal RMC Source and six independent ancestor ledgers before seventh Breakdown ledger.
 All20owner/seal/ordinary0..4move histories require one trustedSystem complete-breakdown-segment;
@@ -2944,7 +2944,7 @@ Authorcheck complete; Brainfreshreview/exactheadhostedCI/merge remain separate g
 ### B03 — private native actual ordinal2 Breakdown completion
 
 Brain GO after reviewedmergedB02 PR185/b2acab891dc894988a42bb4e59d534c79dbc6c01 with237minutes remaining.
-[Accepted native plan](../work/plans/2026-10-14-native-actual-breakdown-completion.md) owns consumer,
+Accepted native plan (archived: `docs/work/plans/2026-10-14-native-actual-breakdown-completion.md`) owns consumer,
 codec/twofocusedclasses/explicitfixturecopy only, plus accepted bounded related CI policy amendment.
 Full nativeRMC/trustedcreationcontext/six independent ledgers precede seventhSystem input and owned
 Source/Control/Proof claims. One complete-breakdown-segment enters canonical adjacent Combat Position
@@ -2965,7 +2965,7 @@ allocation at606–622ms/warm1.916–1.936MBsupportedsource. This is not live/pe
 All reference/predecessor bytes/pins/limits/literals remain frozen. Final XML/log/fingerprints and
 small B02report/disposition/actual2943CIreceipt/mainchecks plusB00mainchecks retained underdatednbc.
 
-Brainaccepted [bounded capacity proposal](../research/2026-10-14-native-breakdown-ci-capacity.md)
+Brainaccepted bounded capacity proposal (archived: `docs/research/2026-10-14-native-breakdown-ci-capacity.md`)
 before policychange:four-worker measuredclass model reproducesparentB within-0.0344%; moving newfull
 NBCclasses to existing C has better modeled margin than B (currentorder projections18min versus
 otherorder20m16). Cfourcollection estimate7m20/sensitivity2x13m06 is not hosted/peak-memory proof.
@@ -3076,7 +3076,7 @@ This precludes any full source-legal Combat claim.
 
 The provisional private reference, canonical private ID, all-row replay and bounded result,
 geometry, source-condition and denial-only privacy diagnostics are merged. The
-[AC-006 typed boundary](../specs/combat-p01-surrender-rba-boundary-v0.md) now separates a
+AC-006 typed boundary (archived: `docs/specs/combat-p01-surrender-rba-boundary-v0.md`) now separates a
 pre-assault no-trigger fact, automatic-surrender trigger and mutually exclusive RBA receipt
 shapes. The narrow private successor replays explicit defender RBA decline or fail-closed
 cancellation on authenticated zero-assault states, but actual ordinal-two automatic full-TOE/custody

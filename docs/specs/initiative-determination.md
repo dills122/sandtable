@@ -6,7 +6,7 @@
 
 **Rules target:** `cna-1979.1`
 
-**Research:** [Initiative Determination spike](../research/initiative-determination-spike.md)
+**Research:** Initiative Determination spike (archived: `docs/research/initiative-determination-spike.md`)
 
 ## Objective
 

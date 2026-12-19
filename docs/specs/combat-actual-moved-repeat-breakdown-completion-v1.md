@@ -3,7 +3,7 @@
 **Status:** frozen private reference, merged in PR #211 after exact-head replay, audits,
 independent review and hosted CI. Its additive private native consumer is proposed in draft PR #216;
 native current-head CI and acceptance remain open. Public and Runner activation are not claimed.
-[R03 delivery packet](../work/plans/2026-10-16-actual-moved-repeat-breakdown.md) owns gates.
+R03 delivery packet (archived: `docs/work/plans/2026-10-16-actual-moved-repeat-breakdown.md`) owns gates.
 
 ## Authenticated predecessor
 

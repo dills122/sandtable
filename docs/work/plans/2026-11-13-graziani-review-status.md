@@ -1,19 +1,19 @@
 # Graziani source-review packet status
 
 **November 17 independent follow-up:** all 17 packets now have attributed
-second entries when passed explicit `--reading` overrides. The [retained
-aggregate output](graziani-independent-review-status.json) exits 1 because
+second entries when passed explicit `--reading` overrides. The retained
+aggregate output (archived: `docs/work/plans/graziani-independent-review-status.json`) exits 1 because
 raw locator and field differences remain, including one patrol unknown whose
-later independent addendum check is recorded separately. The [disposition](2026-11-17-graziani-independent-reviews.md)
+later independent addendum check is recorded separately. The disposition (archived: `docs/work/plans/2026-11-17-graziani-independent-reviews.md`)
 distinguishes source-significant omissions from formatting and does not claim
 all rulings, source coverage or rights are resolved. Default status-tool inputs
 still select blank templates for packets without `reading-b.json`.
 
-**November 16 follow-up:** [supply](graziani-supply-review/reading-b.json) and
-[trucks](graziani-truck-review/reading-b.json) now have attributed source
+**November 16 follow-up:** supply (archived: `docs/work/plans/graziani-supply-review/reading-b.json`) and
+trucks (archived: `docs/work/plans/graziani-truck-review/reading-b.json`) now have attributed source
 rechecks. All 146 recorded fields match; 47 raw locator differences remain.
 The reader had prior planning context, so blind independent review remains open.
-See the [disposition and comparator overrides](2026-11-16-graziani-seam-supply-review.md#supply-and-truck-row-comparisons).
+See the disposition and comparator overrides (archived: `docs/work/plans/2026-11-16-graziani-seam-supply-review.md`).
 The status tool still selects blank templates by default unless explicitly given
 these readings; the counts below describe the November 13 snapshot.
 
@@ -30,7 +30,7 @@ packets have only a blank second-reading template; their counts are not a measur
 of complete scenario coverage or a number of unsupported mechanics. The earlier
 11-row Matruh/NZ/formation pilot has a fresh-context agent reading. Its raw
 comparator still reports 11 differently worded locators; their manual
-[disposition](graziani-source-review/review-disposition.md) is separate, and the
+disposition (archived: `docs/work/plans/graziani-source-review/review-disposition.md`) is separate, and the
 status tool deliberately does not convert it to an automatic pass.
 
 ## Review order
@@ -40,12 +40,12 @@ entry. Counts are grouped records and fields, not distinct source rules.
 
 | Order | Packets | Rows / fields | Why this order |
 | --- | --- | ---: | --- |
-| Existing pilot | [Matruh, NZ and formation pilot](graziani-source-review/README.md) | 11 / 34 | Attributed independent-agent entry exists; review its retained locator disposition and unresolved rulings. |
-| 1 | [Supply](graziani-supply-review/README.md), [trucks](graziani-truck-review/README.md) | 47 / 146 | Initial quantities and allocations are prerequisites for setup admission. |
-| 2 | [Arrival groups and members](graziani-arrival-review/README.md), [Axis members and relationships](graziani-axis-formation-review/README.md), [French Motor Marine company](graziani-marine-review/README.md) | 72 / 282 | Reconcile timing, unit identities and formation relationships before admitting arrivals or setup. |
-| 3 | [Repair/arrival rules](graziani-rules-review/README.md), [victory](graziani-victory-review/README.md), [ports](graziani-port-review/README.md), [fortifications](graziani-fortification-review/README.md) | 33 / 79 | Record conflicting source text and applicability before accepting scenario rulings. |
-| 4 | [Transport](graziani-transport-review/README.md), [convoys](graziani-convoy-review/README.md), [rail](graziani-rail-review/README.md) | 30 / 82 | Establish reachable movement, plans, resource and loss behavior; retain source-specific exceptions. |
-| 5 | [Weather](graziani-weather-review/README.md), [patrol](graziani-patrol-review/README.md) | 19 / 43 | Connect stage effects and limited disclosure to accepted map and visibility contracts. |
+| Existing pilot | Matruh, NZ and formation pilot (archived: `docs/work/plans/graziani-source-review/README.md`) | 11 / 34 | Attributed independent-agent entry exists; review its retained locator disposition and unresolved rulings. |
+| 1 | Supply (archived: `docs/work/plans/graziani-supply-review/README.md`), trucks (archived: `docs/work/plans/graziani-truck-review/README.md`) | 47 / 146 | Initial quantities and allocations are prerequisites for setup admission. |
+| 2 | Arrival groups and members (archived: `docs/work/plans/graziani-arrival-review/README.md`), Axis members and relationships (archived: `docs/work/plans/graziani-axis-formation-review/README.md`), French Motor Marine company (archived: `docs/work/plans/graziani-marine-review/README.md`) | 72 / 282 | Reconcile timing, unit identities and formation relationships before admitting arrivals or setup. |
+| 3 | Repair/arrival rules (archived: `docs/work/plans/graziani-rules-review/README.md`), victory (archived: `docs/work/plans/graziani-victory-review/README.md`), ports (archived: `docs/work/plans/graziani-port-review/README.md`), fortifications (archived: `docs/work/plans/graziani-fortification-review/README.md`) | 33 / 79 | Record conflicting source text and applicability before accepting scenario rulings. |
+| 4 | Transport (archived: `docs/work/plans/graziani-transport-review/README.md`), convoys (archived: `docs/work/plans/graziani-convoy-review/README.md`), rail (archived: `docs/work/plans/graziani-rail-review/README.md`) | 30 / 82 | Establish reachable movement, plans, resource and loss behavior; retain source-specific exceptions. |
+| 5 | Weather (archived: `docs/work/plans/graziani-weather-review/README.md`), patrol (archived: `docs/work/plans/graziani-patrol-review/README.md`) | 19 / 43 | Connect stage effects and limited disclosure to accepted map and visibility contracts. |
 
 These are review priorities, not hard serial dependencies: an independent reader
 may work on a later packet while setup review is pending. A matching transcription

@@ -1,7 +1,7 @@
 # Actual Combat selection v1
 
 Private executable contract, Task019F0 / session2 S3. Governing research:
-[actual-selection bridge](../research/combat-actual-selection-bridge-feasibility.md),
+actual-selection bridge (archived: `docs/research/combat-actual-selection-bridge-feasibility.md`),
 accepted S2 head80cc969 and merged PR159/base96596dde. The coordinator's
 2026-10-05 dependency disposition at b86c062 freezes S1a's16 admitted dependency
 bytes and defers the20-file historical maintenance closure. This specification does

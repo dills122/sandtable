@@ -10,7 +10,7 @@ through Maproom, with source-verified setup and victory, all reachable rules, pr
 durable save/resume, and identical seed/accepted-order/event replay. This is the existing
 [MVP boundary](../roadmap/pre-alpha-roadmap.md#first-playable-mvp), not a new scope proposal.
 The original source baseline and Land-only adjustments remain governed by the
-[source-material spike](cna-source-material-spike.md#recommended-authority-policy).
+source-material spike (archived: `docs/research/cna-source-material-spike.md`).
 
 Sandtable has a substantial deterministic engine foundation and a tested synthetic public path.
 It has not reached the working Combat skeleton, and that skeleton will not itself make the
@@ -51,13 +51,13 @@ the full release requirement. Foundations marked A remain bounded to their admit
 
 | Release capability | R | C | I | A | Exact evidence and remaining boundary |
 | --- | --- | --- | --- | --- | --- |
-| Source hierarchy, provenance, deterministic rules identity | Yes | Yes | Yes | Synthetic | [Rules9 manifest](../../src/Cna.Core/Rules/Cna1979BreakdownRuleset.cs), `Manifest`; [source baseline](cna-source-material-spike.md). Versioned source identity is implemented; complete scenario source/rights matrix is not. |
+| Source hierarchy, provenance, deterministic rules identity | Yes | Yes | Yes | Synthetic | [Rules9 manifest](../../src/Cna.Core/Rules/Cna1979BreakdownRuleset.cs), `Manifest`; source baseline (archived: `docs/research/cna-source-material-spike.md`). Versioned source identity is implemented; complete scenario source/rights matrix is not. |
 | Static topology/forces/setup admission | Yes | Yes | Yes | Synthetic | [Content canonical tests](../../tests/Cna.Core.Tests/Content/ContentCanonicalTests.cs), `MinimalPackMatchesTheCompleteGoldenCanonicalVector`, `EverySelectedSemanticMutationChangesTheContentIdentity`; [synthetic catalog](../../src/Cna.Core/Content/Cna1979SyntheticContentCatalog.cs), `CreateArtifact`/`Origin`. Content foundation is reusable; packs are original laboratory data. |
 | Initiative, Weather, stage preamble, Reserve | Yes | Yes | Yes | Bounded | [Preamble](../../src/Cna.Core/Campaigns/CampaignV11Preamble.cs), `Create`/`Apply`; [admission](../../src/Cna.Core/Campaigns/CampaignSnapshotV11Admission.cs), `IsValid`; [legal actions](../../src/Cna.Core/Actions/CampaignLegalActions.cs), `Query`/`GenerateForSide`. No-obligation Operation Stage 1 path is not general Organization, convoy, fleet, later-stage or next-turn authority. |
-| Movement, Reaction, Breakdown | Yes | Yes | Yes | Bounded | [current action execution](../../src/Cna.Core/Actions/CampaignCurrentActionExecution.cs), `Execute`/`CreateEvent`; [Runner closeout](breakdown-runner-closeout.md#verification); [Truck tests](../../tests/Cna.ExerciseRunner.Tests/Execution/BreakdownTruckStudyTests.cs). Retained two-run evidence terminates at Combat position determination; positive ZOC, broader cohorts, towing/repair and later-stage reset are excluded there. |
+| Movement, Reaction, Breakdown | Yes | Yes | Yes | Bounded | [current action execution](../../src/Cna.Core/Actions/CampaignCurrentActionExecution.cs), `Execute`/`CreateEvent`; Runner closeout (archived: `docs/research/breakdown-runner-closeout.md`); [Truck tests](../../tests/Cna.ExerciseRunner.Tests/Execution/BreakdownTruckStudyTests.cs). Retained two-run evidence terminates at Combat position determination; positive ZOC, broader cohorts, towing/repair and later-stage reset are excluded there. |
 | Replay/checkpoints and side-safe observations/actions | Yes | Yes | Yes | Bounded | [current event runtime](../../src/Cna.Core/Campaigns/CampaignCurrentEventRuntime.cs), `CampaignCurrentProjector.Replay`; [Exercise reconstruction](../../src/Cna.Core/Exercises/CampaignExercises.cs), `Reconstruct`; [privacy tests](../../tests/Cna.Core.Tests/Observations/CampaignObservationPrivacyTests.cs), `HiddenOpponentChangesRemainInvisibleAtEveryCheckpointThroughMovement`. These are Core/harness guarantees, not durable user saves or browser seat isolation. |
 | Combat opening and private selection | Yes | Yes | Partial | — | [positive-entry tests](../../tests/Cna.Core.Tests/Campaigns/CombatPositiveEntryTests.cs), `ActualIdleSourceReachesPositionDeterminationWithRealMovementProof`, `UnsupportedActualOpeningsAndOldRouteAdmissionStayClosed`; [actual-selection contract](../specs/combat-actual-selection-v1.md). Native entry proves two actual opening histories; selection contract stops at Force Assignment after defender decline or no-attack Release. Native selection consumption is still open. |
-| Combat round/result, Reserve Release, repeat/finish | Yes | Yes | Bounded private | — | [settled-continuation tests](../../tests/Cna.Core.Tests/Campaigns/CombatSettledContinuationTests.cs), `OriginalDistanceAndPriorExclusionsRemainAuthenticatedSyntheticEvidence`; [settled-control tests](../../tests/Cna.Core.Tests/Campaigns/CombatSettledControlTests.cs), `NativeSettledControlOpensOwnerDecisionAndRepeatPreservesLiteralWorld`; [bounded plan](../design/combat-cycle-movement-delivery-plan.md). Native settled control retains synthetic earlier Movement; actual round/result joins and later-II/consumed lineage remain open. |
+| Combat round/result, Reserve Release, repeat/finish | Yes | Yes | Bounded private | — | [settled-continuation tests](../../tests/Cna.Core.Tests/Campaigns/CombatSettledContinuationTests.cs), `OriginalDistanceAndPriorExclusionsRemainAuthenticatedSyntheticEvidence`; [settled-control tests](../../tests/Cna.Core.Tests/Campaigns/CombatSettledControlTests.cs), `NativeSettledControlOpensOwnerDecisionAndRepeatPreservesLiteralWorld`; bounded plan (archived: `docs/design/combat-cycle-movement-delivery-plan.md`). Native settled control retains synthetic earlier Movement; actual round/result joins and later-II/consumed lineage remain open. |
 | Full authentic continual cycle and public Combat | Yes | Selected contracts | Partial private | — | [Combat task graph](../design/combat-cycle-implementation-plan.md). Tasks017–019 parent boundary is open; public020–021, Exercise/Runner022–024 and all72-AC closeout025 remain gates. |
 | Historical scenario map/ORBAT/supply/arrivals/victory data | Baseline only | Foundation only | — | — | [Content7 models](../../src/Cna.Core/Content/ContentPackV7Models.cs), `ContentCombatScenario`, component/readiness/ammunition types; [MVP-GATE-01/02](../roadmap/pre-alpha-roadmap.md#post-skeleton-milestones-toward-the-first-playable-mvp). Selected static combat/readiness facts do not implement full supply or arrival systems. Current catalogs/manifests are laboratory fixtures; no admitted Graziani pack was found. |
 | Six-turn lifecycle, remaining Land mechanics, victory | Baseline only | Sequence catalog only | — for complete scenario | — | [sequence catalog](../../src/Cna.Core/Rules/Cna1979LandSequence.cs), `CreateTurn`/`AddPlayerPhase`; [supported checkpoint boundary](../../src/Cna.Core/Rules/Cna1979LandSequenceV4.cs), `IsSupportedCheckpoint`. Catalog names include three stages, both sides, convoy/rail, repair, patrol and end-turn; presence in a catalog is not executable six-turn progression or victory. |
@@ -77,7 +77,7 @@ deployment do not prove player delivery.
 
 **Evidence debt:** [pin-maintenance inventory](combat-verification-pin-maintenance.md) records the
 20-file live repair closure, recursive Snapshot and cycle-source failures, and independent outward
-Content drift. [session-two handoff](../work/handoffs/2026-10-05-combat-session-two.md#blockers-and-limitations)
+Content drift. session-two handoff (archived: `docs/work/handoffs/2026-10-05-combat-session-two.md`)
 retains unresolved historical timeouts and 51 baseline Markdown failures. The separately admitted
 actual-selection contract bypasses neither the failed evidence nor later public admission gates.
 Before each consuming gate, repair its required dependencies or record an explicit reviewed
@@ -97,7 +97,7 @@ the laboratory cannot justify a silent bypass or invented approximation.
 
 Original presentation assets and keeping scans out of Git are already sound project constraints.
 They do not settle permission for distribution of derived content or other rights-sensitive use.
-The retained [rights uncertainty](cna-source-material-spike.md#unknowns) needs an owner-reviewed
+The retained rights uncertainty (archived: `docs/research/cna-source-material-spike.md`) needs an owner-reviewed
 release posture. Tracked inventory found no `LICENSE` or `NOTICE`; decide licensing and applicable
 dependency notices before distribution rather than assuming the public repository grants them.
 No new legal conclusion is made here.
@@ -139,11 +139,11 @@ A focused session here means roughly 1–3 hours of active work with retained ev
 gate/review/CI and recovery can extend elapsed time. It is a planning unit, not a claim of measured
 uniform productivity.
 
-Observed anchors: [overnight plan's measured history](../work/plans/2026-10-05-combat-overnight.md#verified-baseline-and-evidence)
+Observed anchors: overnight plan's measured history (archived: `docs/work/plans/2026-10-05-combat-overnight.md`)
 records 29.5 min released-I completion, 24.4 min settled proof contract, 41.4 min native settled proof and
 28.0 min settled-control contract. Coordinator session review recorded roughly 111 min native positive
 entry including review/CI and roughly 2.5 h actual-selection contract with four reviews and diagnostic
-recovery. [session-two handoff](../work/handoffs/2026-10-05-combat-session-two.md#decisions-and-rationale)
+recovery. session-two handoff (archived: `docs/work/handoffs/2026-10-05-combat-session-two.md`)
 records native selection deferred because90–120min plus review/CI no longer fitted protected
 closeout. These narrow, prepared predecessors are not evidence that new scenario systems take the
 same time. Git first-parent history confirms Movement/Reaction delivery spread over distinct
@@ -177,7 +177,7 @@ Coordinator read-only GitHub metadata check on2026-10-05 found no published rele
 issue, [#63 BREAKDOWN-001](https://github.com/dills122/sandtable/issues/63). Its original decision
 question appears stale against owner adoption on2026-08-29 in
 [Movement spec](../specs/movement-foundation-v1.md#owner-approval), the
-[approved continuity ruling](breakdown-continuity-spike.md#executive-conclusion), and executable
+approved continuity ruling (archived: `docs/research/breakdown-continuity-spike.md`), and executable
 [Breakdown rules tests](../../tests/Cna.Core.Tests/Rules/BreakdownRulesTests.cs), sequential-dice
 ruling assertions. Recommend reconciling or closing that stale tracker question after confirming
 exact issue body/state; it is not a current release blocker. Preserving accepted decisions in

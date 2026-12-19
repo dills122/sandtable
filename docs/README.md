@@ -1,88 +1,104 @@
-# Sandtable Documentation Index
+# Sandtable documentation index
 
-[README](../README.md) owns the project overview and setup, [technical design](../tech-design.md)
-owns architecture, and [naming](../naming-overview.md) owns vocabulary. The
-[pre-alpha roadmap](roadmap/pre-alpha-roadmap.md) is the canonical current delivery ledger.
-Research and reviews record their dated checkpoints; they are not competing status ledgers.
+This is the map of the current documents. If a document is not linked here or from one of these,
+treat it as supporting evidence, not as status. On 2026-12-19 the docs tree was pruned to what
+code, tests, CI, scripts and the root documents read: dated plans, handoffs, reviews and closed
+research were replaced by [history summaries](#history). The originals are kept in the
+`docs-archive-2026-12-19` git tag.
 
 ## Start here
 
-- [Rights and non-ownership disclaimer](../README.md#disclaimer)
-- [First-release audit](research/2026-10-05-first-release-audit.md): October 5 evidence and release exit gates
-- [Roadmap checkpoint and next gates](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates)
-- [Angular workspace and Storybook](../src/Cna.Maproom/README.md): implementation setup, components, patterns and checks
-- [Local server and Angular Maproom plan](design/local-game-server-maproom-plan.md): accepted stack, small slices and temporary/durable hosting gates
-- [MAP-05 trusted host protocol](specs/maproom-trusted-host-protocol-v1.md): private accepted-step evidence, publication fencing, restore and bounded System progression
-- [Field Atlas design system v0](design/maproom-design-system-v0.md) and [operations workspace preview](design/maproom-style-study/index.html): linked synthetic map, order workflow, formation ledger and War Diary
-- [Contributor workflow](../CONTRIBUTING.md) and [security policy](../SECURITY.md)
-- [Focused local testing](runbooks/local-testing.md): project/class/method selection and CI-compatible Core chunks
-- [Exercise Runner runbook](runbooks/exercise-runner.md)
-- [Proving Ground runbook](runbooks/proving-ground.md): Docker Development preview, service matrix and seed/playtest gates
-- [Optional OCR scrutiny runbook](runbooks/optional-code-review.md): cost-gated PR-review workflow and scope rules
-- [Engineering hardening register](work/2026-11-engineering-hardening-register.md): November review findings, acceptance gates and scheduling
-- [Review process and optional OCR scrutiny](work/2026-11-review-process.md): merge gates, label policy, scope limits and human checkpoint
-- [Architecture review aid](review/README.md): [charter](review/architecture-charter.md), [prompt](review/architecture-review-prompt.md) and [local runner](../scripts/architecture-review.sh)
-- [Checked Reaction Maneuver evidence](research/simulator-reaction-trajectories.md)
-- [Rules9 simulator check-in](research/simulator-post-merge-checkin.md)
-- [Combat verifier pin maintenance inventory](research/combat-verification-pin-maintenance.md)
-- [Measured CI Core capacity split](research/2026-10-14-ci-core-capacity-proposal.md): five exact-row leaves, unchanged budgets and exhaustive coverage
+| Need | Document |
+| --- | --- |
+| Project overview, setup, disclaimer | [README](../README.md) ([disclaimer](../README.md#disclaimer)) |
+| Architecture and authority boundaries | [Technical design](../tech-design.md) |
+| Vocabulary | [Naming overview](../naming-overview.md) |
+| Agent rules, test commands, doc ownership | [AGENTS.md](../AGENTS.md) and [CONTRIBUTING](../CONTRIBUTING.md) |
+| Must-ask (escalate-to-owner) decision classes | [Worker rules](../.agents/ao/worker-rules.md#escalate-to-the-human-never-resolve-alone) and [orchestrator rules](../.agents/ao/orchestrator-rules.md#escalate-to-the-human-never-resolve-alone) |
+| Current delivery status and next gates | [Pre-alpha roadmap](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates) |
+| Open engineering items | [Hardening register](work/2026-11-engineering-hardening-register.md) (issues #726–#733) |
+| Merge gates and optional OCR review | [Review process](work/2026-11-review-process.md), [OCR runbook](runbooks/optional-code-review.md) |
+| Architecture invariants A1–A13 | [Review charter](review/architecture-charter.md), [prompt](review/architecture-review-prompt.md), [`scripts/architecture-review.sh`](../scripts/architecture-review.sh) |
 
-Current checkpoint (2026-11-26, #669): the Development/loopback HTTP Host traverses
-all 112 Turn 1 catalog positions for a fresh synthetic campaign through both sides of
-Stages 1–3 and stops at the open, unaccepted Turn 2 Reserve. Seeded replay and bounded
-Combat owner rounds are witnessed; native Reaction resolution remains unsupported (#655).
-See the [roadmap](roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates) and
-[load harness](../tools/Cna.LoadHarness/README.md) for distinct HTTP and automation scope.
-The six-turn sourced scenario, Maproom hot-seat acceptance, Turn 2 Reserve acceptance,
-victory/supply rulings and source-content separation are not complete. Dated research,
-reviews, specs and scoping papers retain their original evidence cut, not today's status.
+## Technical Preview (Race to the Wells)
 
-## Governing capability packages
+- [Preview acceptance checklist](work/preview-acceptance.md)
+- [Preview rehearsal](work/preview-rehearsal.md): how to run the local rehearsal
+- [Disclosed simplifications](preview-disclosed-simplifications.md)
+- [Wells terminal result](work/wells-terminal-result.md): more wells at the end of Turn 3 wins; a tie is a draw
+- [Full-game bot soak](work/full-game-bot-soak.md)
+- [Embedded local play](work/embedded-local-play.md) and [preview bundles](work/technical-preview-bundles.md)
 
-| Capability | Specification | Technical design | Supporting research |
-| --- | --- | --- | --- |
-| Initiative Determination | [Spec](specs/initiative-determination.md) | [Design](design/initiative-determination.md) | [Spike](research/initiative-determination-spike.md) |
-| Content Pack | [Spec](specs/content-pack-v1.md) | [Design](design/content-pack-v1.md) | [Spike](research/content-pack-v1-spike.md) |
-| Campaign World | [Spec](specs/campaign-world-v1.md) | [Design](design/campaign-world-v1.md) | Content Pack package above |
-| Campaign Observation | [Spec](specs/campaign-observation-v1.md) | [Design](design/campaign-observation-v1.md) | [Fog-boundary spike](research/observation-and-fog-boundary-spike.md) |
-| Legal Actions | [Spec](specs/legal-actions-v1.md) | [Design](design/legal-actions-v1.md) | [Action-boundary spike](research/turn-preamble-action-boundary-spike.md) |
-| Weather Determination | [Spec](specs/weather-determination-v1.md) | [Design](design/weather-determination-v1.md) | [Preamble spike](research/operation-stage-preamble-spike.md) |
-| Operation-Stage Entry | [Spec](specs/operation-stage-entry-v1.md) | [Design](design/operation-stage-entry-v1.md) | [Spike](research/operation-stage-entry-spike.md) |
-| Reserve Designation | [Spec](specs/reserve-designation-v1.md) | [Design](design/reserve-designation-v1.md) | [Spike](research/reserve-designation-spike.md) |
-| Exercise Harness | [Spec](specs/exercise-harness-v1.md) | [Design](design/exercise-harness-v1.md) | [Capability](research/exercise-capability-and-replay-spike.md), [artifacts](research/exercise-evidence-artifact-spike.md), [reproducibility](research/exercise-reproducibility-and-pairing-spike.md) |
+## Rights and licensing
 
-## Combat and continual-cycle work
+[Counsel questions](work/2026-11-counsel-questions.md),
+[rights and provenance memo](work/plans/2026-11-25-rights-and-provenance-memo.md), the tracked-file
+provenance inventory under `work/` (cited by [NOTICE](../NOTICE)), and the README disclaimer. Do not
+add art, images or text from the original game.
 
-- [Combined implementation plan](design/combat-cycle-implementation-plan.md): private tasks, evidence and activation gates
-- [Source inventory](research/combat-cycle-source-inventory.md) and [rules/result-surface spike](research/combat-rules-result-surface-spike.md)
-- [Policy reconciliation](design/combat-cycle-policy-reconciliation.md): accepted owner decisions
-- [Actual-selection contract](specs/combat-actual-selection-v1.md): merged private executable boundary
-- [Actual repeated Movement completion](specs/combat-actual-repeated-movement-completion-v1.md): private stop/System-resolution/owner-completion contract through ordinal2 Breakdown entry, now consumed by C04 private native code; review/CI/public activation remain separate gates
-- [Actual repeated Breakdown completion](specs/combat-actual-repeated-breakdown-completion-v1.md): private authentic terminal RMC/six-ledger ingress plus independent seventh ledger; one System completion into Combat Position Determination, now consumed by private B03 native code; review/CI/public activation remain separate
-- [Author delivery review and owner disposition](reviews/combat-delivery-plan-author-review.md#owner-disposition)
-- [Orleans publication feasibility](research/orleans-publication-feasibility.md): publication obligations distinct from Core
+## Runbooks
 
-Movement and Breakdown governing packages: [Movement spec](specs/movement-foundation-v1.md),
-[Movement design](design/movement-foundation-v1.md), [Breakdown spec](specs/breakdown-adjudication-v1.md),
-[Breakdown design](design/breakdown-adjudication-v1.md), [ZOC/Reaction spec](specs/zoc-reaction-v1.md),
-and [ZOC/Reaction design](design/zoc-reaction-v1.md).
+- [Local testing](runbooks/local-testing.md): project, class and method selection, plus CI-compatible chunks
+- [Exercise Runner](runbooks/exercise-runner.md)
+- [Proving Ground](runbooks/proving-ground.md)
+- [Optional code review](runbooks/optional-code-review.md)
+- [Orleans hosted shard weights](work/orleans-hosted-weights.md)
+- [Combat verifier pin maintenance](research/combat-verification-pin-maintenance.md)
+- [Test runtime measurements](research/test-runtime-optimization.md)
 
-## Future product work and retained evidence
+## Contracts and designs
 
-[Player Intent Composer](specs/player-intent-composer-v1.md) and its
-[design](design/player-intent-composer-v1.md) are reviewed future work. Parser adoption, hosted
-lifecycle and model-backed play remain roadmap gates.
+- [`specs/`](specs/): every versioned contract, schema, fixture and executable verifier. Many are
+  SHA-256-pinned from `src/` or read by tests and CI. **Never edit a pinned file in place**; add a
+  revision or a new version. Live examples:
+  [seat observation v2](specs/campaign-seat-observation-v2.md),
+  [open-for-seat contract](work/plans/2026-11-25-open-for-seat-contract.md),
+  [outward HTTP API reference](work/plans/2026-11-22-outward-http-api-reference.md),
+  [Maproom trusted host protocol](specs/maproom-trusted-host-protocol-v1.md),
+  [world v8](specs/campaign-world-v8.md).
+- Capability specs: [initiative](specs/initiative-determination.md), [content pack](specs/content-pack-v1.md),
+  [world](specs/campaign-world-v1.md), [observation](specs/campaign-observation-v1.md),
+  [legal actions](specs/legal-actions-v1.md), [weather](specs/weather-determination-v1.md),
+  [stage entry](specs/operation-stage-entry-v1.md), [reserve](specs/reserve-designation-v1.md),
+  [movement](specs/movement-foundation-v1.md), [breakdown](specs/breakdown-adjudication-v1.md),
+  [ZOC/Reaction](specs/zoc-reaction-v1.md), [exercise harness](specs/exercise-harness-v1.md).
+- [`design/`](design/): Combat [implementation plan](design/combat-cycle-implementation-plan.md),
+  [policy reconciliation](design/combat-cycle-policy-reconciliation.md) and the `combat-*-v1` designs that
+  code cites; [ZOC/Reaction](design/zoc-reaction-v1.md); [Exercise Harness](design/exercise-harness-v1.md);
+  [durable Orleans hosting](design/durable-orleans-campaign-hosting.md); and the Maproom
+  [plan](design/local-game-server-maproom-plan.md), [design system](design/maproom-design-system-v0.md),
+  [hex map](design/maproom-hex-map-contract.md), [scenario UI](design/maproom-scenario-ui-contract.md),
+  [connected read](design/maproom-connected-local-read.md) and
+  [style study](design/maproom-style-study/index.html).
+- `work/plans/`: the dated design papers still cited by code, CI or the README (storage, executor,
+  stage scoping, overhaul and maintainability direction), plus the `graziani-*` reviewer-kit packets
+  that `scripts/graziani-reviewer-kit/` reads. Do not add new dated plans here. Put durable
+  decisions in a spec, the roadmap or a history summary.
 
-- [Research directory](research/): source investigations, spikes, simulator studies and decision packets
-- [Review directory](reviews/): independent assessments and reconciliation history
-- [Historical project ledger](research/2026-10-05-project-documentation-snapshot.md): former detailed README checkpoint record
-- [Contract directory](specs/): exact versions, frozen schemas and executable contract evidence
-- [Design directory](design/): domain rationale and delivery plans
+## History
 
-Retained Python Combat oracles are outside `just check`. The pin inventory records known failures
-and unverified timeouts; historical passing results do not certify a new checkout. Report original
-oracle outcomes separately from supplemental semantic probes.
+Each summary covers one era. It records the decisions, outcomes, key numbers and lessons, and
+links the archive for detail.
 
-Versioned specifications describe their frozen boundary. In particular, the Content Pack v1
-current-evolution note predates implemented Movement/contact work; use the roadmap for current
-capability status. Historical spec bytes remain unchanged so provenance pins stay valid.
+| Era | Summary |
+| --- | --- |
+| Aug–Sep 2026: capability packages, product decisions, simulator | [Foundation capabilities](history/foundation-capabilities.md) |
+| Sep–Nov 2026: Combat contract chain, native delivery, RC hardening, Reaction | [Combat delivery](history/combat-delivery.md) |
+| Oct–Nov 2026: P01 certificate attempt (parked) | [Combat P01 evidence](history/combat-p01-evidence.md) |
+| Aug–Dec 2026: historical scenario research, rulings, rights pivot | [Scenario data and rulings](history/scenario-data-and-rulings.md) |
+| Nov–Dec 2026: engine release, multi-stage, executor S0–S7, turns 2–3 | [Engine release and executor](history/engine-release-and-executor.md) |
+| Aug–Dec 2026: CI, shards, hosting, capacity, hardening | [CI, capacity and hardening](history/ci-capacity-and-hardening.md) |
+| Aug–Dec 2026: web direction and Maproom | [Maproom and product](history/maproom-and-product.md) |
+
+### Restoring an archived file
+
+```bash
+git fetch origin tag docs-archive-2026-12-19          # once, if the tag is not local
+git show docs-archive-2026-12-19:docs/work/plans/<file>.md
+git ls-tree -r --name-only docs-archive-2026-12-19 -- docs/work/reviews
+git checkout docs-archive-2026-12-19 -- <path>        # restore into the working tree
+```
+
+Kept documents mark a link whose target was removed as plain text such as
+"(archived: `docs/work/plans/example.md`)". The path is exact in the tag. Documents whose SHA-256 is
+pinned were not edited; the files they link to were kept instead.
