@@ -28,17 +28,19 @@ compiled rules tables and historical resources. See the [bundle inventory](work/
 - **Forces.** Each side starts with 14 foot infantry counters. All use rating 1 and
   10 Capability Points per Operation Stage. There are three stages per turn. No motorized
   forces take part. An empty-board route cost cannot predict arrival through occupied hexes.
-- **Final score (in progress).** At the end of Turn 3, whichever side holds more wells wins.
+- **Final score.** The game ends after End of Turn 3. Whichever side holds more wells wins.
   Equal counts mean a **draw**, even with unequal losses. Count each well once if only one
   side has surviving counters there. Empty and contested wells count for neither side.
   Earlier occupation earns no extra points. The older [Wells tally](../src/Cna.Core/Scenario/WellsTally.cs)
   uses losses to break ties in its own standings. Those standings are not the Preview result.
+  This rule is a Preview simplification, not a published victory condition. Both seats
+  receive the same result and well counts. No further decision is offered or accepted.
 
 ## What the engine and browser cover
 
 | Step | What to expect |
 | --- | --- |
-| Turn sequence | Sampled Wells v2 HTTP games reached Turn 2 Stage 2 first-side Reserve. The rest of Turn 2, Turn 3 and a result for both seats are in progress. An empty list of actions does not declare a winner. |
+| Turn sequence | Wells v2 HTTP games play all three turns to the result. The Host reports the end of the game with an explicit result for both seats. An empty list of actions alone never declares a winner. The browser result screen is in progress. |
 | Stage entry | Initiative and weather run. Organization, naval convoy arrival, fleet assignment and fleet repair advance through cases with no obligations. These passes do not simulate active fleet or convoy operations. |
 | Movement and Breakdown | Reserve and movement decisions use stage budgets. With no eligible vehicles, Breakdown advances automatically. The Preview omits the full supply, transport, reinforcement, Air and Logistics games. |
 | Reaction | Eligible movement can interrupt play for the other seat. That player may see movement, completion or decline choices. Empty windows close automatically and play resumes. Both acting sides have tested paths, including Turn 1 Stages 2 and 3 and Turn 2 Stage 1. A reacting move cannot open a further chain of Reactions. |
@@ -55,7 +57,8 @@ release. See [hot-seat behavior](../src/Cna.Maproom/README.md#hot-seat-v2-lane-h
 ## If play stops
 
 The Host can return HTTP 409 `rule-not-implemented` for an unsupported decision or system
-step. This differs from `unavailable` for a missing or stale opening. If a fresh offered
+step. This differs from `unavailable` for a missing or stale opening, and from `game-over`
+once the result is in. If a fresh offered
 choice is refused, neither seat can act while a decision is due, or play stalls before the
 result, record the turn, stage, seat, position and choice. Keep seat files and keys private.
 Choosing a different action cannot make a refused offer pass acceptance.

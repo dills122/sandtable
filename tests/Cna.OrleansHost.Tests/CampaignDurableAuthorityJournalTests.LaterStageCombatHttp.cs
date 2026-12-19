@@ -41,10 +41,14 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     [Theory]
     [InlineData(2, 66ul)]
     [InlineData(3, 83ul)]
-    public async Task LaterStageFirstSideRepeatHeadRetainsOccurrence(int stage, ulong seed)
+    public async Task LaterStageFirstSideRepeatIsNeitherOfferedNorAccepted(int stage, ulong seed)
     {
+        // #779: the initial turn has no repeated cycle here. Repeat used to be offered and
+        // accepted, then left both seats without a decision. The occurrence now finishes.
         var result = await DriveLaterStageCombatHttp(stage, "first-player", seed, repeatAtCycleControl: true);
-        Assert.Contains("cycle-repeat", result.Visited);
+        Assert.Contains("cycle-repeat-refused", result.Visited);
+        Assert.Contains("cycle-control", result.Visited);
+        Assert.Contains("post-combat-pass", result.Visited);
     }
 
     [Theory]
@@ -143,7 +147,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (selected && role == "second-player" && candidate.Opening == "cycle-control")
             {
                 var head = journal.ReadVerified(request.CampaignId);
-                await AssertSecondRoleRepeatRefusal(fixture, outward, head, candidate.Seat, candidate.Element, opening);
+                await AssertUnsupportedRepeatRefusal(fixture, outward, head, candidate.Seat, candidate.Element, opening);
                 AssertPendingPair(head, fixture.Open(clock).ReadVerified(request.CampaignId));
             }
             if (designateTargetReserve && selected && candidate.Opening == "reserve-release")
@@ -152,22 +156,12 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             if (repeatAtCycleControl && selected && candidate.Opening == "reserve-release") reference = opening.Refs[0];
             if (repeatAtCycleControl && selected && candidate.Opening == "cycle-control")
             {
-                var choices = opening.Visible.GetProperty("choices").EnumerateArray()
-                    .Select(choice => choice.GetString()).ToArray();
-                var repeat = Array.FindIndex(choices, choice => string.Equals(choice, "Repeat", StringComparison.OrdinalIgnoreCase));
-                Assert.True(repeat >= 0, $"{target} seed {seed}: no legal Repeat at {position}; choices={string.Join(',', choices)}");
-                var (status, body) = await outward.SubmitResponse(candidate.Seat, candidate.Element,
-                    candidate.Action, opening.Revision, opening.Refs[repeat]);
-                Assert.True(status == HttpStatusCode.OK, $"{target} seed {seed}: {status}: {body}");
-                var repeated = journal.ReadVerified(request.CampaignId);
-                PendingOracleAssertions.AssertAcceptedRepeat(repeated);
-                Assert.EndsWith("movement-and-combat.movement", CampaignExercises.QueryCheckpoint(repeated).PositionId);
-                VerifyReplay(repeated, CampaignExercises.QueryCheckpoint(repeated).PositionId);
-                var records = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
-                var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, repeated);
-                TestContext.Current.TestOutputHelper?.WriteLine($"{target} seed {seed} Repeat: {prefixes} persisted prefixes");
-                visited.Add("cycle-repeat");
-                return (records.SelectMany(value => value).ToArray(), visited.Order().ToArray());
+                // The movement witness and retained Combat cursor exist, so only the role predicate withholds Repeat.
+                var head = journal.ReadVerified(request.CampaignId);
+                PendingOracleAssertions.AssertRepeatWitnessExists(head);
+                await AssertUnsupportedRepeatRefusal(fixture, outward, head, candidate.Seat, candidate.Element, opening);
+                AssertPendingPair(head, fixture.Open(clock).ReadVerified(request.CampaignId));
+                visited.Add("cycle-repeat-refused");
             }
             if (selected)
             {

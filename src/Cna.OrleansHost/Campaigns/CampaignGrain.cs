@@ -150,6 +150,7 @@ internal sealed class CampaignGrain(CampaignDurableAuthorityJournalStore store, 
                 VisibleBytes = opening.VisibleBytes,
                 PublicActionRefs = [.. opening.PublicActionRefs],
                 RuleNotImplemented = opening.RuleNotImplemented,
+                GameOver = opening.GameOver,
             };
         }
         finally

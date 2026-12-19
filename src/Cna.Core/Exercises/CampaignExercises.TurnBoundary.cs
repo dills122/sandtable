@@ -3,6 +3,7 @@ using Cna.Core.Actions;
 using Cna.Core.Campaigns;
 using Cna.Core.Exercises.Sequencing;
 using Cna.Core.Rules;
+using Cna.Core.Scenario;
 using Cna.Core.Setups;
 using Cna.Core.Visibility;
 
@@ -107,6 +108,22 @@ public static partial class CampaignExercises
             Occurrence: CheckpointOccurrence.TurnSuccessor,
             Mechanic: CheckpointMechanic.Assault or CheckpointMechanic.Repeat
         };
+
+    // The scenario's last turn has no rollover. Its result is read from the terminal pass
+    // and that pass's settled World, so replaying the same history yields the same result.
+    internal static WellsTerminalResult? QueryTerminalResult(ExerciseSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!IsSuccessorEndOfTurn(session) || !WellsTally.Admits(session.Context)
+            || CampaignNativeEndOfTurnV55.CanRollOver(CampaignGameTurn.CurrentGameTurn(session), session.Context.Scenario.End.GameTurn))
+            return null;
+        var pass = (CampaignNativePostCombatPassV42)session.CurrentHistory[^1];
+        if (pass.StateVersion != session.CurrentContacts.AuthorityVersion)
+            throw new InvalidOperationException("Terminal result requires the current terminal pass.");
+        try { return WellsTerminalResult.Evaluate(WellsTally.Project(session.Context, SettledSuccessorWorld(session), pass)); }
+        catch (ArgumentException error)
+        { throw new InvalidOperationException("Terminal result requires the terminal pass's settled World.", error); }
+    }
 
     private static CampaignWorldSnapshotV6? SuccessorStageWorld(ExerciseSession predecessor, object campaignEvent)
     {

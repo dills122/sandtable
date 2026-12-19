@@ -1,3 +1,4 @@
+using Cna.Core.Hosting;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
@@ -86,7 +87,11 @@ internal sealed class HttpDriver : ICampaignDriver, IDisposable
                 RequireOwner(root, seat.CampaignId, Side(seat.Audience));
                 var entries = root.GetProperty("open").Deserialize<CampaignOpenSeatEntry[]>(Json)
                     ?? throw new JsonException("Missing discovery entries.");
-                return new CampaignOpenSeatResult(seat.CampaignId, seat.Audience, entries);
+                return new CampaignOpenSeatResult(seat.CampaignId, seat.Audience, entries)
+                {
+                    Terminal = root.TryGetProperty("terminal", out var terminal)
+                        ? terminal.Deserialize<CampaignHostTerminal>(Json) ?? throw new JsonException("Missing terminal marker.") : null,
+                };
             }, "discover", Side(seat.Audience));
 
     public Task<CampaignGrainOpeningResult> OpenAsync(CampaignSeatCredential seat, string stage, string element, string operation) =>

@@ -55,12 +55,64 @@ public sealed partial class CampaignDurableAuthorityJournalTests
     public Task CombatFixtureRefusesRolloverAtScenarioEnd() =>
         DriveLaterSuccessorStages(1, 66, combatFixture: true);
 
-    private enum LaterAudit { Full, ThroughEntry, FromEntry }
+    // Turn 3 Stages 2 and 3, End of Turn 3 and the final result. Each row is its own method and
+    // a fresh HTTP campaign, so the planner can place them on different shards. One Wells v2
+    // journey carries the full per-step audit, split by stage. The others reach the same
+    // terminal assertions with the lighter walk. Runners are elements the shared setup
+    // otherwise never moves, each four hexes from its well.
+    [Fact]
+    public Task WellsV2AxisHolderPlaysToAnAxisWin() =>
+        DriveToTerminal(106, CampaignActionAudience.Axis, new("AxisWin", 1, 0, 3), TerminalAudit.Lean,
+            runners: new() { ["north-rifle-02"] = "c06-r07" }, auditPrefixTail: true);
+
+    [Fact]
+    public Task WellsV2CommonwealthHolderPlaysTurnThreeStageTwo() =>
+        DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("Draw", 1, 1, 3), TerminalAudit.StageTwo,
+            runners: new() { ["north-rifle-02"] = "c06-r07", ["south-rifle-03"] = "c10-r07" });
+
+    [Fact]
+    public Task WellsV2CommonwealthHolderPlaysToADraw() =>
+        DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("Draw", 1, 1, 3), TerminalAudit.StageThree,
+            runners: new() { ["north-rifle-02"] = "c06-r07", ["south-rifle-03"] = "c10-r07" });
+
+    // The contact lab is the slowest journey on hosted runners. Its two result rows walk to the
+    // result with the shared setup loop, and one row carries the Turn 3 Combat block.
+    [Fact]
+    public Task ContactLabAxisHolderPlaysToTheFinalResult() =>
+        DriveToTerminal(100, CampaignActionAudience.Axis, new("CommonwealthWin", 0, 1, 3), TerminalAudit.ResultOnly, contactLab: true);
+
+    [Fact]
+    public Task ContactLabCommonwealthHolderPlaysToTheFinalResult() =>
+        DriveToTerminal(104, CampaignActionAudience.Commonwealth, new("CommonwealthWin", 0, 1, 3), TerminalAudit.ResultOnly, contactLab: true);
+
+    [Fact]
+    public Task ContactLabAxisHolderFightsInTurnThreeStageTwo() =>
+        DriveToTerminal(100, CampaignActionAudience.Axis, new("CommonwealthWin", 0, 1, 3), TerminalAudit.LeanStageTwo, contactLab: true,
+            combat: new("land.position.operation-2.first-player.", LaterSuccessorReserves[1]));
+
+    private static Task DriveToTerminal(ulong seed, CampaignActionAudience holder, CampaignHostTerminal expected,
+        TerminalAudit audit, bool contactLab = false, Dictionary<string, string>? runners = null,
+        LaterContactBlock? combat = null, bool auditPrefixTail = false) =>
+        RunSuccessorFirstMovementHttp(1, seed, !contactLab, false, !contactLab, completeFirstSide: true,
+            completeStageTwoPreamble: true, laterStages: new(contactLab, holder, Audit: LaterAudit.FromStageTwo,
+                Terminal: new(expected, audit, runners ?? [], combat, auditPrefixTail)));
+
+    // FromEntry audits Turn 3 Stage 1 and FromStageTwo audits the rest of Turn 3. Both first
+    // repeat the earlier HTTP prefix, which the ThroughEntry and FromEntry rows already audit.
+    private enum LaterAudit { Full, ThroughEntry, FromEntry, FromStageTwo }
 
     private sealed record LaterContactBlock(string RolePrefix, string NextReserve);
+    // StageTwo stops at the Stage 3 declaration. StageThree starts there. Both check every step
+    // in full. Lean plays both stages, checking both seats at each Reserve and in Combat.
+    // LeanStageTwo is Lean stopping at the Stage 3 declaration. ResultOnly lets the shared
+    // setup loop walk to the result and then makes every terminal assertion.
+    private enum TerminalAudit { StageTwo, StageThree, Lean, LeanStageTwo, ResultOnly }
+
+    private sealed record TerminalJourney(CampaignHostTerminal Expected, TerminalAudit Audit,
+        Dictionary<string, string> Runners, LaterContactBlock? Combat, bool AuditPrefixTail);
     private sealed record LaterSuccessorJourney(bool ContactLab = false,
         CampaignActionAudience? TurnThreeHolder = null, LaterContactBlock? CombatBlock = null,
-        LaterAudit Audit = LaterAudit.Full);
+        LaterAudit Audit = LaterAudit.Full, TerminalJourney? Terminal = null);
 
     [Fact]
     public Task SecondSideCombatAndRepeatCrossSuccessorStageTwo() =>
@@ -82,9 +134,17 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         CampaignDurableAuthorityJournal journal, JournalFixture fixture, ManualClock clock,
         CampaignCreationRequest request, int initialTurn, LaterSuccessorJourney journey)
     {
-        var laterStageContact = journey.CombatBlock;
-        var turnThree = false;
+        var terminal = journey.Terminal;
+        var laterStageContact = terminal is null ? journey.CombatBlock : terminal.Combat;
+        var turnThree = terminal is not null;
         const string stageTwoDeclaration = "land.position.operation-2.initiative-declaration";
+        const string stageThreeDeclaration = "land.position.operation-3.initiative-declaration";
+        const string endOfTurn = "land.position.end-of-turn";
+        var lean = terminal?.Audit is TerminalAudit.Lean or TerminalAudit.LeanStageTwo;
+        CampaignSeatCredential? leanOwner = null;
+        var firstStage = terminal?.Audit == TerminalAudit.StageThree ? 3 : 2;
+        var handoffPrefix = PendingOracleAssertions.HistoryCount(journal.ReadVerified(request.CampaignId)) - 1;
+        (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference)? lastAccepted = null;
         var rollsOver = journey.TurnThreeHolder.HasValue;
         var reserves = new List<string>();
         var combatStages = new HashSet<string>();
@@ -92,20 +152,53 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         var released = false;
         var repeated = false;
         string? unusedDeclarationRef = null;
-        var stop = rollsOver ? "land.position.operation-1.initiative-declaration" : "land.position.end-of-turn";
+        var stop = terminal is not null ? "" : rollsOver ? "land.position.operation-1.initiative-declaration" : endOfTurn;
         for (var step = 0; step < 120; step++)
         {
             var live = journal.ReadVerified(request.CampaignId);
             var checkpoint = CampaignExercises.QueryCheckpoint(live);
             var position = checkpoint.PositionId;
-            if (turnThree && position == stageTwoDeclaration)
+            if (terminal?.Audit is TerminalAudit.StageTwo or TerminalAudit.LeanStageTwo && position == stageThreeDeclaration)
             {
-                Assert.Collection(reserves,
-                    first => Assert.Equal("land.position.operation-1.first-player.reserve-designation", first),
-                    second => Assert.Equal("land.position.operation-1.second-player.reserve-designation", second));
+                Assert.Equal(LaterSuccessorReserves[..2], reserves);
+                var restored = fixture.Open(clock).ReadVerified(request.CampaignId);
+                var cold = CampaignExercises.Reconstruct(restored);
+                var forward = CampaignExercises.Reconstruct(live);
+                Assert.True(forward.IsVerified && cold.IsVerified);
+                Assert.Equal(forward.EventStreamHash, cold.EventStreamHash);
+                Assert.Equal(forward.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
+                Assert.Null(CampaignHostAdapter.QueryTerminal(live));
+                AssertCheckpointTamper(live, (await fixture.ReadCanonicalCheckpointEvents(request.CampaignId))[^1]);
+                return;
+            }
+            if (turnThree && (position == stageTwoDeclaration || terminal is not null && position == stageThreeDeclaration))
+            {
+                if (terminal is null)
+                    Assert.Collection(reserves,
+                        first => Assert.Equal("land.position.operation-1.first-player.reserve-designation", first),
+                        second => Assert.Equal("land.position.operation-1.second-player.reserve-designation", second));
                 Assert.Equal(journey.TurnThreeHolder, await AssertTurnThreeDiscovery(http, seats));
             }
-            if (turnThree && position == LaterSuccessorReserves[0])
+            if (terminal is not null && position == endOfTurn)
+            {
+                Assert.Equal(3, CampaignHostObservation.Query(live, seats[0].Audience).Position?.GameTurn);
+                Assert.Equal(LaterSuccessorReserves[(firstStage == 3 ? 2 : 0)..], reserves);
+                Assert.NotNull(unusedDeclarationRef);
+                Assert.NotNull(lastAccepted);
+                await AssertTerminal(http, seats, fixture, clock, request, live, terminal.Expected, lastAccepted.Value, unusedDeclarationRef);
+                if (terminal.AuditPrefixTail)
+                {
+                    // Every persisted prefix from the Turn 3 Stage 2 declaration to the result.
+                    // The earlier Wells v2 prefixes are audited by the Turn 3 entry rows.
+                    var prefixes = await fixture.AssertEveryPersistedPendingPrefix(request, live, "a5b-terminal",
+                        allowNewSuccessorTail: true, firstPrefix: handoffPrefix);
+                    Assert.Equal(PendingOracleAssertions.HistoryCount(live), prefixes);
+                    Assert.InRange(prefixes - handoffPrefix, 40, prefixes);
+                    TestContext.Current.TestOutputHelper?.WriteLine($"Audited persisted prefixes {handoffPrefix}..{prefixes - 1} of {prefixes}.");
+                }
+                return;
+            }
+            if (terminal is null && turnThree && position == LaterSuccessorReserves[0])
             {
                 Assert.Equal(3, CampaignHostObservation.Query(live, seats[0].Audience).Position?.GameTurn);
                 Assert.Equal(54, checkpoint.ContractVersion);
@@ -120,13 +213,24 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 var before = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
                 AssertCheckpointTamper(live, before[^1]);
                 Assert.NotNull(unusedDeclarationRef);
+                // Stage 2 Reserve is offered to its owner alone. The paired FromStageTwo rows play it.
+                var owners = new List<CampaignSeatCredential>();
                 foreach (var seat in seats)
                 {
-                    AssertRuleNotImplemented(await http.OpenForSeatResponse(seat));
-                    AssertRuleNotImplemented(await http.OpeningResponse(seat, "land.stage-entry-reserve", "stage-entry-reserve"));
-                    AssertRuleNotImplemented(await http.SubmitResponse(seat, "land.stage-entry-reserve", "stage-entry-reserve",
-                        checkpoint.StateVersion, unusedDeclarationRef));
+                    var (status, discovery) = await http.OpenForSeatResponse(seat);
+                    Assert.Equal(HttpStatusCode.OK, status);
+                    var offers = ParseOpen(discovery);
+                    if (offers.Count == 0)
+                    {
+                        Assert.Equal(HttpStatusCode.Conflict, (await http.OpeningResponse(seat, "land.stage-entry-reserve", "stage-entry-reserve")).Status);
+                        continue;
+                    }
+                    var offer = Assert.Single(offers);
+                    Assert.Equal("stage-entry-reserve", offer.OpeningStage);
+                    Assert.False(offer.RuleNotImplemented);
+                    owners.Add(seat);
                 }
+                Assert.Single(owners);
                 Assert.Equal(before, await fixture.ReadCanonicalCheckpointEvents(request.CampaignId));
                 if (!journey.ContactLab && request.Seed == 106)
                 {
@@ -150,6 +254,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 Assert.Equal(forward.EventStreamHash, replay.EventStreamHash);
                 Assert.Equal(forward.ReconstructedSnapshotBytes, replay.ReconstructedSnapshotBytes);
                 if (!turnThree) return;
+                // The directed block is over. Later positions have one owner again.
+                if (terminal is not null && position != endOfTurn) laterStageContact = null;
             }
             if (position == stop)
             {
@@ -190,11 +296,16 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             }
 
             var candidates = new List<(CampaignSeatCredential Seat, string Stage, string Action, string Element)>();
-            foreach (var seat in seats)
+            // The lighter walk asks both seats, and reads both observations, at every Reserve and
+            // throughout its Combat block. Elsewhere it asks the last owner first.
+            var bothSeats = !lean || position.EndsWith("reserve-designation", StringComparison.Ordinal)
+                || laterStageContact is { } block && position.StartsWith(block.RolePrefix, StringComparison.Ordinal);
+            foreach (var seat in seats.OrderBy(value => !bothSeats && value == leanOwner ? 0 : 1))
             {
+                if (!bothSeats && candidates.Count > 0) break;
                 var (status, discovery) = await http.OpenForSeatResponse(seat);
                 Assert.Equal(HttpStatusCode.OK, status);
-                var observation = await ReadObservation(http, seat);
+                var observation = bothSeats ? await ReadObservation(http, seat) : (Status: HttpStatusCode.OK, Body: "");
                 Assert.Equal(HttpStatusCode.OK, observation.Status);
                 var other = seats.Single(value => value.Audience != seat.Audience);
                 foreach (var enemy in CampaignOpenSeatCatalog.OwnedElementIds(live, other.Audience))
@@ -203,6 +314,9 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     Assert.DoesNotContain(identifier, discovery, StringComparison.Ordinal);
                     Assert.DoesNotContain(identifier, observation.Body, StringComparison.Ordinal);
                 }
+                // The game-over marker never appears while a decision exists.
+                Assert.DoesNotContain("\"terminal\"", discovery, StringComparison.Ordinal);
+                Assert.DoesNotContain("\"terminal\"", observation.Body, StringComparison.Ordinal);
                 foreach (var entry in ParseOpen(discovery))
                 {
                     Assert.False(entry.RuleNotImplemented);
@@ -223,13 +337,15 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 live = journal.ReadVerified(request.CampaignId);
                 checkpoint = CampaignExercises.QueryCheckpoint(live);
                 Assert.Equal(54, checkpoint.ContractVersion);
+                var declared = Assert.IsType<int>(CampaignHostObservation.Query(live, seats[0].Audience).Position?.OperationStage);
                 position = checkpoint.PositionId;
-                Assert.Equal("land.position.operation-1.first-player.reserve-designation", position);
+                Assert.Equal($"land.position.operation-{declared}.first-player.reserve-designation", position);
+                Assert.Equal(terminal is null ? 1 : reserves.Count == 0 ? firstStage : 3, declared);
             }
             var combatBlock = laterStageContact is { } target && position.StartsWith(target.RolePrefix, StringComparison.Ordinal);
             if (!combatBlock)
                 Assert.Single(candidates.Select(option => option.Seat.Audience).Distinct());
-            foreach (var offer in candidates.Where(candidate => candidate.Stage is "stage-entry-movement" or "stage-entry-reserve"))
+            foreach (var offer in candidates.Where(candidate => !lean && candidate.Stage is "stage-entry-movement" or "stage-entry-reserve"))
             {
                 var draft = offer.Stage == "stage-entry-reserve"
                     ? CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(live, offer.Seat.Audience)
@@ -255,6 +371,8 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                     Assert.Single(accepted.Evidence!.EventRecords);
                 }
             }
+            if (terminal is not null && await AdvanceRunner(http, candidates, terminal.Runners))
+                continue;
             var selected = candidates.Where(value => value.Stage != "stage-entry-movement")
                 .OrderBy(value => value.Element, StringComparer.Ordinal).Last();
             var cut = await QueryOpeningForOpenSeatTest(http, selected.Seat, selected.Element, selected.Stage);
@@ -310,7 +428,7 @@ public sealed partial class CampaignDurableAuthorityJournalTests
                 if (reserves.Count == 0 || reserves[^1] != position)
                 {
                     reserves.Add(position);
-                    if (!turnThree && reserves.Count is 1 or 3)
+                    if ((!turnThree || terminal is not null) && reserves.Count is 1 or 3)
                         SuccessorOwnershipAssertions.AssertStageReserveRequiresRetainedWorld(live, selected.Seat.Audience);
                 }
                 var other = seats.Single(seat => seat.Audience != selected.Seat.Audience);
@@ -338,8 +456,123 @@ public sealed partial class CampaignDurableAuthorityJournalTests
             }
             var submitted = await http.SubmitResponse(selected.Seat, selected.Element, selected.Action, cut.Revision, action);
             Assert.True(submitted.Status == HttpStatusCode.OK, $"{position}/{selected.Stage}: {submitted}");
+            lastAccepted = (selected.Seat, selected.Element, selected.Action, cut.Revision, action);
+            leanOwner = selected.Seat;
         }
-        Assert.Fail($"Did not reach {stop}.");
+        Assert.Fail($"Did not reach {(terminal is null ? stop : endOfTurn)}.");
+    }
+
+    private static async Task AssertResultAfterSetup(OwnerHttpHarness http, CampaignSeatCredential[] seats,
+        CampaignDurableAuthorityJournal journal, JournalFixture fixture, ManualClock clock, CampaignCreationRequest request,
+        TerminalJourney terminal, (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference) last,
+        string unusedDeclarationRef)
+    {
+        var live = journal.ReadVerified(request.CampaignId);
+        Assert.Equal("land.position.end-of-turn", CampaignExercises.QueryCheckpoint(live).PositionId);
+        Assert.Equal(3, CampaignHostObservation.Query(live, seats[0].Audience).Position?.GameTurn);
+        await AssertTerminal(http, seats, fixture, clock, request, live, terminal.Expected, last, unusedDeclarationRef);
+    }
+
+    // Moves one designated element one hex along its column toward its well, over HTTP.
+    // A later turn allows one hex per stage, so the shared setup starts the walk in Turn 1.
+    private static async Task<bool> AdvanceRunner(OwnerHttpHarness http,
+        List<(CampaignSeatCredential Seat, string Stage, string Action, string Element)> candidates,
+        Dictionary<string, string> runners)
+    {
+        foreach (var move in candidates.Where(value => value.Stage is "movement" or "second-movement" or "stage-entry-movement"
+            && runners.ContainsKey(value.Element)))
+        {
+            var opening = await QueryOpeningForOpenSeatTest(http, move.Seat, move.Element, move.Stage);
+            var offers = opening.Visible.GetProperty("movementOffers").EnumerateArray().ToArray();
+            if (offers.Length == 0) continue;
+            var origin = offers[0].GetProperty("originLocationId").GetString()!;
+            var well = runners[move.Element];
+            Assert.Equal(well[..3], origin[..3]);
+            int Row(string location) => int.Parse(location[5..], System.Globalization.CultureInfo.InvariantCulture);
+            if (Row(origin) == Row(well)) continue;
+            var next = Row(origin) + Math.Sign(Row(well) - Row(origin));
+            var destination = $"{well[..5]}{next.ToString("D2", System.Globalization.CultureInfo.InvariantCulture)}";
+            var index = Array.FindIndex(offers, value => value.GetProperty("destinationLocationId").GetString() == destination);
+            if (index < 0) continue;
+            var moved = await http.SubmitResponse(move.Seat, move.Element, move.Action, opening.Revision, opening.Refs[index]);
+            Assert.True(moved.Status == HttpStatusCode.OK, $"{move.Element} to {destination}: {moved}");
+            return true;
+        }
+        return false;
+    }
+
+    // After the final End of Turn both seats see one identical result, nothing is offered,
+    // every new request is refused, and the journal keeps its bytes.
+    private static async Task AssertTerminal(OwnerHttpHarness http, CampaignSeatCredential[] seats, JournalFixture fixture,
+        ManualClock clock, CampaignCreationRequest request, ExerciseSession live, CampaignHostTerminal expected,
+        (CampaignSeatCredential Seat, string Element, string Action, long Revision, string Reference) last, string unusedDeclarationRef)
+    {
+        var checkpoint = CampaignExercises.QueryCheckpoint(live);
+        Assert.Equal(42, checkpoint.ContractVersion);
+        Assert.Equal(expected, CampaignHostAdapter.QueryTerminal(live));
+        var marker = $"{{\"result\":\"{expected.Result}\",\"axisWells\":{expected.AxisWells},\"commonwealthWells\":{expected.CommonwealthWells},\"turn\":3}}";
+        SuccessorOwnershipAssertions.AssertCompletedStageAddresses(live, 3);
+        var rollover = CampaignHostAdapter.TryCompleteStageEntrySystemStep(live);
+        Assert.NotNull(rollover);
+        Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, rollover.Value.Result.RejectionReason);
+        Assert.Null(rollover.Value.Result.SuccessorSession);
+        Assert.False(CampaignHostAdapter.CanRollOverSuccessorTurn(live));
+
+        var before = await fixture.ReadCanonicalCheckpointEvents(request.CampaignId);
+        var revisions = new List<string>();
+        foreach (var seat in seats)
+        {
+            var (status, discovery) = await http.OpenForSeatResponse(seat);
+            Assert.Equal(HttpStatusCode.OK, status);
+            using (var found = JsonDocument.Parse(discovery))
+            {
+                Assert.Equal(0, found.RootElement.GetProperty("open").GetArrayLength());
+                Assert.Equal(marker, found.RootElement.GetProperty("terminal").GetRawText());
+            }
+            var observation = await ReadObservation(http, seat);
+            Assert.Equal(HttpStatusCode.OK, observation.Status);
+            using (var view = JsonDocument.Parse(observation.Body))
+            {
+                Assert.Equal(marker, view.RootElement.GetProperty("terminal").GetRawText());
+                Assert.True(view.RootElement.GetProperty("worldAvailable").GetBoolean());
+                Assert.Equal("land.position.end-of-turn", view.RootElement.GetProperty("position").GetProperty("positionId").GetString());
+                Assert.Equal(3, view.RootElement.GetProperty("position").GetProperty("gameTurn").GetInt32());
+                revisions.Add(view.RootElement.GetProperty("observationRevision").GetString()!);
+            }
+            Assert.Equal(observation.Body, (await ReadObservation(http, seat)).Body);
+            var other = seats.Single(value => value.Audience != seat.Audience);
+            foreach (var enemy in CampaignOpenSeatCatalog.OwnedElementIds(live, other.Audience))
+            {
+                var identifier = JsonSerializer.Serialize(enemy);
+                Assert.DoesNotContain(identifier, discovery, StringComparison.Ordinal);
+                Assert.DoesNotContain(identifier, observation.Body, StringComparison.Ordinal);
+            }
+            foreach (var stage in new[] { "stage-entry-initiative-declaration", "stage-entry-reserve", "post-combat-pass", "cycle-control" })
+                AssertGameOver(await http.OpeningResponse(seat, "land." + stage, stage));
+            AssertGameOver(await http.SubmitResponse(seat, "land.stage-entry-initiative-declaration",
+                "stage-entry-initiative-declaration", checkpoint.StateVersion, unusedDeclarationRef));
+            AssertGameOver(await http.SubmitResponse(seat, last.Element, last.Action, last.Revision + 1, last.Reference));
+        }
+        Assert.Equal(2, revisions.Distinct(StringComparer.Ordinal).Count());
+        // The exact final submission still returns its receipt. Nothing new is appended.
+        Assert.Equal(HttpStatusCode.OK, (await http.SubmitResponse(last.Seat, last.Element, last.Action, last.Revision, last.Reference)).Status);
+        Assert.Equal(before, await fixture.ReadCanonicalCheckpointEvents(request.CampaignId));
+
+        var restored = fixture.Open(clock).ReadVerified(request.CampaignId);
+        Assert.Equal(expected, CampaignHostAdapter.QueryTerminal(restored));
+        var cold = CampaignExercises.Reconstruct(restored);
+        var forward = CampaignExercises.Reconstruct(live);
+        Assert.True(forward.IsVerified && cold.IsVerified);
+        Assert.Equal(forward.EventStreamHash, cold.EventStreamHash);
+        Assert.Equal(forward.ReconstructedSnapshotBytes, cold.ReconstructedSnapshotBytes);
+        AssertCheckpointTamper(live, before[^1]);
+    }
+
+    private static void AssertGameOver((HttpStatusCode Status, string Body) response)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, response.Status);
+        using var json = JsonDocument.Parse(response.Body);
+        Assert.Equal(CampaignOwnerSubmissionResult.GameOverCode, json.RootElement.GetProperty("code").GetString());
     }
 
     private static async Task<CampaignActionAudience> AssertTurnThreeDiscovery(OwnerHttpHarness http, CampaignSeatCredential[] seats)
@@ -370,6 +603,10 @@ public sealed partial class CampaignDurableAuthorityJournalTests
         JournalFixture fixture, string campaignId, ExerciseSession session, string unusedDeclarationRef)
     {
         var before = await fixture.ReadCanonicalCheckpointEvents(campaignId);
+        // Only the Wells packs define a result. Here the scenario end stays an explicit refusal.
+        Assert.Null(CampaignHostAdapter.QueryTerminal(session));
+        foreach (var seat in seats)
+            Assert.Null(CampaignHostObservation.Query(session, seat.Audience).Terminal);
         var terminal = CampaignHostAdapter.TryCompleteStageEntrySystemStep(session);
         Assert.NotNull(terminal);
         Assert.Equal(CampaignActionSubmissionRejectionReason.RuleNotImplemented, terminal.Value.Result.RejectionReason);

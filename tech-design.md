@@ -134,9 +134,13 @@ of second-side Reserve after all first-side passes. A third stop verifies Stage 
 The Host admits Stage 1 after the second rollover when the retained V55 entries close the initial
 third-stage second-side Assault and the successor terminal pass in sequence. Reserve requires
 the settled World retained by the current preamble. Both acting sides reuse the successor keys
-through the Stage 2 declaration and preamble. At the unsupported Stage 2 Reserve boundary,
-Core distinguishes unavailable rules from malformed authority. Discovery, opening and new
-submissions return HTTP 409 with `rule-not-implemented` for either seat. Existing receipts
+through all three stages of that turn. A further intact rollover would be the next unsupported
+Reserve. There Core distinguishes unavailable rules from malformed authority, and discovery,
+opening and new submissions return HTTP 409 with `rule-not-implemented` for either seat.
+The scenario's final turn does not roll over. For the Wells packs the Host derives the result
+from the terminal pass and its settled World through `CampaignHostAdapter.QueryTerminal`.
+Both observations and discovery carry the same `terminal` object, and openings and new
+submissions return HTTP 409 with `game-over`. No event records the result. Existing receipts
 remain retryable. Stage and turn identity come from accepted history and stage CP accounting rolls
 forward through native Reserve V58. The [roadmap](docs/roadmap/pre-alpha-roadmap.md#current-checkpoint-and-next-gates)
 owns current coverage and open Reaction/executor/real-content gates. The separate

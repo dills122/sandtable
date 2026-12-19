@@ -17,10 +17,25 @@ internal sealed record WellsTallyRow(int GameTurn, int TotalWells, int NorthWell
 
 internal static class WellsTally
 {
-    private const string ScenarioId = "race-to-the-wells";
     private const string SourceId = "sandtable-race-to-the-wells";
     private const string NorthSideId = "axis";
     private const string SouthSideId = "commonwealth";
+
+    // Every admitted pack marks its wells and sides the same way, so one control rule serves them all.
+    internal static bool Admits(CampaignContentContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (context.ArtifactV6 is not { } artifact) return false;
+        var (admitted, scenarioId) = artifact.Identity.PackId switch
+        {
+            Cna1979BreakdownContentCatalog.RaceToTheWellsPackId => (Cna1979BreakdownContentCatalog.RaceToTheWellsArtifact, "race-to-the-wells"),
+            Cna1979BreakdownContentCatalog.RaceToTheWellsContactLabPackId =>
+                (Cna1979BreakdownContentCatalog.RaceToTheWellsContactLabArtifact, "race-to-the-wells-contact-lab"),
+            Cna1979BreakdownContentCatalog.RaceToTheWellsV2PackId => (Cna1979BreakdownContentCatalog.RaceToTheWellsV2Artifact, "race-to-the-wells-v2"),
+            _ => (null, null),
+        };
+        return admitted is not null && artifact.Identity == admitted.Identity && context.Scenario.ScenarioId == scenarioId;
+    }
 
     /// <summary>
     /// Computes one preview tally row from a verified terminal post-combat pass and its retained
@@ -34,9 +49,10 @@ internal static class WellsTally
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(terminalPass);
-        if (context.ArtifactV6 is not { } artifact || artifact.Identity != Cna1979SyntheticContentCatalog.RaceToTheWellsArtifactV6.Identity
-            || context.Scenario.ScenarioId != ScenarioId || !CampaignWorldV6Validator.IsValid(world, artifact, context.Scenario))
+        if (context.ArtifactV6 is not { } artifact || !Admits(context)
+            || !CampaignWorldV6Validator.IsValid(world, artifact, context.Scenario))
             throw new ArgumentException("Wells tally requires the admitted Race to the Wells world.", nameof(context));
+        var scenarioId = context.Scenario.ScenarioId;
 
         var ledger = world.Elements[0].OperationalState;
         var gameTurn = ledger.LedgerGameTurn;
@@ -56,7 +72,7 @@ internal static class WellsTally
             .Select(location => location.LocationId).ToHashSet(StringComparer.Ordinal);
         var sides = definition.LegacyDefinition.Elements.ToDictionary(element => element.ElementId,
             element => element.SideId, StringComparer.Ordinal);
-        var initial = definition.InitialPlacementCombatFacts.Where(facts => facts.ScenarioId == ScenarioId)
+        var initial = definition.InitialPlacementCombatFacts.Where(facts => facts.ScenarioId == scenarioId)
             .ToDictionary(facts => facts.ElementId, facts => facts.InitialComponentToes.Sum(toe => (long)toe.CurrentToe), StringComparer.Ordinal);
         var current = world.Elements.ToDictionary(element => element.ElementId,
             element => element.Components.Sum(component => (long)component.CurrentToe), StringComparer.Ordinal);

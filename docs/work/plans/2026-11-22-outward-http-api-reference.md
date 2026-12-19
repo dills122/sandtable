@@ -174,6 +174,9 @@ initial setup. The following additive accepted-step contracts are replayed from 
 | 148 | `native-turn-start-fleet-assignment` |
 | 149 | `native-turn-start-fleet-repair` |
 
+After the final End of Turn of a Wells pack, discovery and both observations carry the same
+`terminal` result, and openings and new submissions return HTTP 409 `game-over`
+(see [the terminal result](../wells-terminal-result.md)).
 A refused boundary System step returns HTTP 409 `rule-not-implemented` and is logged for the
 operator. A retry of an already accepted and authenticated owner submission returns its retained
 receipt before trying to drain the new boundary. No existing route or Maproom stage name changes.

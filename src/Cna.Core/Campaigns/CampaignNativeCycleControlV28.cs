@@ -50,7 +50,7 @@ internal record CampaignNativeCycleControlV28(
         {
             if (!SupportsRepeatRole(release, history))
                 throw new CampaignRuleNotImplementedException(
-                    "This occurrence does not support a second-side Repeat.");
+                    "This occurrence does not support Repeat.");
             var witness = RepeatWitness(release, context, contacts)
                 ?? throw new InvalidOperationException("Repeat requires a supported movement witness and retained Combat cursor.");
             witnessActionId = witness.ActionId;
@@ -83,10 +83,13 @@ internal record CampaignNativeCycleControlV28(
             next.PositionId, witnessActionId);
     }
 
+    // The one answer to "can this occurrence continue after Repeat": the offer, the submission and
+    // replay all read it. A turn entered by rollover continues either role in any stage. The initial
+    // turn has a repeated cycle only for Stage 1's first acting side (#779).
     internal static bool SupportsRepeatRole(CampaignNativeReserveReleaseStateV27 release, IReadOnlyList<object>? history) =>
-        release.Position.ActorRole == LandActorRole.FirstActingSide
-        || release.Position is { ActorRole: LandActorRole.SecondActingSide, OperationStage: 1 or 2 or 3 }
-            && history?.OfType<CampaignNativeEndOfTurnV55>().LastOrDefault()?.NextGameTurn == release.Position.GameTurn;
+        release.Position is { ActorRole: LandActorRole.FirstActingSide or LandActorRole.SecondActingSide, OperationStage: 1 or 2 or 3 }
+        && (history?.OfType<CampaignNativeEndOfTurnV55>().LastOrDefault()?.NextGameTurn == release.Position.GameTurn
+            || release.Position is { ActorRole: LandActorRole.FirstActingSide, OperationStage: 1 });
 
     internal static MoveElementAction? RepeatWitness(CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context, CampaignContactJournal contacts) =>

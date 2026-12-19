@@ -19,12 +19,22 @@ public sealed record CampaignHostObservationElement(string ElementId, string Par
 public sealed record CampaignHostObservationContact(string Handle, string ObserverFormationId,
     string ApparentLocationId, string Identification, string Access, bool IsCurrent);
 
+/// <summary>The same final result for both seats once the scenario's last turn has ended.</summary>
+public sealed record CampaignHostTerminal(string Result, int AxisWells, int CommonwealthWells, int Turn);
+
 public sealed record CampaignHostObservation(CampaignHostObservationPosition? Position,
     bool WorldAvailable, IReadOnlyList<CampaignHostObservationLocation> VisibleLocations,
     IReadOnlyList<CampaignHostObservationEdge> VisibleEdges,
     IReadOnlyList<CampaignHostObservationElement> OwnElements,
     IReadOnlyList<CampaignHostObservationContact> ApparentContacts)
 {
+    /// <summary>
+    /// Null until the game is over. A terminal game offers no decision to either seat.
+    /// Omitted from JSON while null, so every earlier observation keeps its bytes.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CampaignHostTerminal? Terminal { get; init; }
+
     public static CampaignHostObservation Unavailable(CampaignHostObservationPosition? position = null) =>
         new(position, false, [], [], [], []);
 
@@ -95,7 +105,8 @@ public sealed record CampaignHostObservation(CampaignHostObservationPosition? Po
                 .ThenBy(value => value.SecondLocationId, StringComparer.Ordinal)
                 .Select(value => new CampaignHostObservationEdge(value.FirstLocationId, value.SecondLocationId)).ToArray(),
             own.Select(value => new CampaignHostObservationElement(value.ElementId, value.ParentFormationId,
-                value.CurrentLocationId, value.ElementId)).ToArray(), contacts);
+                value.CurrentLocationId, value.ElementId)).ToArray(), contacts)
+        { Terminal = CampaignHostAdapter.QueryTerminal(session) };
     }
 
     private static string? Side(LandSide? side) => side switch

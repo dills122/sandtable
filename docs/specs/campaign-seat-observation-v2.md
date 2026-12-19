@@ -25,6 +25,7 @@ return 401, rejected origin or remote address returns 403, malformed requests re
 | `visibleEdges` | `firstLocationId`, `secondLocationId` from the published topology. |
 | `ownElements` | `elementId`, `parentFormationId`, `currentLocationId`, `displayLabel` (ID fallback), for independently placed own elements only. |
 | `apparentContacts` | Formation-accessible contact views: opaque `handle`, `observerFormationId`, `apparentLocationId`, `identification`, `access`, `isCurrent`. Lost contacts remain explicitly non-current; never substitute authoritative opposing identities or placement. |
+| `terminal` | Present only once the game is over: `result` (`AxisWin`, `CommonwealthWin` or `Draw`), `axisWells`, `commonwealthWells`, `turn`. Both seats receive the same object. It is absent while play continues, so earlier responses and revisions are unchanged. |
 
 The response reads a single verified committed head. It does not preview system steps
 (the discovery route may preview them), create openings, persist events, update timing

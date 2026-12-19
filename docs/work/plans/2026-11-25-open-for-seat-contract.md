@@ -40,6 +40,9 @@ Response (`200`):
 - `ruleNotImplemented: true` means the decision is genuinely open but the engine cannot resolve it yet (today: a
   Reaction window); the opening call will answer `rule-not-implemented`.
 - An empty `open` list means nothing is open for this seat now (other side acting, or position not wired).
+- When the game is over the response also carries `"terminal": { "result", "axisWells", "commonwealthWells", "turn" }`
+  for both seats, with an empty `open` list. The property is absent while the game continues. See
+  [the terminal result](../wells-terminal-result.md).
 - Errors: `401` bad/forged/expired/wrong-campaign credential, `403` gate, `409 unavailable` if Core rejects its own
   forced System step.
 

@@ -55,47 +55,71 @@ public static class SuccessorOwnershipAssertions
             }
             Assert.Equal("land.position.operation-1.first-player.reserve-designation", CampaignExercises.QueryCheckpoint(fork).PositionId);
             Assert.True(CampaignExercises.Reconstruct(fork).IsVerified);
-            var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(fork.CurrentHistory[^1]);
-            Assert.False(CampaignHostAdapter.IsUnsupportedSuccessorReserve(fork));
-            var owner = repair.FirstSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
-            var other = owner == holder ? waiting : holder;
-            var opening = CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, owner);
-            Assert.NotEmpty(opening.PrivateActionIds);
-            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, other));
-            foreach (var id in opening.PrivateActionIds)
-            {
-                var reserve = new CampaignActionSubmission(1, repair.CampaignId, repair.StateVersion, repair.NextPositionId, owner, id);
-                var accepted = CampaignHostAdapter.SubmitStageEntryReserve(fork, reserve);
-                Assert.True(accepted.IsAccepted);
-                Assert.True(CampaignExercises.Reconstruct(accepted.SuccessorSession!).IsVerified);
-                Assert.False(CampaignHostAdapter.SubmitStageEntryReserve(fork, reserve with { Audience = other }).IsAccepted);
-            }
+            AssertSuccessorReserveAuthority(fork, session);
+        }
+    }
 
-            var rollover = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, repair.GameTurn - 1,
-                "land.position.initiative-determination");
-            var prior = rollover with { GameTurn = rollover.GameTurn - 1 };
-            var entry = Assert.IsType<RetainedOccurrenceEvent>(fork.RetainedEvents.Find(rollover));
-            var initial = Assert.IsType<RetainedOccurrenceEvent>(fork.RetainedEvents.Find(prior));
-            Refuses(rollover, entry with { Predecessor = null });
-            Refuses(rollover, entry with { Predecessor = session });
-            Refuses(rollover, initial);
-            Refuses(prior, initial with { Predecessor = null });
-            var address = OccurrenceEventAddress.ForKey(fork, CheckpointKey.TurnBoundary);
-            Refuses(address, fork.RetainedEvents.Find(address)! with { World = null });
+    // The Reserve that follows a second rollover belongs to exactly one seat, accepts every
+    // offered action, and refuses each way its rollover authority can be malformed.
+    private static void AssertSuccessorReserveAuthority(ExerciseSession fork, ExerciseSession? notAnEndOfTurn = null)
+    {
+        var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(fork.CurrentHistory[^1]);
+        Assert.False(CampaignHostAdapter.IsUnsupportedSuccessorReserve(fork));
+        var owner = repair.FirstSide == LandSide.Axis ? CampaignActionAudience.Axis : CampaignActionAudience.Commonwealth;
+        var other = owner == CampaignActionAudience.Axis ? CampaignActionAudience.Commonwealth : CampaignActionAudience.Axis;
+        var opening = CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, owner);
+        Assert.NotEmpty(opening.PrivateActionIds);
+        Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(fork, other));
+        foreach (var id in opening.PrivateActionIds)
+        {
+            var reserve = new CampaignActionSubmission(1, repair.CampaignId, repair.StateVersion, repair.NextPositionId, owner, id);
+            var accepted = CampaignHostAdapter.SubmitStageEntryReserve(fork, reserve);
+            Assert.True(accepted.IsAccepted);
+            Assert.True(CampaignExercises.Reconstruct(accepted.SuccessorSession!).IsVerified);
+            Assert.False(CampaignHostAdapter.SubmitStageEntryReserve(fork, reserve with { Audience = other }).IsAccepted);
+        }
 
-            void Refuses(OccurrenceEventAddress key, RetainedOccurrenceEvent invalid)
-            {
-                var broken = SessionTamper.Clone(fork);
-                SessionTamper.Set(broken, nameof(ExerciseSession.RetainedEvents), fork.RetainedEvents.Set(key, invalid));
-                Assert.False(CampaignHostAdapter.IsUnsupportedSuccessorReserve(broken));
-                Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(broken, holder));
-                Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(broken, waiting));
-                var attempt = CampaignHostAdapter.SubmitStageEntryReserve(broken, new CampaignActionSubmission(1,
-                    repair.CampaignId, repair.StateVersion, repair.NextPositionId, owner, new CompleteReserveDesignationAction().ActionId));
-                Assert.Equal(CampaignActionSubmissionRejectionReason.InvalidAuthority, attempt.RejectionReason);
-                Assert.Null(attempt.SuccessorSession);
-                Assert.Null(attempt.Evidence);
-            }
+        var rollover = new OccurrenceEventAddress(CheckpointKey.TurnBoundary, repair.GameTurn - 1,
+            "land.position.initiative-determination");
+        var prior = rollover with { GameTurn = rollover.GameTurn - 1 };
+        var entry = Assert.IsType<RetainedOccurrenceEvent>(fork.RetainedEvents.Find(rollover));
+        var initial = Assert.IsType<RetainedOccurrenceEvent>(fork.RetainedEvents.Find(prior));
+        Refuses(rollover, entry with { Predecessor = null });
+        if (notAnEndOfTurn is not null) Refuses(rollover, entry with { Predecessor = notAnEndOfTurn });
+        Refuses(rollover, initial);
+        Refuses(prior, initial with { Predecessor = null });
+        var address = OccurrenceEventAddress.ForKey(fork, CheckpointKey.TurnBoundary);
+        Refuses(address, fork.RetainedEvents.Find(address)! with { World = null });
+
+        // A turn whose previous turn was itself entered by rollover is the next unsupported
+        // Reserve. It is refused as such, in every stage, and never offered.
+        var third = Tampered(prior, initial with { Predecessor = entry.Predecessor });
+        Assert.True(CampaignHostAdapter.IsUnsupportedSuccessorReserve(third));
+        foreach (var seat in new[] { owner, other })
+            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(third, seat));
+        Assert.False(Complete(third).IsAccepted);
+
+        ExerciseSession Tampered(OccurrenceEventAddress key, RetainedOccurrenceEvent invalid)
+        {
+            var broken = SessionTamper.Clone(fork);
+            SessionTamper.Set(broken, nameof(ExerciseSession.RetainedEvents), fork.RetainedEvents.Set(key, invalid));
+            return broken;
+        }
+
+        ExerciseStepResult Complete(ExerciseSession head) => CampaignHostAdapter.SubmitStageEntryReserve(head,
+            new CampaignActionSubmission(1, repair.CampaignId, repair.StateVersion, repair.NextPositionId, owner,
+                new CompleteReserveDesignationAction().ActionId));
+
+        void Refuses(OccurrenceEventAddress key, RetainedOccurrenceEvent invalid)
+        {
+            var broken = Tampered(key, invalid);
+            Assert.False(CampaignHostAdapter.IsUnsupportedSuccessorReserve(broken));
+            foreach (var seat in new[] { owner, other })
+                Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(broken, seat));
+            var attempt = Complete(broken);
+            Assert.Equal(CampaignActionSubmissionRejectionReason.InvalidAuthority, attempt.RejectionReason);
+            Assert.Null(attempt.SuccessorSession);
+            Assert.Null(attempt.Evidence);
         }
     }
 
@@ -146,15 +170,14 @@ public static class SuccessorOwnershipAssertions
         }
     }
 
+    // Stage 1 of the turn after the second rollover is complete and Stage 2 Reserve is open.
     public static void AssertTurnThreeStageOne(ExerciseSession session)
     {
         AssertCompletedStageAddresses(session, 3, 1);
         var repair = Assert.IsType<CampaignNativeNoObligationFleetRepairV54>(session.CurrentHistory[^1]);
         Assert.Equal(3, repair.GameTurn);
         Assert.Equal(2, repair.OperationStage);
-        Assert.True(CampaignHostAdapter.IsUnsupportedSuccessorReserve(session));
-        foreach (var seat in new[] { CampaignActionAudience.Axis, CampaignActionAudience.Commonwealth })
-            Assert.Throws<InvalidOperationException>(() => CampaignHostAdapter.QueryStageEntryReserveOwnerDraft(session, seat));
+        AssertSuccessorReserveAuthority(session);
     }
 
     public static void AssertCompletedStageAddresses(ExerciseSession session, int turn, int lastStage = 3)
