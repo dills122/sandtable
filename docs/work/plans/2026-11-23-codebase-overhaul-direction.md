@@ -481,7 +481,7 @@ introduce, not just easier to catch after the fact.
 > comments are explicit: *"registration is code-owned, never supplied by a proposal"* and
 > *"Refreshed entries are frozen only after provenance regeneration and semantic
 > comparison."* The one prior real instance of refreshing these pins
-> (`docs/work/reviews/2026-10-25-evidence-revisions-author.md`) was a multi-day,
+> (`docs-archive-2026-12-19:docs/work/reviews/2026-10-25-evidence-revisions-author.md`) was a multi-day,
 > human-reviewed effort with dedicated archival tooling — not something to push through
 > unilaterally, agent or human.
 >

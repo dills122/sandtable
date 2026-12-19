@@ -20,8 +20,8 @@ These are proposed semantic contracts, not implemented events or approved produc
 | Land rules, PDF p24-25, 15.61 and 15.71-15.87 | Both Morale checks determine one final differential; each side's ordered assault pair also supplies its sum tests. Preserve pre-loss strength, asymmetric rounding and Retreat priority. |
 | [Full rules](https://www.spigames.net/PDFv2/CampaignNorthAfrica.pdf), PDF p67-68, Logistics 50.0-50.17 | Debit accessible ammunition when committed TOE is used, including defensive assault. Stock elsewhere or still on a convoy is not carried ammunition. |
 | [September errata](https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf), 50.2 and 50.12 | Infantry spends one Ammo Point per TOE used; ammunitionless surrender needs an assault, not mere adjacency. |
-| [Mutable-state research](../research/combat-mutable-state-spike.md) | Reuse current TOE and CP/Cohesion; one-use carried ammunition and explicit result obligations remain proposed additions. |
-| [RNG research and goldens](../research/combat-rng-golden-spike.md) | Proposed role-ordered eight dice plus conditional capture die; all five selected columns and correlated results must be covered. No seed selects admission. |
+| [Mutable-state research](../history/combat-delivery.md "archived: docs/research/combat-mutable-state-spike.md") | Reuse current TOE and CP/Cohesion; one-use carried ammunition and explicit result obligations remain proposed additions. |
+| [RNG research and goldens](../history/combat-delivery.md "archived: docs/research/combat-rng-golden-spike.md") | Proposed role-ordered eight dice plus conditional capture die; all five selected columns and correlated results must be covered. No seed selects admission. |
 
 Land pages 13, 19 and 24 and Logistics pages 67-68 were visually checked for this packet; errata
 text was checked. Source locators establish rules facts. Event atomicity and serialization below

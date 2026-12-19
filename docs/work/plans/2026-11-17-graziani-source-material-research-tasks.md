@@ -2,7 +2,7 @@
 
 **Supersedes:** the earlier same-day draft of this file. That draft didn't
 account for findings already recorded in
-[2026-11-16-graziani-source-material-research.md](2026-11-16-graziani-source-material-research.md)
+[2026-11-16-graziani-source-material-research.md](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-16-graziani-source-material-research.md")
 (PR #353) and re-listed work as open that's already resolved. This version
 only lists what's actually still open.
 
@@ -197,5 +197,5 @@ already sitting on both units in `CampaignSourceMatruhFormation.cs`.
   formations getting real ratings, not just one.
 - Once any of these land, the next code step is the same as before:
   add the fact(s)/ruling to the relevant file and rerun the readiness
-  diagnostic (`docs/work/plans/2026-11-16-graziani-readiness-and-combat-plan.md`
+  diagnostic (`docs-archive-2026-12-19:docs/work/plans/2026-11-16-graziani-readiness-and-combat-plan.md`
   §1) to confirm what actually moves.

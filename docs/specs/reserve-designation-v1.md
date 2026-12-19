@@ -12,9 +12,9 @@ with Reserve. `MOV-TASK-005` subsequently advances the live Campaign Observation
 contract 5 and `sandtable.observation.movement-side-safe.v1` while preserving the audience-visible
 revision behavior specified here.
 
-**Research:** [Reserve Designation v1 source and contract spike](../research/reserve-designation-spike.md)
+**Research:** [Reserve Designation v1 source and contract spike](../history/foundation-capabilities.md "archived: docs/research/reserve-designation-spike.md")
 
-**Technical design:** [Reserve Designation v1](../design/reserve-designation-v1.md)
+**Technical design:** [Reserve Designation v1](../history/foundation-capabilities.md "archived: docs/design/reserve-designation-v1.md")
 
 **Predecessors:** [Operation-Stage Entry v1](operation-stage-entry-v1.md),
 [Legal Actions v1](legal-actions-v1.md), [Campaign Observation v1](campaign-observation-v1.md),

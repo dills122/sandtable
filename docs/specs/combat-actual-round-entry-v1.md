@@ -7,7 +7,7 @@ reviewable author work; independent readiness belongs to the coordinator's fresh
 
 ## Authority and limits
 
-The accepted [feasibility report](../research/combat-actual-round-entry-feasibility.md) and
+The accepted [feasibility report](../history/engine-release-and-executor.md "archived: docs/research/combat-actual-round-entry-feasibility.md") and
 [Combat plan](../design/combat-cycle-implementation-plan.md) define the boundary. Only the two
 original seed1 Normal/NONE first-side stage1 sources are admitted: Axis first and Commonwealth
 last. Preserve Request/Created, all twelve entry events/receipts, seven actual selection events,

@@ -2,7 +2,7 @@
 
 **November 17 independent review:** [entry](reading-independent.json) and
 [raw comparison](comparison-independent.json) are retained; see the
-[independent review disposition](../2026-11-17-graziani-independent-reviews.md)
+[independent review disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md")
 for source-specific differences and limits.
 
 **Status:** one reader and a blank second entry. Eleven grouped records cover the
@@ -32,5 +32,5 @@ python3 -B docs/work/plans/graziani-source-review/compare_readings.py \
 ```
 
 Agreement is scoped transcription evidence, not an accepted ruling, provenance
-approval or a playable scenario. The [convoy matrix](../2026-11-13-graziani-abstract-convoy-matrix.md)
+approval or a playable scenario. The [convoy matrix](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-13-graziani-abstract-convoy-matrix.md")
 records conditional arithmetic and open integration questions.

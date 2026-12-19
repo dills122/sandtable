@@ -6,21 +6,21 @@
 This protocol lets Umpire persist private choices against one frozen combat base, resume after a
 restart, and commit an attack exactly once. It continues the
 [identity design](combat-opportunity-identity-v1.md) and
-[Combat/cycle inventory](../research/combat-cycle-source-inventory.md). It selects the bounded
+[Combat/cycle inventory](../history/scenario-data-and-rulings.md "archived: docs/research/combat-cycle-source-inventory.md"). It selects the bounded
 singleton infantry protocol; [CMB-DES-003](combat-step-transitions-v1.md) composes the six Combat
 steps around it.
 
 ## Authority, scope, and current gaps
 
-The [cycle decision](../research/continual-cycle-identity-and-history-decision.md), especially
+The [cycle decision](../history/combat-delivery.md "archived: docs/research/continual-cycle-identity-and-history-decision.md"), especially
 `CYCLE-DEC-002`, `007`-`011`, requires separate public/internal bindings, pre-RNG attack history,
 sealed-choice closure before cycle advance, and a fallback that never invents a sealed combat
 choice. `CMB-ID-001`-`008` supplies unit, target, opportunity, and disclosure constraints. The
-[source inventory](../research/combat-cycle-source-inventory.md#private-and-simultaneous-choice-boundary)
+[source inventory](../history/scenario-data-and-rulings.md "archived: docs/research/combat-cycle-source-inventory.md")
 requires trusted-Umpire sealing; cryptographic commit/reveal is unnecessary. Timeout and digital
 receipt rules here are Sandtable proposals, not physical-rules claims or blanket research approval.
 
-The selected [result surface](../research/combat-rules-result-surface-spike.md) has one independent,
+The selected [result surface](../history/combat-delivery.md "archived: docs/research/combat-rules-result-surface-spike.md") has one independent,
 non-Reserve infantry battalion per side, one 10-TOE component each, full commitment and an already
 declined Retreat Before Assault. The public Breakdown profile has empty ZOC. Only voluntary
 opportunities with no outstanding mandatory attack obligation enter this protocol. Broader choices,
@@ -286,6 +286,6 @@ ordered IDs. `git diff --check` passed. These checks validate documentation stru
 semantics still require engineering review and the future runtime tests above. No .NET build or
 tests were run for this documentation-only change.
 
-[Independent review 1](../reviews/combat-identity-protocol-review-1.md) returned Ready for the
+[Independent review 1](../history/combat-delivery.md "archived: docs/reviews/combat-identity-protocol-review-1.md") returned Ready for the
 bounded DES-001/DES-002 design inputs at `893aeec`, with no actionable findings. Pending policy,
 disclosure, exact contract and implementation gates remain unchanged.

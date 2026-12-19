@@ -3,22 +3,22 @@
 **Status:** source transcription and conservative planning disposition; not
 implemented. Later bounded independent source checks are linked below and in
 the current queue; they do not establish complete review. Findings inform, but do not themselves
-clear, blockers in [readiness and combat plan](2026-11-16-graziani-readiness-and-combat-plan.md).
+clear, blockers in [readiness and combat plan](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-16-graziani-readiness-and-combat-plan.md").
 No content identities, contracts, code, tests, or blocker diagnostics changed.
 
 **November 17 follow-up:** Matruh ratings and the Essex/Durham attachment
-ruling are recorded below. The [remaining source-research queue](2026-11-17-graziani-remaining-source-research.md)
+ruling are recorded below. The [remaining source-research queue](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-remaining-source-research.md")
 separates open source questions, decisions, independent review, and missing scans.
-The [fresh-context unit transcription](2026-11-17-graziani-unit-characteristics-independent.md)
+The [fresh-context unit transcription](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-unit-characteristics-independent.md")
 independently checked the Australian, Matruh and French Marine chart values;
 source conflicts and implementation remain separate.
 
 **Latest coding-session entry points:**
 
-- [Focused implementation-blocker findings](2026-11-17-graziani-implementation-blockers-research.md)
+- [Focused implementation-blocker findings](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-implementation-blockers-research.md")
   record the sourced Aresca CV33 rating and the bounded CCNN and Giarabub
   unknowns, with independent source reviews and implementation caveats.
-- [Batched coding handoff](2026-11-17-graziani-batched-coding-handoff.md)
+- [Batched coding handoff](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-batched-coding-handoff.md")
   consolidates the latest source findings, candidate map corrections,
   unresolved policies and implementation gates.
 
@@ -27,28 +27,28 @@ and 6th Australian grouped ZOC ratings in PR #381. This research branch was
 fast-forwarded to include them; recheck their behavior and current tests before
 repeating the implementation steps below.
 
-- [Current research queue](2026-11-17-graziani-remaining-source-research.md)
+- [Current research queue](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-remaining-source-research.md")
   and [working decisions RUL-GRA-01–27](2026-11-12-graziani-ruling-decisions.md)
   distinguish source facts, provisional project interpretations and unresolved
   admission gates. None changes an existing content or ruleset identity.
-- [Fixed-hex coverage](2026-11-17-graziani-fixed-hex-review-coverage.md) now
+- [Fixed-hex coverage](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-fixed-hex-review-coverage.md") now
   indexes paired six-side readings for all 33 explicit starting coordinates
-  and six additional Cairo/Alexandria city hexes. The [index audit](2026-11-17-graziani-fixed-hex-review-coverage-audit.md)
+  and six additional Cairo/Alexandria city hexes. The [index audit](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-fixed-hex-review-coverage-audit.md")
   checks the links and count, not map correctness; obscured edges, optional
   placements, seams and full reachable coverage remain unresolved.
 - Both B1705/B1706 and B1706/B1805 slopes have independently checked
-  [source evidence](2026-11-17-graziani-slope-directions-next.md) identifying
+  [source evidence](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-slope-directions-next.md") identifying
   B1706 as the high side. Pinned v1 still stores unknown directions; make any
   correction under a new version with replay tests, not by mutating old data.
-- The original [counter-sheet scan](2026-11-17-graziani-matruh-counter-review.md)
-  confirms Selby/Matruh `X`, `G`, `(3)`; [1st CCNN HQ](2026-11-17-graziani-ccnn-counter-review.md)
+- The original [counter-sheet scan](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-matruh-counter-review.md")
+  confirms Selby/Matruh `X`, `G`, `(3)`; [1st CCNN HQ](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-ccnn-counter-review.md")
   still has no source-identified starting gun type or strength. Do not copy
   a legion HQ weapon or interpret the counter's `(5)` stacking mark as a gun.
 - Initial medium/heavy conversion gives source-listed **610 Axis** and **262
   Commonwealth** points as independently checked bounded subtotals, not
-  certified full placements. See [Axis accounting](2026-11-17-graziani-initial-motorization-next.md)
-  and [Commonwealth accounting](2026-11-17-graziani-cw-motorization-next.md).
-- [Map coverage audit](2026-11-17-graziani-map-coverage-review.md) identifies
+  certified full placements. See [Axis accounting](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-initial-motorization-next.md")
+  and [Commonwealth accounting](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-cw-motorization-next.md").
+- [Map coverage audit](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-map-coverage-review.md") identifies
   a Malta column-00 neighbor-enumeration discrepancy for a focused coding test;
   scenario impact is unverified. Full coverage, seams and incoming ZOC remain
   unadmitted. User will handle the rights inquiry; no reply is recorded.
@@ -66,7 +66,7 @@ against its SHA-256; do not commit scans without resolving their rights.
 | Scenarios | `/private/tmp/sandtable-scenarios.pdf` | `fa12488e59552d7b0ff0d5abefa891d4b81af0492256bec2d25f8d61ef040a66` |
 | September 1979 errata | `/private/tmp/sandtable-cna-errata.pdf` | `5db539e1fac4aea3ef152370fb732f1938307fe4b2d47ad93eb605db0a09f0fb` |
 
-The [source register](2026-11-12-graziani-source-register.md) tracks broader
+The [source register](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-source-register.md") tracks broader
 provenance and rights. Preserve these identities when recording source facts.
 
 ## 1. 6th Australian Division
@@ -123,7 +123,7 @@ unresolved or independent elements may still block ZOC derivation.
   Commonwealth OA PDF p. 10, Selby Force/The Matruh Garrison, says no units
   may be assigned and up to six may be attached. These are a separate
   assignment conflict, not alternatives to Essex or Durham.
-- Existing [formation setup conflict analysis](2026-11-12-graziani-formation-setup-conflicts.md)
+- Existing [formation setup conflict analysis](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-formation-setup-conflicts.md")
   explains the consequences for limits, co-location, and setup choices.
   [Planning ruling](2026-11-12-graziani-ruling-decisions.md) treats the
   specific erratum as an exception, provisionally. That interpretation does
@@ -272,7 +272,7 @@ rulebook's printed addenda, pp. 45–46, and September errata were also searched
 for a specific HQ correction; none was identified. This is a bounded search,
 not proof that no further official correction exists.
 
-**Independent follow-up:** a [fresh-context source review](2026-11-17-graziani-ccnn-independent-review.md)
+**Independent follow-up:** a [fresh-context source review](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-ccnn-independent-review.md")
 confirms the OA key, HQ row, chart capacity and engineer-specific errata. It
 does not identify the gun or resolve how the mixed-stack restrictions compose.
 

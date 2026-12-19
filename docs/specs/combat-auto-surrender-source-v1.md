@@ -1,6 +1,6 @@
 # Private automatic-surrender source boundary v1
 
-**Status:** owner-approved asymmetric source scope from [PR #289](../design/combat-p01-automatic-surrender-profile-proposal-v1.md); contract and canonical source fixtures only. This does not issue a CreationRequest, authenticate predecessor ledgers, emit a surrender event, settle TOE, admit P01, or expose a public/native action. The [manifest](fixtures/combat-auto-surrender-source-v1.manifest.json) records `creationRequest: null` and an empty `predecessorLedgers` array. Any assessor receiving this source without new authenticated creation and eleven independent predecessor ledgers must return unsupported.
+**Status:** owner-approved asymmetric source scope from [PR #289](../history/combat-p01-evidence.md "archived: docs/design/combat-p01-automatic-surrender-profile-proposal-v1.md"); contract and canonical source fixtures only. This does not issue a CreationRequest, authenticate predecessor ledgers, emit a surrender event, settle TOE, admit P01, or expose a public/native action. The [manifest](fixtures/combat-auto-surrender-source-v1.manifest.json) records `creationRequest: null` and an empty `predecessorLedgers` array. Any assessor receiving this source without new authenticated creation and eleven independent predecessor ledgers must return unsupported.
 
 ## Registry and identity
 

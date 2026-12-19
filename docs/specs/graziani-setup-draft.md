@@ -4,10 +4,10 @@
 checked the 11-row source pilot, but broader source double entry, map topology,
 reviewed rulings, provenance/rights and roadmap prerequisites remain open. The
 [review disposition](../work/plans/graziani-source-review/review-disposition.md)
-and [RC work order](../work/plans/2026-11-12-graziani-rc-work-order.md) define
+and [RC work order](../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-rc-work-order.md") define
 what that evidence does and does not establish.
 
-This session’s [decision reconciliation](../work/plans/2026-11-13-graziani-setup-reconciliation.md)
+This session’s [decision reconciliation](../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-13-graziani-setup-reconciliation.md")
 records the Matruh, 6th NZ and initial-supply boundaries.
 
 ## Proposed identity and admission

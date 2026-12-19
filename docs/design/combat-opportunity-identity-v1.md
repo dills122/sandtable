@@ -4,7 +4,7 @@
 **Date:** 2026-09-06. **Repository baseline:** `c210bb2` (merged PR #89).
 
 This packet selects identity semantics for the first one-attacker/one-defender infantry Close
-Assault. It advances the [Combat/cycle inventory](../research/combat-cycle-source-inventory.md)
+Assault. It advances the [Combat/cycle inventory](../history/scenario-data-and-rulings.md "archived: docs/research/combat-cycle-source-inventory.md")
 using merged research as design inputs. It does not approve every pending research proposal,
 freeze a wire schema, activate combat, or admit multi-unit combat. The
 [CMB-DES-002 protocol](combat-sealed-decision-protocol-v1.md) now defines the next design layer.
@@ -23,9 +23,9 @@ define hashes, snapshots, or capabilities.
 | Land rules | PDF p19, 11.25; p22, 15.12-15.16: CP exposure, strength contribution and casualty exposure differ. Close Assault targets an adjacent hex, with no second Close Assault against that hex in the same Combat Segment. |
 | Land rules | PDF p24, 15.74, 15.76, 15.81: Retreat takes priority over Engaged; zero loss can still produce either result; Engaged affects involved units and expires at stage end. Previously assaulting units still adjacent are in Contact if not Engaged. |
 | [September errata](https://www.spigames.net/db_pages/ERR_CampaignforNorthAfrica.pdf) | 10.3 applies only to the phasing player; 12.44 distinguishes a battalion-equivalent Barrage target from a hex. Do not reuse a Close Assault target model for Barrage. |
-| [CONTACT-001 lock](../research/contact-reaction-zoc-source-ruling-lock.md) | Accepted ZOR decisions: persisted windows, frozen membership, latest-authority validation, and separate outward identity. Immediate ZOC entry is not Contact. |
-| [Cycle identity/history decision](../research/continual-cycle-identity-and-history-decision.md) | `CYCLE-DEC-002`, `007`-`009`, `011`, `013`: full internal provenance, stable unit history, once-only commit append, and fog-safe references. |
-| [Result surface](../research/combat-rules-result-surface-spike.md), [mutable state](../research/combat-mutable-state-spike.md), [Reserve history](../research/reserve-release-history-spike.md) | One independent non-Reserve 10-TOE infantry battalion per side; full commitment; reachable losses/capture/one-hex Retreat/Engaged still require settlement. Reserve offensive-use history is a separate stage constraint. |
+| [CONTACT-001 lock](../history/foundation-capabilities.md "archived: docs/research/contact-reaction-zoc-source-ruling-lock.md") | Accepted ZOR decisions: persisted windows, frozen membership, latest-authority validation, and separate outward identity. Immediate ZOC entry is not Contact. |
+| [Cycle identity/history decision](../history/combat-delivery.md "archived: docs/research/continual-cycle-identity-and-history-decision.md") | `CYCLE-DEC-002`, `007`-`009`, `011`, `013`: full internal provenance, stable unit history, once-only commit append, and fog-safe references. |
+| [Result surface](../history/combat-delivery.md "archived: docs/research/combat-rules-result-surface-spike.md"), [mutable state](../history/combat-delivery.md "archived: docs/research/combat-mutable-state-spike.md"), [Reserve history](../history/combat-delivery.md "archived: docs/research/reserve-release-history-spike.md") | One independent non-Reserve 10-TOE infantry battalion per side; full commitment; reachable losses/capture/one-hex Retreat/Engaged still require settlement. Reserve offensive-use history is a separate stage constraint. |
 
 The cited Land pages were rendered and visually checked; the errata text was checked. No source
 scan or table is added. Broad source features in this table explain extension boundaries; they do

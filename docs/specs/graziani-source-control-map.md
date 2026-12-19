@@ -121,7 +121,7 @@ Air/Logistics §37.42 distance chart says identical coordinates on adjoining
 sections are 33 hexes apart. A single-reader comparison of a candidate 33-column
 translation against 190 chart pairs matches 179 and differs on 11. The precise
 pairs, printed values and candidate values are in
-`docs/work/plans/2026-11-12-graziani-map-identity-pilot.md` under “Full
+`docs-archive-2026-12-19:docs/work/plans/2026-11-12-graziani-map-identity-pilot.md` under “Full
 distance-chart comparison”. Neither the candidate nor the chart alone proves
 overlapping cell identity, cross-section edges, terrain or a traversable route.
 These facts need independent reconciliation against the original sheets and

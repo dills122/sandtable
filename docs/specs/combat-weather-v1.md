@@ -17,7 +17,7 @@ packet and historical C# codecs/goldens remain unchanged. This freezes one previ
 payload; thirteen inherited successors remain unfrozen after the four preamble successors.
 
 The existing [Weather specification](weather-determination-v1.md) and
-[accepted design/ruling](../design/weather-determination-v1.md) own gameplay semantics. Read the
+[accepted design/ruling](../history/foundation-capabilities.md "archived: docs/design/weather-determination-v1.md") own gameplay semantics. Read the
 retained C# Weather artifact bytes, removing only their file-ending LF, and require the exact
 schema-listed hash and the same artifact/hash/sources in C2's Rules10 manifest. No table inferred
 from selected test outcomes is authoritative. The selected game turn maps to Fall: ordered d66

@@ -33,7 +33,7 @@ The numeric fixture records owner/date, research commit and exact amendment sepa
 
 ## Method and source index
 
-[Source baseline](cna-source-material-spike.md) permits derived factual data with provenance and
+[Source baseline](../history/scenario-data-and-rulings.md "archived: docs/research/cna-source-material-spike.md") permits derived factual data with provenance and
 requires explicit rulings for ambiguities. Scans, copied chart layout/artwork and OCR prose remain
 outside Git. The [research fixture](fixtures/combat-selected-source-v1.json) retains source hashes,
 manual numeric bands, a separate optical coordinate vector, declared gaps and the separately accepted amendment.
@@ -231,7 +231,7 @@ featureless Clear. Original [Map A](https://spigames.net/PDFv10/CNA_Maps.pdf), f
 Terrain Effects Chart8.37, visually confirms **Clear2 CP for nonmotorized and motorized units**;
 nonmotorized Road is1. Download SHA256:
 `8830ec78df489607a2cc7e2cbc8ddcc9457ecbad3b11df071a60d825dadfd030`.
-The existing [Movement source lock](movement-foundation-spike.md#movement-and-sequence) and current
+The existing [Movement source lock](../history/foundation-capabilities.md "archived: docs/research/movement-foundation-spike.md") and current
 `Cna1979Movement` table already carry those values. Selected Content7 has Clear nodes and no edge
 features, so its concrete moves must use2. No chart/rule/Rules10 artifact is amended.
 

@@ -2,7 +2,7 @@
 
 Status: CMB-TASK-003D2c.3a contract checkpoint; no runtime admission. Governing
 [combined plan](../design/combat-cycle-implementation-plan.md),
-[preparation](../design/combat-inherited-movement-preparation.md),
+[preparation](../history/combat-delivery.md "archived: docs/design/combat-inherited-movement-preparation.md"),
 [schema](combat-inherited-movement-v1.schema.json), [oracle](verify-combat-inherited-movement-v1.py)
 and [retained vectors](fixtures/combat-inherited-movement-v1.json).
 Parent .3, .4, 003, 004 and checkpoint B remain open.

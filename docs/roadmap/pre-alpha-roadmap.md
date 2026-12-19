@@ -79,11 +79,11 @@ The engine-only RC requires further native progression and is distinct from firs
 | Next gate | Concrete outcome |
 | --- | --- |
 | Contract checkpoint B | Parent003 authority composition and exact 003-to-004 handoff are complete. Task004A/B side and private Exercise contracts, round-v2, result-v2 and native cycle-finish composition are accepted under [strict clock privacy](../design/combat-cycle-policy-reconciliation.md#clock-privacy-correction--owner-decision-2026-09-15). Task004C integrated readback and all72 AC reconciliation are accepted; checkpoint B is complete. |
-| Dormant Core,005–019 | Foundations, creation and selected inherited adapters are implemented. [Initial H](../design/combat-cycle-implementation-plan.md#task008-execution-index) is accepted with 368 exact restore roots across 286 retained histories; actual-publication evidence remains open. Tasks009–016 are accepted: identity, selection, private orders, atomic costs, deterministic results, losses, retreat, custody, relationships and round closure. Isolated Release base validation017A1 is also accepted; isolated lifecycle017A2 is accepted with timed choices, fallback, replay and explicit completion. Task017B connects settled Combat to empty Release. The held-I no-move predecessor now replays actual first opening through empty Combat without releasing the unit. Task017C connects that history to native release-I and deterministic conversion fallback. Task018A adds relationship-aware costs;018B adds isolated atomic ordinary Movement/replay. Task019A adds pure trusted-boundary Movement witnesses. Task019B authenticates inherited released-I progress/armed continuation. Task019C adds authenticated guarded repeat/finish for that path. Task018C admits one actual released-I ordinal2 move. Task018D completes that Movement at authority31 and expires the receipt-bound exception. Task019D1 supplies native Result2 settled evidence with synthetic earlier Movement. Task019D2 freezes the separate [settled-control executable contract](../specs/combat-settled-control-v1.md); Task019D3 implements private native settled control. Task019E0/019E1 admit two actual opening histories through a supported candidate before selection; the subsequent019F0–019F6 sequence now provides actual selection, round entry, assault admission and native paid assault through immediate closure into Reserve Release. PAC01 freezes the next actual empty Release and repeat/finish contract, now consumed by private native continuation. The actual repeated-Movement reference contract now defines up to four safe ordinary moves from the authentic repeat terminal. NRM01 implements private native consumption of those moves; C02 adds the private actual completion executable contract and C04 implements its private native consumer; later-II/consumed lineage remains a separate gate; [bounded delivery plan](../design/combat-cycle-movement-delivery-plan.md). Every state-changing family retains cumulative replay and recovery obligations. |
+| Dormant Core,005–019 | Foundations, creation and selected inherited adapters are implemented. [Initial H](../design/combat-cycle-implementation-plan.md#task008-execution-index) is accepted with 368 exact restore roots across 286 retained histories; actual-publication evidence remains open. Tasks009–016 are accepted: identity, selection, private orders, atomic costs, deterministic results, losses, retreat, custody, relationships and round closure. Isolated Release base validation017A1 is also accepted; isolated lifecycle017A2 is accepted with timed choices, fallback, replay and explicit completion. Task017B connects settled Combat to empty Release. The held-I no-move predecessor now replays actual first opening through empty Combat without releasing the unit. Task017C connects that history to native release-I and deterministic conversion fallback. Task018A adds relationship-aware costs;018B adds isolated atomic ordinary Movement/replay. Task019A adds pure trusted-boundary Movement witnesses. Task019B authenticates inherited released-I progress/armed continuation. Task019C adds authenticated guarded repeat/finish for that path. Task018C admits one actual released-I ordinal2 move. Task018D completes that Movement at authority31 and expires the receipt-bound exception. Task019D1 supplies native Result2 settled evidence with synthetic earlier Movement. Task019D2 freezes the separate [settled-control executable contract](../specs/combat-settled-control-v1.md); Task019D3 implements private native settled control. Task019E0/019E1 admit two actual opening histories through a supported candidate before selection; the subsequent019F0–019F6 sequence now provides actual selection, round entry, assault admission and native paid assault through immediate closure into Reserve Release. PAC01 freezes the next actual empty Release and repeat/finish contract, now consumed by private native continuation. The actual repeated-Movement reference contract now defines up to four safe ordinary moves from the authentic repeat terminal. NRM01 implements private native consumption of those moves; C02 adds the private actual completion executable contract and C04 implements its private native consumer; later-II/consumed lineage remains a separate gate; [bounded delivery plan](../history/combat-delivery.md "archived: docs/design/combat-cycle-movement-delivery-plan.md"). Every state-changing family retains cumulative replay and recovery obligations. |
 | Public Core,020–021 | Merged bounded audience-safe Combat actions and capability admission; continue to reject unsupported profiles. Development HTTP support does not establish public release certification. |
 | Exercise and Runner,022–024 | Bounded adoption 022–023 merged; remaining evidence and complete continual-cycle Runner support are separate from HTTP checkpoint proof. |
 | Skeleton closeout,025 | Reconcile all Combat ACs and remaining Contact/Engaged gaps, run the full gate, and demonstrate one authentic start-to-repeat-or-finish loop before declaring the working skeleton reached. |
-| MVP expansion | The [six-turn source-surface inventory](../research/2026-10-18-graziani-six-turn-surface-inventory.md), [working release inventory](../work/plans/2026-11-12-graziani-playable-rc-inventory.md), [source register](../work/plans/2026-11-12-graziani-source-register.md) and [next work order](../work/plans/2026-11-12-graziani-rc-work-order.md) are retained; reconcile their gaps and measure exact exercised rules/data before freezing implementation slices. Source-verified content, remaining Land rules/victory, durable save/resume, hot-seat privacy, and minimal Maproom retain separate exit gates below. |
+| MVP expansion | The [six-turn source-surface inventory](../history/scenario-data-and-rulings.md "archived: docs/research/2026-10-18-graziani-six-turn-surface-inventory.md"), [working release inventory](../work/plans/2026-11-12-graziani-playable-rc-inventory.md), [source register](../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-source-register.md") and [next work order](../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-rc-work-order.md") are retained; reconcile their gaps and measure exact exercised rules/data before freezing implementation slices. Source-verified content, remaining Land rules/victory, durable save/resume, hot-seat privacy, and minimal Maproom retain separate exit gates below. |
 
 The [first-release audit](../research/2026-10-05-first-release-audit.md) checks this entire route
 against current runtime, tests, services, content and build configuration. It separates researched,
@@ -94,7 +94,7 @@ bounded estimates and makes no calendar or percentage-complete promise. Distribu
 requires the proposed local packaging/support/rights gate `MVP-GATE-07` below. This delivery hygiene
 addition does not expand gameplay scope.
 
-The [current simulator checkpoint](../research/simulator-post-merge-checkin.md#combat-contract-branch-smoke-check)
+The [current simulator checkpoint](../history/foundation-capabilities.md "archived: docs/research/simulator-post-merge-checkin.md")
 repeats the existing Truck study. Broader Combat seed/branch coverage belongs after022–024; dormant
 Core integration evidence is required earlier at E/G/H. Balance
 claims and model-backed commander evaluation remain separate future studies.
@@ -127,7 +127,7 @@ The completed investigation used this accepted scope:
   atomic record with a journal/reconstructable checkpoint and recommend the event/checkpoint/receipt
   publication contract, audience mapping, recovery behavior and bounded implementation tasks.
 
-The [accepted probe scope](../reviews/combat-delivery-plan-author-review.md#proposed-orleans-feasibility-probe)
+The [accepted probe scope](../history/combat-delivery.md "archived: docs/reviews/combat-delivery-plan-author-review.md")
 excludes shared authority registration changes, cloud deployment and model-backed dispatch. No
 production provider is selected. The experiment closed with the linked decision-ready report,
 including failure outcomes and unexercised cases; it does not close a durable-host acceptance gate.
@@ -388,7 +388,7 @@ Chronicle display belongs to the later Maproom slice.
 
 Implementation and acceptance evidence are tracked in the
 [Initiative Determination specification](../specs/initiative-determination.md) and
-[technical design](../design/initiative-determination.md).
+[technical design](../history/foundation-capabilities.md "archived: docs/design/initiative-determination.md").
 
 ## Cross-cutting developer instrumentation: Exercise Harness v1
 
@@ -428,10 +428,10 @@ additional gameplay. The Harness v1 implementation boundary is complete; final d
 the independent-review gate recorded in PR evidence. Any side-safe export, model controller,
 persistence index, or parallel/distributed scheduler requires separate authorization and does not
 block the authoritative gameplay dependency graph. The implemented engine work retains the
-[Operation-Stage Entry research](../research/operation-stage-entry-spike.md),
+[Operation-Stage Entry research](../history/foundation-capabilities.md "archived: docs/research/operation-stage-entry-spike.md"),
 [specification](../specs/operation-stage-entry-v1.md), and
-[technical design](../design/operation-stage-entry-v1.md), followed by the implemented
-[Reserve Designation package](../design/reserve-designation-v1.md). Public observation-derived
+[technical design](../history/foundation-capabilities.md "archived: docs/design/operation-stage-entry-v1.md"), followed by the implemented
+[Reserve Designation package](../history/foundation-capabilities.md "archived: docs/design/reserve-designation-v1.md"). Public observation-derived
 non-contact Movement and completion to Breakdown Determination are implemented in `MOV-TASK-008`;
 checked Harness adoption is merged in `MOV-TASK-009`, and `MOV-TASK-010` closeout is merged in PR
 #79.
@@ -465,9 +465,9 @@ This track attaches to demonstrated gameplay decisions rather than preceding the
    then evaluate Needle behind the replaceable parser adapter. Parser adoption or production rollout
    requires the separate evidence gate below and must not block rules, campaign, or Maproom delivery.
 
-The reviewed [research](../research/player-intent-input-and-needle-feasibility.md),
+The reviewed [research](../history/engine-release-and-executor.md "archived: docs/research/player-intent-input-and-needle-feasibility.md"),
 [specification](../specs/player-intent-composer-v1.md), and
-[technical delivery plan](../design/player-intent-composer-v1.md) govern this future track. Its
+[technical delivery plan](../history/maproom-and-product.md "archived: docs/design/player-intent-composer-v1.md") govern this future track. Its
 private drafts and parser are not Core authority, autonomous commander `DecisionProposal` values, or
 an alternate Intelligence submission path.
 
@@ -476,9 +476,9 @@ an alternate Intelligence submission path.
 **Goal:** Load an original, license-safe test theater and expose only legal, side-safe actions.
 
 Content Pack v1 is governed by the
-[research packet](../research/content-pack-v1-spike.md),
+[research packet](../history/foundation-capabilities.md "archived: docs/research/content-pack-v1-spike.md"),
 [specification](../specs/content-pack-v1.md), and
-[technical design](../design/content-pack-v1.md). The owner-approved Content Pack v1, original rules
+[technical design](../history/foundation-capabilities.md "archived: docs/design/content-pack-v1.md"). The owner-approved Content Pack v1, original rules
 laboratory, campaign admission, side-safe observation boundary, and Legal Actions v1 are delivered.
 Sprint 2 is complete for the current synthetic path; later mechanics must extend the same boundaries
 rather than create alternate player or Intelligence mutation seams.
@@ -521,7 +521,7 @@ initial entity positions through authoritative creation history.
 
 Requirements, contract migration, implementation checkpoints, and acceptance evidence are defined
 in the [Campaign World v1 specification](../specs/campaign-world-v1.md) and
-[technical design](../design/campaign-world-v1.md).
+[technical design](../history/foundation-capabilities.md "archived: docs/design/campaign-world-v1.md").
 
 ### Task 2.4 - Side-safe observation projection
 
@@ -537,8 +537,8 @@ Project the authoritative content/world for one acting side without mutating sta
 
 Requirements, privacy decisions, executable checkpoints, and deferrals are defined in the
 [Campaign Observation v1 specification](../specs/campaign-observation-v1.md) and
-[technical design](../design/campaign-observation-v1.md). Future opposing-contact work is separated
-in the [reconnaissance/contact research](../research/recon-contact-knowledge-spike.md).
+[technical design](../history/foundation-capabilities.md "archived: docs/design/campaign-observation-v1.md"). Future opposing-contact work is separated
+in the [reconnaissance/contact research](../history/foundation-capabilities.md "archived: docs/research/recon-contact-knowledge-spike.md").
 
 ### Task 2.5 - Legal-action generation and enforcement
 
@@ -562,7 +562,7 @@ no-obligation resolutions for both mandatory Naval Convoy checkpoints and stops 
 **Verification:** Schema validation tests, fog-of-war negative tests, full repository gate.
 
 The source boundary, synthetic no-obligation ruling, and explicit deferrals are defined in the
-[turn-preamble action research](../research/turn-preamble-action-boundary-spike.md). The corrected
+[turn-preamble action research](../history/foundation-capabilities.md "archived: docs/research/turn-preamble-action-boundary-spike.md"). The corrected
 behavioral contract is in the [Legal Actions v1 specification](../specs/legal-actions-v1.md).
 
 ### Sprint 2 demonstration
@@ -597,12 +597,12 @@ depend on them; they do not reopen the completed admitted synthetic path.
 
 **Status:** Decision package approved 2026-08-19; Weather implementation complete.
 
-The [Operation-Stage Preamble spike](../research/operation-stage-preamble-spike.md) found that the
+The [Operation-Stage Preamble spike](../history/foundation-capabilities.md "archived: docs/research/operation-stage-preamble-spike.md") found that the
 earlier stage-entry wording compressed mandatory source boundaries. Weather has immediate
 fuel/water, well, and grounded-aircraft consequences; Organization permits player-selected segment
 order; Fleet Assignment and Reserve Designation are side decisions. The implemented
 [Weather Determination v1 specification](../specs/weather-determination-v1.md) and
-[technical design](../design/weather-determination-v1.md) established the Task 3.3-3.5 split
+[technical design](../history/foundation-capabilities.md "archived: docs/design/weather-determination-v1.md") established the Task 3.3-3.5 split
 below. The project owner approved `TURN-DEC-001` through `TURN-DEC-006` on 2026-08-19, activating
 the replacement tasks. The decision also covers
 pair-keyed `(GameTurn, OperationStage)` history and explicit rejection of the source chart's omitted
@@ -670,9 +670,9 @@ implementation review are implemented through `RES-TASK-016`.
 checked Exercise/Maneuver runs through the ordinary legal-action path, and the full repository gate.
 
 The implemented boundary is documented in the
-[research packet](../research/reserve-designation-spike.md),
+[research packet](../history/foundation-capabilities.md "archived: docs/research/reserve-designation-spike.md"),
 [specification](../specs/reserve-designation-v1.md), and
-[technical design](../design/reserve-designation-v1.md).
+[technical design](../history/foundation-capabilities.md "archived: docs/design/reserve-designation-v1.md").
 
 ### Sprint 3 demonstration
 
@@ -692,9 +692,9 @@ Engaged state.
 
 Sprint 4 is complete for the certified synthetic profile. Its first bounded package has an approved source inventory,
 exact command/event/state contracts, and task-sized implementation plan in the Movement Foundation
-[research](../research/movement-foundation-spike.md),
+[research](../history/foundation-capabilities.md "archived: docs/research/movement-foundation-spike.md"),
 [specification](../specs/movement-foundation-v1.md), and
-[technical design](../design/movement-foundation-v1.md). The project owner approved the
+[technical design](../history/foundation-capabilities.md "archived: docs/design/movement-foundation-v1.md"). The project owner approved the
 apparent-presence visibility ruling, exact CP representation, non-contact boundary, Breakdown
 terminal, and task graph on 2026-08-25. The source/ruling lock, exact amount/table foundation, and
 Content Pack mobility and replay-complete internal world/representation work in `MOV-TASK-001`
@@ -740,11 +740,11 @@ later Sprint 4/5 slices rather than hidden additions to the first Movement resol
 | 4D — Checked evidence and closeout | `MOV-TASK-009`-`010` | Reserve policy matrix executes supported Movement to Breakdown with strict readback and synchronized evidence | Complete; Task 009 merged in PR #78 and Task 010 in PR #79 |
 | 4E — ZOC/Reaction interruption | accepted `CONTACT-001` and approved `ZOR-TASK-002A`-`007B` plan | Adjacency-triggered phasing Movement opens an opponent decision, exact Reaction/decline resolves, and Movement resumes deterministically | `ZOR-TASK-002A`-`006C` implement and activate the Core Rules/Content/Campaign/Observation/action/replay vertical; `007A` checked Runner adoption is implemented; `007B` verification and independent review are complete; Contact/Engaged remain Sprint 5 |
 
-Owner accepted `BRK-DEC-004`–`007` after [BRK-RSH-002](../research/breakdown-adjudication-spike.md).
+Owner accepted `BRK-DEC-004`–`007` after [BRK-RSH-002](../history/foundation-capabilities.md "archived: docs/research/breakdown-adjudication-spike.md").
 [BRK-TASK-001](../specs/breakdown-adjudication-v1.md) freezes exact contracts, finite continuations
-and fixture migration. [Task 002 dormant outcomes](../research/breakdown-outcome-rules.md) are implemented
-with a passing full gate and independent review Ready. [Task 003 campaign contracts and certified Truck fixture](../research/breakdown-campaign-contracts.md)
-are implemented. [Task 004 move accounting/replay](../research/breakdown-move-accounting.md) is implemented. [Task 005 stop/check authority](../research/breakdown-stop-adjudication.md) is implemented. Task 006 activates certified public authority; [Task 007](../research/breakdown-runner-closeout.md) implements checked successors and strict evidence, with [review 5](../reviews/brk-followup-review-5.md) accepting the AC-009 transcript follow-up and completing bounded Tasks 006–007.
+and fixture migration. [Task 002 dormant outcomes](../history/foundation-capabilities.md "archived: docs/research/breakdown-outcome-rules.md") are implemented
+with a passing full gate and independent review Ready. [Task 003 campaign contracts and certified Truck fixture](../history/foundation-capabilities.md "archived: docs/research/breakdown-campaign-contracts.md")
+are implemented. [Task 004 move accounting/replay](../history/foundation-capabilities.md "archived: docs/research/breakdown-move-accounting.md") is implemented. [Task 005 stop/check authority](../history/foundation-capabilities.md "archived: docs/research/breakdown-stop-adjudication.md") is implemented. Task 006 activates certified public authority; [Task 007](../history/foundation-capabilities.md "archived: docs/research/breakdown-runner-closeout.md") implements checked successors and strict evidence, with [review 5](../history/foundation-capabilities.md "archived: docs/reviews/brk-followup-review-5.md") accepting the AC-009 transcript follow-up and completing bounded Tasks 006–007.
 Certified unladen Trucks and battalion combat limits defer public positive ZOC and motorized-infantry
 losses. Historical artifacts stay intact; 13 Reaction children have bounded successors and two
 positive-ZOC children remain deferred. No runtime identity changed in this freeze.
@@ -762,7 +762,7 @@ Created11:6traces/30cuts,1050event and3348state mutations. [D2c.2b Weather](../s
 now reaches Organization entry with34traces/68cuts. [D2c.2c stage entry](../specs/combat-stage-entry-v1.md)
 reaches Reserve entry with12traces/60cuts. [D2c.2d Reserve designation/completion](../specs/combat-reserve-designation-v1.md)
 composes actual first opening for both acting sides and empty/I selection.
-[Movement preparation](../design/combat-inherited-movement-preparation.md) maps legacy fields and
+[Movement preparation](../history/combat-delivery.md "archived: docs/design/combat-inherited-movement-preparation.md") maps legacy fields and
 provenance requirements. [D2c.3a inherited Movement](../specs/combat-inherited-movement-v1.md)
 now supplies real ordinary Move4 history through CP14/DP4 for both sides.
 [D2c.3b route lifecycle](../specs/combat-inherited-movement-lifecycle-v1.md) now derives owner stop2,
@@ -836,8 +836,8 @@ original suspended phasing route resumes.
 creation-rooted traces, full World/Snapshot/history/obligation projections, capacity and exact
 CON-002–004 versions. Its Task004 handoff closes parent003 and leaves Task004/checkpoint B open.
 
-[Review9](../reviews/combat-progress-review-9.md) returned Ready with non-blocking follow-ups at
-`a96d2a1`; its sole P3 status correction is applied. [Review10](../reviews/combat-progress-review-10.md) assessed subsequent D2b.2/D2c.1 progress:
+[Review9](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-9.md") returned Ready with non-blocking follow-ups at
+`a96d2a1`; its sole P3 status correction is applied. [Review10](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-10.md") assessed subsequent D2b.2/D2c.1 progress:
 Ready with non-blocking follow-ups. Both findings are corrected. Review11 of mergedPR95–98
 returned Ready with no findings at its11of11 checkpoint. Owner then authorized review12: Ready
 for Reserve/opening and Movement preparation at `01ded95`, plus offline-link maintenance at
@@ -846,7 +846,7 @@ for Reserve/opening and Movement preparation at `01ded95`, plus offline-link mai
 only. Review14 then assessed3d/3e at `db75340` and
 returned Not ready:3e lacked a history-rooted command boundary and review summaries omitted3e. Both
 accepted findings are corrected after that review with author evidence only. Budget14of14 is
-exhausted; review14 is not a Ready verdict for3d/3e. [Review15](../reviews/combat-inherited-reserve-release-review-15.md) later assessed3i as Ready with one
+exhausted; review14 is not a Ready verdict for3d/3e. [Review15](../history/combat-delivery.md "archived: docs/reviews/combat-inherited-reserve-release-review-15.md") later assessed3i as Ready with one
 non-blocking retained-coverage finding, corrected before `719ea0d`; the explicitly extended15of15
 sequence is now exhausted. Unreviewed intervening children retain author verification only.
 The
@@ -884,7 +884,7 @@ Movement Tasks 005-010 are complete. The owner approved the bounded Rules/Conten
 continuity lane as Task 004B before Task 005 and subsequently approved the ZOC/Reaction governing
 package. Its dependency-ordered Core implementation is complete through `ZOR-TASK-006C`.
 
-The [Sprint 4-5 research-gate audit](../research/sprint-4-5-research-gates.md) opens three bounded
+The [Sprint 4-5 research-gate audit](../history/foundation-capabilities.md "archived: docs/research/sprint-4-5-research-gates.md") opens three bounded
 packets without authorizing their implementations:
 
 | Research gate | Status | Decision/implementation dependency |
@@ -947,7 +947,7 @@ boundary. `007A` Runner adoption is implemented; `007B` verification and indepen
 Allow enemy-ZOC entry to end the mover, open a persisted non-phasing Reaction window, accept
 side-safe Reaction or deterministic decline, and resume the phasing Movement position. Use the
 accepted research task graph in the
-[ZOC/Reaction ruling lock](../research/contact-reaction-zoc-source-ruling-lock.md) as its source
+[ZOC/Reaction ruling lock](../history/foundation-capabilities.md "archived: docs/research/contact-reaction-zoc-source-ruling-lock.md") as its source
 input. The approved dependency-ordered `ZOR-TASK-002A`-`007B` plan does not authorize collapsing
 those slices or bypassing their individual proof gates.
 
@@ -992,17 +992,17 @@ three fresh independent reviews on2026-09-20; [acceptance evidence](../../.plann
 retains exact checks and limits. Task016 relationship/round closure is accepted at `d480556` after full2,331/Boundary81, clean build/format, three Ready reviews and exact-candidate CI; [closure evidence](../../.planning/combat-task008-delivery/task016-evidence.md) records scope. Task017A1 isolated base validation is accepted at `77ef166` after full2,337/Boundary81, clean build/format, three Ready reviews and exact CI; [A1 evidence](../../.planning/combat-task008-delivery/task017a1-evidence.md) records44base hashes and explicit exclusions. Native isolated Release lifecycle017A2 is accepted at `a4b4f63` after full2,347/Boundary81, clean build/format, three Ready reviews (third full rebuild) and exact CI; [A2 evidence](../../.planning/combat-task008-delivery/task017a2-evidence.md) records44isolated traces/132event hashes/176state cuts/two terminal literals. Task017B native settled-empty adapter is accepted at `3c9aad3` after full2,354/Boundary81, clean build/format, three Ready reviews (third full rebuild) and exact CI; [B evidence](../../.planning/combat-task008-delivery/task017b-evidence.md) records32 native source contexts preserving settled World through Release opening/completion. Task017C now implements first positive release-I from actual held-I history. Parent017 remains open for later-II/consumed campaign lineage. HOST-PUB-001 publication evidence remains open. D2c.4 contract evidence covers28creation-rooted
 traces; this is not a claim all28later runtime traces are implemented. The
 [combined plan](../design/combat-cycle-implementation-plan.md) owns exact current dependencies;
-the [source inventory](../research/combat-cycle-source-inventory.md) retains research lineage.
+the [source inventory](../history/scenario-data-and-rulings.md "archived: docs/research/combat-cycle-source-inventory.md") retains research lineage.
 The paragraphs below describe those historical inputs and review scopes, not new approval gates.
 
 `CMB-RSH-001` is complete in the
-[Combat rules and result surface spike](../research/combat-rules-result-surface-spike.md).
-`CMB-RSH-002` [static Content](../research/combat-content-static-schema-spike.md) and `CMB-RSH-003`
-[mutable state](../research/combat-mutable-state-spike.md), plus `CMB-RSH-004`
-[RNG/goldens](../research/combat-rng-golden-spike.md), are decision-ready; their recommendations
+[Combat rules and result surface spike](../history/combat-delivery.md "archived: docs/research/combat-rules-result-surface-spike.md").
+`CMB-RSH-002` [static Content](../history/combat-delivery.md "archived: docs/research/combat-content-static-schema-spike.md") and `CMB-RSH-003`
+[mutable state](../history/combat-delivery.md "archived: docs/research/combat-mutable-state-spike.md"), plus `CMB-RSH-004`
+[RNG/goldens](../history/combat-delivery.md "archived: docs/research/combat-rng-golden-spike.md"), are decision-ready; their recommendations
 do not freeze production contracts. `CYCLE-RSH-001` identity/history research is complete.
-`RESREL-RSH-001` [release eligibility/history](../research/reserve-release-history-spike.md) is
-decision-ready. [Independent review 2](../reviews/combat-reserve-research-review-2.md) is Ready for
+`RESREL-RSH-001` [release eligibility/history](../history/combat-delivery.md "archived: docs/research/reserve-release-history-spike.md") is
+decision-ready. [Independent review 2](../history/combat-delivery.md "archived: docs/reviews/combat-reserve-research-review-2.md") is Ready for
 owner decisions. `CMB-DES-001` [identity design](../design/combat-opportunity-identity-v1.md) is
 complete for review, using merged research as design inputs without blanket approval of pending
 rulings. It separates unit history from target-hex use, voluntary adjacency from Contact, and
@@ -1020,7 +1020,7 @@ defines losses, retreat/refusal, custody/escape, deterministic fallback and side
 identity, release windows, repeat/finish, carried obligations and Exercise/Maneuver proof boundaries.
 The [policy register](../design/combat-cycle-policy-reconciliation.md) now consolidates eight owner
 choices; the [combined contract/implementation plan](../design/combat-cycle-implementation-plan.md)
-defines 25 staged tasks and evidence requirements. [Review4](../reviews/combat-cycle-plan-review-4.md)
+defines 25 staged tasks and evidence requirements. [Review4](../history/combat-delivery.md "archived: docs/reviews/combat-cycle-plan-review-4.md")
 assessed cycle/combined planning at9f683d1: Not ready with one ordinary break-off handoff gap.
 Author correction assigns source/contract/movement/witness coverage to TASK-001/003/018/019; no
 independent reassessment is claimed. Owner accepted POL-001–008 and the corrected plan at a10a588
@@ -1030,15 +1030,15 @@ accepted `CMB-SRC-RUL-001`. Research supports the amendment; historical intent r
 Calendar/break-off findings constrain subsequent contracts and future maturity execution remains
 explicitly gated. [TASK-002 Content7 contract](../specs/combat-content-v7.md) is frozen in `c465a0f`,
 with canonical bytes/hash,70 rejection vectors and eight initial custody/escape geometry probes.
-[Checkpoint A author check](../reviews/combat-checkpoint-a-author-check.md) is recorded at `4303004`;
+[Checkpoint A author check](../history/combat-delivery.md "archived: docs/reviews/combat-checkpoint-a-author-check.md") is recorded at `4303004`;
 [TASK-003A Setup/initial-ledger contract](../specs/combat-creation-ledger-v1.md) is frozen at `23c3fff`
 with63 rejection vectors. Parent003 is split into bounded A–D slices;003B durable World/settlement
-contracts are complete as a contract slice. [Review5](../reviews/combat-progress-review-5.md) covers
+contracts are complete as a contract slice. [Review5](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-5.md") covers
 progress through003B: Ready with non-blocking follow-ups, status correction applied.
 [003C1 rules inputs/timing](../specs/combat-rules-inputs-v1.md) is complete;
-[review6](../reviews/combat-inputs-review-6.md) returned Ready, no actionable findings.
+[review6](../history/combat-delivery.md "archived: docs/reviews/combat-inputs-review-6.md") returned Ready, no actionable findings.
 [003D1 sequence/cycle contracts](../specs/combat-cycle-sequence-v1.md) are complete;
-[review7](../reviews/combat-sequence-review-7.md) returned Ready, no actionable findings.
+[review7](../history/combat-delivery.md "archived: docs/reviews/combat-sequence-review-7.md") returned Ready, no actionable findings.
 [003C2 Rules10/creation envelopes](../specs/combat-authority-envelope-v1.md) are complete for the creation
 cut. [003C3a selection/step control](../specs/combat-selection-steps-v1.md) is complete with author checks;
 [003C3b sealed round/commitment](../specs/combat-sealed-round-v1.md) is complete as a bounded
@@ -1047,16 +1047,16 @@ completion after second movement through `003D2c.3q`; D2c.4 integrates the selec
 closes parent003D2c/003. The combined plan's current status table is authoritative for that detailed
 chain. Task004, checkpoint B, and all production implementation remain gated.
 Actual RBA movement and broader combat categories remain outside the selected fixture.
-[Independent design review 2](../reviews/combat-design-review-2.md) returned Ready for
+[Independent design review 2](../history/combat-delivery.md "archived: docs/reviews/combat-design-review-2.md") returned Ready for
 DES-001/DES-002/DES-003 with no actionable findings; it does not cover subsequent DES-004/005 or
-approve production. [Independent design review 3](../reviews/combat-settlement-review-3.md)
+approve production. [Independent design review 3](../history/combat-delivery.md "archived: docs/reviews/combat-settlement-review-3.md")
 returned Ready for DES-004/DES-005, with no actionable findings; it does not cover subsequent
 CYCLE-DES-001. Review4 exhausted its then-authorized4-of-4 budget. User subsequently authorized
 three more passes; review7 brings cumulative use to7of7, exhausting the current independent-review
 budget at that checkpoint. Owner later authorized review8 for003C2; it returned Ready with no
-actionable findings (report retained locally). Owner then authorized [review9](../reviews/combat-progress-review-9.md)
+actionable findings (report retained locally). Owner then authorized [review9](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-9.md")
 for the full unmerged checkpoint throughD2b.1: Ready with non-blocking follow-ups; its sole status
-finding is corrected. [Review10](../reviews/combat-progress-review-10.md) returned Ready with
+finding is corrected. [Review10](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-10.md") returned Ready with
 non-blocking follow-ups for D2b.2/D2c.1; both findings are corrected. Owner then authorized review11
 acrossPR95–98 throughD2c.2a: Ready, no findings. Owner subsequently authorized review12 for
 Reserve/opening plus Movement preparation at `01ded95` and maintenance at `0e815b2`: Ready,
@@ -1067,7 +1067,7 @@ public-boundary probes. At that checkpoint, budget13of13 was exhausted and3b/3c/
 verification only.
 Owner then authorized review14 for3d/3e at `db75340`; it returned Not ready on the3e command authority
 boundary and incomplete review accounting. Both accepted findings are corrected after review with
-author verification only. Owner later authorized [review15](../reviews/combat-inherited-reserve-release-review-15.md) for3i; it returned Ready with a
+author verification only. Owner later authorized [review15](../history/combat-delivery.md "archived: docs/reviews/combat-inherited-reserve-release-review-15.md") for3i; it returned Ready with a
 non-blocking retained-coverage finding corrected before `719ea0d`. The15of15 sequence is exhausted;
 another review requires explicit owner authorization. Remaining contract gates stay open.
 Later contracts and implementation must settle every reachable loss, capture/custody, retreat,
@@ -1250,32 +1250,32 @@ delegation, and notification implementation without evidence.
 ## Traceability
 
 The evidence and source classifications behind this roadmap are retained in the
-[source-material spike](../research/cna-source-material-spike.md). Each implementation sprint must
+[source-material spike](../history/scenario-data-and-rulings.md "archived: docs/research/cna-source-material-spike.md"). Each implementation sprint must
 link its tests and adopted rulings back to the governing requirement IDs above. Content Pack v1
 requirements and deferrals are traced in its
 [specification](../specs/content-pack-v1.md) and
-[technical design](../design/content-pack-v1.md).
+[technical design](../history/foundation-capabilities.md "archived: docs/design/content-pack-v1.md").
 The accepted web-play decisions, independent-review reconciliation, and `WEB-017` through
 `WEB-022` consequences are retained in the
-[persona/web-play synthesis](../research/persona-models-and-web-play-synthesis.md) and
-[web-play shape spike](../research/sandtable-web-play-shape-spike.md). `WEB-PACE-EVAL-001` is the
+[persona/web-play synthesis](../history/maproom-and-product.md "archived: docs/research/persona-models-and-web-play-synthesis.md") and
+[web-play shape spike](../history/maproom-and-product.md "archived: docs/research/sandtable-web-play-shape-spike.md"). `WEB-PACE-EVAL-001` is the
 roadmap evidence gate for `WEB-022`.
 The reviewed Player Intent Composer direction, requirement/acceptance IDs, staged tasks, and parser
-gates are retained in its [research](../research/player-intent-input-and-needle-feasibility.md),
+gates are retained in its [research](../history/engine-release-and-executor.md "archived: docs/research/player-intent-input-and-needle-feasibility.md"),
 [specification](../specs/player-intent-composer-v1.md), and
-[technical design](../design/player-intent-composer-v1.md). `INTENT-PARSER-EVAL-001` maps to the
+[technical design](../history/maproom-and-product.md "archived: docs/design/player-intent-composer-v1.md"). `INTENT-PARSER-EVAL-001` maps to the
 specification's parser-adoption thresholds and begins only after deterministic Maproom play.
 The accepted `CONTACT-001` rulings are retained in the
-[ZOC/Reaction ruling lock](../research/contact-reaction-zoc-source-ruling-lock.md). Their stable
+[ZOC/Reaction ruling lock](../history/foundation-capabilities.md "archived: docs/research/contact-reaction-zoc-source-ruling-lock.md"). Their stable
 `ZOR-REQ-*`, `ZOR-AC-*`, and dependency-ordered `ZOR-TASK-002A`-`007B` production plan is in the
 [ZOC/Reaction specification](../specs/zoc-reaction-v1.md) and
 [technical design](../design/zoc-reaction-v1.md); the package is implemented and verified through
-`007B`. Next is the [Breakdown decision packet](../research/breakdown-adjudication-spike.md) and
+`007B`. Next is the [Breakdown decision packet](../history/foundation-capabilities.md "archived: docs/research/breakdown-adjudication-spike.md") and
 [governing specification](../specs/breakdown-adjudication-v1.md): decisions accepted and Task 001
 contract freeze complete; Task 002 dormant outcome rules implemented with a passing full gate, independent review
 Ready. Tasks 003–005 dormant campaign contracts, certified Truck fixture, shared move accounting/replay,
-stop/check authority and exact RNG replay are implemented. [Task 006 public activation](../research/breakdown-public-activation.md)
-activates certified authority, privacy and strict readback through first-side Combat entry. [Task 007 closeout](../research/breakdown-runner-closeout.md) records checked Runner migration and verification; [review 5](../reviews/brk-followup-review-5.md) accepts AC-009 transcript evidence and completes bounded Tasks 006–007.
+stop/check authority and exact RNG replay are implemented. [Task 006 public activation](../history/foundation-capabilities.md "archived: docs/research/breakdown-public-activation.md")
+activates certified authority, privacy and strict readback through first-side Combat entry. [Task 007 closeout](../history/foundation-capabilities.md "archived: docs/research/breakdown-runner-closeout.md") records checked Runner migration and verification; [review 5](../history/foundation-capabilities.md "archived: docs/reviews/brk-followup-review-5.md") accepts AC-009 transcript evidence and completes bounded Tasks 006–007.
 
 
 Task019E1 implements private native [actual positive entry](../specs/combat-positive-entry-v1.md)

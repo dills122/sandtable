@@ -3,8 +3,8 @@
 **Status:** `CYCLE-DES-001` bounded design complete for review; production remains gated.
 **Date:** 2026-09-06. **Input checkpoint:** `2e7fbe0`.
 
-This packet composes the [accepted cycle semantics](../research/continual-cycle-identity-and-history-decision.md),
-[Reserve ruling rationale](../research/reserve-release-history-spike.md),
+This packet composes the [accepted cycle semantics](../history/combat-delivery.md "archived: docs/research/continual-cycle-identity-and-history-decision.md"),
+[Reserve ruling rationale](../history/combat-delivery.md "archived: docs/research/reserve-release-history-spike.md"),
 [Combat steps](combat-step-transitions-v1.md) and
 [settlement/disclosure](combat-settlement-disclosure-v1.md). It defines cycle identities, release
 records, continuation and retained evidence. This completed the bounded design series at its original checkpoint. Policies were subsequently
@@ -294,12 +294,12 @@ event/snapshot/observation/Dispatch schemas and migration matrix; canonical code
 numeric limits; repeat-aware Movement/Breakdown and guard/CP/entitlement authority; current and
 future obligation admission; occurrence-aware Exercise terminals; and hosted recovery/privacy tests.
 The [combined plan](combat-cycle-implementation-plan.md) now assigns implementation-sized tasks.
-[Review4](../reviews/combat-cycle-plan-review-4.md) assessed the combined scope at9f683d1 and found
+[Review4](../history/combat-delivery.md "archived: docs/reviews/combat-cycle-plan-review-4.md") assessed the combined scope at9f683d1 and found
 one missing ordinary break-off handoff; the author correction above assigns its contracts and tests.
 At that historical Review4 checkpoint, the frozen-head verdict was Not ready and the4of4 budget
 was exhausted. Owner subsequently accepted POL-001–008 and the corrected plan; see the
 [current policy register](combat-cycle-policy-reconciliation.md) and [combined plan](combat-cycle-implementation-plan.md).
-[Review9](../reviews/combat-progress-review-9.md) returned Ready with non-blocking follow-ups at
+[Review9](../history/combat-delivery.md "archived: docs/reviews/combat-progress-review-9.md") returned Ready with non-blocking follow-ups at
 `a96d2a1`; its status corrections are applied here. The authorized9of9 budget is exhausted. Exact
 combined contracts and checkpoint B remain open. Old readers
 must reject new cycle state; a snapshot without cycle evidence cannot be upgraded by guessing its

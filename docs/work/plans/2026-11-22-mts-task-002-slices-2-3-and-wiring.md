@@ -1,7 +1,7 @@
 # MTS-TASK-002 slices 2-3 and wiring (2026-11-22)
 
 **Status:** completes the six-event native-chain Stage 2 preamble started in
-[`2026-11-22-mts-task-002-slice-1-implementation.md`](2026-11-22-mts-task-002-slice-1-implementation.md),
+[`2026-11-22-mts-task-002-slice-1-implementation.md`](../../history/engine-release-and-executor.md "archived: docs/work/plans/2026-11-22-mts-task-002-slice-1-implementation.md"),
 extends `CampaignNativeSecondReserveV43`'s predecessor switch, and wires all six events into
 `ExerciseSession`/`CampaignExercises`. Per the owner's instruction to continue straight through
 slices 2-3, the predecessor-switch extension, and wiring in one pass.

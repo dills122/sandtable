@@ -12,9 +12,9 @@
 
 **Predecessor:** [Movement Foundation v1](movement-foundation-v1.md)
 
-**Research:** [Contact, Reaction, and ZOC ruling lock](../research/contact-reaction-zoc-source-ruling-lock.md),
-[Contact, Reaction, and ZOC spike](../research/contact-reaction-zoc-spike.md), and
-[Sprint 4-5 research gates](../research/sprint-4-5-research-gates.md)
+**Research:** [Contact, Reaction, and ZOC ruling lock](../history/foundation-capabilities.md "archived: docs/research/contact-reaction-zoc-source-ruling-lock.md"),
+[Contact, Reaction, and ZOC spike](../history/foundation-capabilities.md "archived: docs/research/contact-reaction-zoc-spike.md"), and
+[Sprint 4-5 research gates](../history/foundation-capabilities.md "archived: docs/research/sprint-4-5-research-gates.md")
 
 **Technical design:** [ZOC and Reaction v1](../design/zoc-reaction-v1.md)
 
@@ -395,5 +395,5 @@ checkpoint `004C`, direct-only internal trigger checkpoint `005`, direct-only cl
 `006A`, direct-only participant-episode checkpoint `006B`, and coordinated public activation
 checkpoint `006C` after their preceding verified checkpoints. The owner subsequently directed the remaining group, `007A` and `007B`, after `006C` merged
 in PR #84. Their Runner/evidence implementation follows that activation without adding hosting
-or Breakdown authority. [Checked evidence](../research/simulator-reaction-trajectories.md) maps
+or Breakdown authority. [Checked evidence](../history/foundation-capabilities.md "archived: docs/research/simulator-reaction-trajectories.md") maps
 the completed paths and retained Core acceptance suites.

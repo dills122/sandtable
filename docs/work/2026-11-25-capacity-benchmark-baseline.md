@@ -1,7 +1,7 @@
 # Capacity benchmark baseline (L0)
 
 Date: 2026-11-25. Source plan: `concurrent-simulation-plan.md` §4 task L0. Raw data:
-[`2026-11-25-capacity-benchmark-baseline/baseline.jsonl`](2026-11-25-capacity-benchmark-baseline/baseline.jsonl).
+[`2026-11-25-capacity-benchmark-baseline/baseline.jsonl`](../history/ci-capacity-and-hardening.md "archived: docs/work/2026-11-25-capacity-benchmark-baseline/baseline.jsonl").
 
 ## How to run
 

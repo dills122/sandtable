@@ -7,9 +7,9 @@
 **Proposed capability:** `INTENT-001`
 
 **Research:**
-[Player Intent Input and Needle Feasibility](../research/player-intent-input-and-needle-feasibility.md)
+[Player Intent Input and Needle Feasibility](../history/engine-release-and-executor.md "archived: docs/research/player-intent-input-and-needle-feasibility.md")
 
-**Technical design:** [Player Intent Composer v1](../design/player-intent-composer-v1.md)
+**Technical design:** [Player Intent Composer v1](../history/maproom-and-product.md "archived: docs/design/player-intent-composer-v1.md")
 
 **Predecessors:** [Campaign Observation v1](campaign-observation-v1.md),
 [Legal Actions v1](legal-actions-v1.md)

@@ -2,7 +2,7 @@
 
 **November 17 independent review:** [entry](reading-independent.json) and
 [raw comparison](comparison-independent.json) are retained; see the
-[independent review disposition](../2026-11-17-graziani-independent-reviews.md)
+[independent review disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md")
 for source-specific differences and limits.
 
 **Status:** one reader and a blank second entry. Ten grouped records cover
@@ -28,5 +28,5 @@ python3 -B docs/work/plans/graziani-source-review/compare_readings.py \
 ```
 
 Agreement is limited transcription evidence, not a ruling, rights decision or
-release acceptance. [Rail scope](../2026-11-13-graziani-rail-scope.md) lists
+release acceptance. [Rail scope](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-13-graziani-rail-scope.md") lists
 the remaining choice, construction and resource questions.

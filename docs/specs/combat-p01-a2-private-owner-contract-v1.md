@@ -7,8 +7,8 @@ P01 action. This document is inert. The original 300 authenticated R03 roots
 remain 44 provisional positive, 256 candidate absent, and zero admitted or
 public. Full AC-003/006/007/008 certification remains open.
 
-This packet narrows the [A2 owner path design](../design/p01-private-owner-path-proposal-v1.md)
-and the [A1/A2 authority boundary](../design/p01-private-authority-journal-proposal.md).
+This packet narrows the [A2 owner path design](../history/combat-p01-evidence.md "archived: docs/design/p01-private-owner-path-proposal-v1.md")
+and the [A1/A2 authority boundary](../history/combat-p01-evidence.md "archived: docs/design/p01-private-authority-journal-proposal.md").
 It reuses the **approved** [owner-visible context, refs, revision and generic
 rejection rules](combat-p01-owner-decision-proposal-v1.md). The
 [closed shape definitions](combat-p01-a2-private-owner-contract-v1.schema.json),

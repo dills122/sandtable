@@ -7,7 +7,7 @@ identity/configuration, not a causal history from creation to this settled bound
 actual positive campaign-history admission, repeat authority, Snapshot/publication and public
 activation remain open. Task019D1 supplies a private C# proof adapter and codec; transport registration remains absent.
 
-Canonical requirements: [dispatch packet](../design/combat-cycle-post-movement-dispatch.md#frozen-next-dispatch-cmb-019d0-result2-settled-continuation-contract-bridge)
+Canonical requirements: [dispatch packet](../history/combat-delivery.md "archived: docs/design/combat-cycle-post-movement-dispatch.md")
 and [Checkpoint H](../design/combat-cycle-implementation-plan.md#checkpoint-h--reserve-release-and-real-continuation).
 The [ordered inventory](combat-settled-continuation-v1.schema.json),
 [retained vectors](fixtures/combat-settled-continuation-v1.json) and
@@ -139,7 +139,7 @@ an importable missing bridge failed literal costs and receipt/hash progress asse
 all semantic groups, literal32-row checks, new frozen byte readback/pins and preservation/rejection
 checks. Existing Result2, sealed-round2, Reserve Release, ordinary Movement, cycle-control and3m
 oracles must remain unchanged and pass. Repository `just check` is regression evidence; Task019D1 native tests separately establish C# proof parity; repository gates remain regression evidence. Exact executed evidence belongs in the
-[handoff](../work/handoffs/2026-10-04-settled-continuation-contract.md).
+[handoff](../history/combat-delivery.md "archived: docs/work/handoffs/2026-10-04-settled-continuation-contract.md").
 
 Task019D1 implements the bounded native settled-proof adapter using017B source replay and019A
 assessment, retaining this synthetic trust label. Settled control and genuine creation-to-positive

@@ -20,16 +20,16 @@ This documents every route in
 is the actual production path a real player's client would use — distinct
 from `Cna.Core.Exercises.CampaignExercises`/`Cna.ExerciseRunner`, the
 test-automation lane documented separately in
-[`2026-11-22-core-public-api-surface.md`](2026-11-22-core-public-api-surface.md).
+[`2026-11-22-core-public-api-surface.md`](../../history/foundation-capabilities.md "archived: docs/work/plans/2026-11-22-core-public-api-surface.md").
 
 Checked directly against source and tests in this worktree (branch
 `worktree-agent-a5fbd11f77786b3ac`), same commit as `main` as of
 2026-11-22: `06a2141a`. Every Stable/Experimental entry below cites a
 passing test name or a file:line; nothing here is taken on a prior doc's
 word. See
-[`2026-11-21-initial-engine-release-scope.md`](2026-11-21-initial-engine-release-scope.md)
+[`2026-11-21-initial-engine-release-scope.md`](../../history/foundation-capabilities.md "archived: docs/work/plans/2026-11-21-initial-engine-release-scope.md")
 and
-[`2026-11-21-initial-engine-release-readiness-check.md`](2026-11-21-initial-engine-release-readiness-check.md)
+[`2026-11-21-initial-engine-release-readiness-check.md`](../../history/foundation-capabilities.md "archived: docs/work/plans/2026-11-21-initial-engine-release-readiness-check.md")
 for the fuller release-scope narrative this reference draws on.
 
 ## Shape common to every gameplay route
@@ -315,7 +315,7 @@ remain Unverified/Open per
 `2026-11-21-initial-engine-release-readiness-check.md`, and nothing found
 in this pass changes that. It also does not cover the Exercise Harness's
 own HTTP surface, because the Harness has none — see
-[`2026-11-22-core-public-api-surface.md`](2026-11-22-core-public-api-surface.md).
+[`2026-11-22-core-public-api-surface.md`](../../history/foundation-capabilities.md "archived: docs/work/plans/2026-11-22-core-public-api-surface.md").
 
 ## Seat-filtered world observation (v2)
 

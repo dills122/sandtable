@@ -4,7 +4,7 @@
 independent review has run. Nothing here claims Task 021 is started in product code, complete,
 certified, or "Activated". The owner authorizes review passes and certification.
 
-Predecessor: [Task 020 scoping](2026-11-20-task-020-combat-legal-actions-scoping.md) (T020-Q3
+Predecessor: [Task 020 scoping](../../history/combat-delivery.md "archived: docs/work/plans/2026-11-20-task-020-combat-legal-actions-scoping.md") (T020-Q3
 assigned the closed capability manifest here). Frozen input that this task must not change:
 [combat-audience-decision-v1](../../specs/combat-audience-decision-v1.md).
 
@@ -17,7 +17,7 @@ Checkpoint I preamble and the fog spike.
 | --- | --- |
 | [Plan, `CMB-TASK-021`](../../design/combat-cycle-implementation-plan.md#checkpoint-i--side-safe-public-activation) | Activate the new certified capability coherently in ordinary Core authority. Reject unsupported initial profiles/terminals before decisions; keep old readers and new recovery available. Verification `CombatCycleAdmission`: ordinary entry-to-terminal public traces, dormant/active separation, historical compatibility, all Core AC evidence indexed. Paths: Core admission/registration files and focused Core tests. |
 | Plan, Checkpoint I preamble | "Activation must freeze and validate a closed rules/config capability manifest for every family reachable later, including mandatory actions; reject an uncovered family before play and revalidate on restore or rule change." Checkpoint I closes with a full repository gate and a privacy/admission review. The Activation verification tier ("before Tasks 021 and 024") requires the full gate, a complete contract-oracle sweep, disclosure/admission negatives, reconstruction/readjudication and two clean retained runs. |
-| [Fog spike, "Capability admission"](../../research/combat-fog-of-war-architecture-spike.md#capability-admission) | At campaign activation Core freezes a closed manifest for the selected Land rules/config: movement and ZOC families, surprise/forced engagements, unit and weapon classes, terrain/weather/detection rules, information-sharing rules, optional variants. It lists every family that can become reachable later, not just conditions true at start. Each enabled family maps to a versioned contact/disclosure transition, a defined owner or System action, and an adjudication handler. Unknown or uncovered families reject activation with a generic owner-safe result. A rules/config change or restored campaign revalidates the same closure before producing another turn. Tests: every declared family, the first state where each becomes reachable, an unknown-family negative. |
+| [Fog spike, "Capability admission"](../../history/combat-delivery.md "archived: docs/research/combat-fog-of-war-architecture-spike.md") | At campaign activation Core freezes a closed manifest for the selected Land rules/config: movement and ZOC families, surprise/forced engagements, unit and weapon classes, terrain/weather/detection rules, information-sharing rules, optional variants. It lists every family that can become reachable later, not just conditions true at start. Each enabled family maps to a versioned contact/disclosure transition, a defined owner or System action, and an adjudication handler. Unknown or uncovered families reject activation with a generic owner-safe result. A rules/config change or restored campaign revalidates the same closure before producing another turn. Tests: every declared family, the first state where each becomes reachable, an unknown-family negative. |
 | [Roadmap, Public Core 020–021](../../roadmap/pre-alpha-roadmap.md) | "Activate only the certified profile. Unsupported profiles reject before a decision; disabling new admission must not disable recovery." |
 | [Outward composition](../../specs/combat-outward-composition-v1.schema.json) ACs planned on 021 | `CMB-PRO-AC-002` (exact retry recovers receipt), `-003` (wrong bindings reject without effects), `-010` (hidden variants preserve side artifacts), `-012` (historical codecs unchanged, old reader rejects, disabled admission still recovers), `CMB-STEP-AC-012`, `CMB-SET-AC-011`. |
 
@@ -65,7 +65,7 @@ validate submissions and support restore. The design source says something diffe
   `CampaignWorldV6Validator` make positive ZOC unreachable, which is the kind of proof the manifest
   generalizes.
 - **A candidate family register exists but is not accepted:**
-  [P01 AC-003 bounded-profile proposal](../../design/combat-p01-ac003-bounded-profile-decision-proposal.md)
+  [P01 AC-003 bounded-profile proposal](../../history/combat-p01-evidence.md "archived: docs/design/combat-p01-ac003-bounded-profile-decision-proposal.md")
   "mode register" (owner disposition: *Pending*). The Task 004 handoff also lists 11 capability
   exclusions ([composition §Explicit exclusions](../../specs/combat-authority-composition-v1.md#explicit-exclusions)).
   Owner rulings already fix several dispositions: `CMB-POL-001` (full TOE, decline-only RBA, empty
@@ -97,7 +97,7 @@ Consequences:
   admission would reject every Combat-reachable campaign until those round kinds have audience
   decisions. Activating anyway would let a player reach a live decision the public surface cannot
   serve, which the spike forbids ("never reach a live turn and silently omit its mandatory action").
-- Not checked: second-side Selection (V47). The [RC status](2026-11-17-rc-exhaustive-status.md)
+- Not checked: second-side Selection (V47). The [RC status](../../history/foundation-capabilities.md "archived: docs/work/plans/2026-11-17-rc-exhaustive-status.md")
   records that genuine second-acting-side Combat entry does not work yet; if it is unreachable in
   admitted content it needs an explicit "source-condition absent" proof rather than silence.
 - The frozen contract stays untouched. Covering these round kinds would be new stages in

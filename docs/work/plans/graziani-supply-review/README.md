@@ -2,13 +2,13 @@
 
 **November 17 independent review:** [fresh entry](reading-independent.json)
 matches all 50 values; [raw comparison](comparison-independent.json) retains
-15 locator-wording differences. See [disposition](../2026-11-17-graziani-independent-reviews.md).
+15 locator-wording differences. See [disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md").
 The reader saw the README's disclosure of earlier agreement but not field values.
 
 **November 16 recheck:** [reading B](reading-b.json) and its [raw comparison](comparison-b.json)
 match all 50 recorded fields. The reader had prior planning context, so this is
 not a blind independent entry; all 15 locator-wording differences and the
-independent-review gate remain open. See the [research disposition](../2026-11-16-graziani-seam-supply-review.md#supply-and-truck-row-comparisons).
+independent-review gate remain open. See the [research disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-16-graziani-seam-supply-review.md").
 
 **Status:** first entry and blind template; independent entry not yet done. This
 packet covers 13 fixed §60.92(B–C) supply rows and two grouped printed
@@ -16,7 +16,7 @@ placement/dummy statements. It does not cover trucks, optional loads, map
 identity, rule interactions, rights, or scenario content admission. Reading A
 is the existing researcher’s transcription, rechecked against the original PDF;
 its numerical totals were not used as a substitute for row review. See the
-[reconciliation](../2026-11-13-graziani-setup-reconciliation.md).
+[reconciliation](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-13-graziani-setup-reconciliation.md").
 
 A fresh reviewer should inspect the hash-matched original scenario PDF printed
 pp. 28–29 without consulting `reading-a.json` or the supply pilot, and fill a

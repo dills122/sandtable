@@ -17,7 +17,7 @@ command/exit/counts, retained artifacts and reviewer disposition. A historical
 pass does not prove a later head.
 
 Retained crash packet: abrupt-process Reserve fallback recovery on merged PR333
-(`4017d78c`). [Crash handoff](../reviews/2026-10-25-reserve-crash-recovery-handoff.md)
+(`4017d78c`). [Crash handoff](../../history/combat-delivery.md "archived: docs/work/reviews/2026-10-25-reserve-crash-recovery-handoff.md")
 records two deterministic kill points: after Reserve transactional writes before
 Cycle entry/commit, and after commit before response. Fresh-process recovery and
 retry must match untouched or fully committed control, preserving owner choices
@@ -28,14 +28,14 @@ public certification and playable-product gates remain open.
 Retained evidence-maintenance packet: versioned private Combat dependencies. Legacy/archive
 replay, refreshed native parity, rejection of mixed revisions and original oracle results
 must all be retained before closure. [Revision contract](../../specs/combat-evidence-revisions-v1.md)
-and [preflight](../reviews/2026-10-25-combat-source-pin-preflight.md) record scope. Review5's
+and [preflight](../../history/scenario-data-and-rulings.md "archived: docs/work/reviews/2026-10-25-combat-source-pin-preflight.md") record scope. Review5's
 docs-only repair was rejected; user approved native compatibility work and final review6.
-Original Cycle/Breakdown root oracles now pass. Native focused batches659 cases and format/build pass; independent review6/6 Ready with non-blocking follow-ups. Snapshot pins and Outward anchors/pins subsequently reconciled in merged PR335 (`72a167f7`); full release-head coverage remains a separate gate. [Exact validation](../reviews/2026-10-25-evidence-revisions-validation.md) separates passing, failing and unrun checks.
+Original Cycle/Breakdown root oracles now pass. Native focused batches659 cases and format/build pass; independent review6/6 Ready with non-blocking follow-ups. Snapshot pins and Outward anchors/pins subsequently reconciled in merged PR335 (`72a167f7`); full release-head coverage remains a separate gate. [Exact validation](../../history/foundation-capabilities.md "archived: docs/work/reviews/2026-10-25-evidence-revisions-validation.md") separates passing, failing and unrun checks.
 
 PR334 CI exposed missed original-P01 consumer coverage and 16 missing measured
 Core timing rows. Correction retains original P01 pins, separates refreshed R03
 parity, and adds actual measured rows without relaxing coverage checks.
-[CI correction evidence](../reviews/2026-10-25-pr334-ci-correction.md) records
+[CI correction evidence](../../history/ci-capacity-and-hardening.md "archived: docs/work/reviews/2026-10-25-pr334-ci-correction.md") records
 selected validation and remaining exact-head CI/review requirements. Prior review6
 does not cover this corrective patch.
 
@@ -44,7 +44,7 @@ unchanged; full RoundEntry177 and refreshed native R03 parity300 pass in focused
 chunks. Owned snapshots explicitly recheck Content through original provider at
 use, including warm replay. Six affected schemas and refreshed fixtures regenerated;
 legacy registrations/archives and original P01 goldens preserved. Final review8/8 returned **Ready**, no actionable findings, at91b313c3.
-Strict local inventory and all reported final-head hosted checks passed; PR334 merged as `38bf158d`. [Correction evidence](../reviews/2026-10-25-roundentry-consumption-recheck.md).
+Strict local inventory and all reported final-head hosted checks passed; PR334 merged as `38bf158d`. [Correction evidence](../../history/foundation-capabilities.md "archived: docs/work/reviews/2026-10-25-roundentry-consumption-recheck.md").
 
 ## Native Combat reliability
 
@@ -84,11 +84,11 @@ changed persistence contract.
 | Dependencies / Maproom | Partially remediated. PR360 bumped Angular 22.2.3→22.2.7, fixing the direct Vite advisory; production dependencies now audit clean (`npm audit --omit=dev`: 0 vulnerabilities, checked 2026-11-17). fast-uri bump already merged separately. Still open: 26 high-severity transitive vulns (vite/picomatch/tinyglobby) via `@angular/build`'s own nested Vite, Storybook `addon-docs`, vitest, and `unplugin` — dev-toolchain only, not shipped, but unresolved; npm peer resolution rejected the full coordinated Angular bump that would clear them (per 2026-11-16 dependency-audit notes). | Compatible reviewed lockfile remediation for the remaining dev-toolchain chain, or an explicit reviewed disposition that these are non-shipping and acceptable to carry; no unresolved release-blocking exposure; `just maproom-check` and relevant browser/privacy tests pass. Clean production audit alone does not close this — dev-toolchain exposure still needs a disposition. |
 | Release validation / integration | Focused packets green locally; exact-head CI outstanding | Release commit passes all partitioned Core rows, boundary/Host/Runner/contract checks, format/build, applicable Python oracles and frontend checks. Retain actual row-discovery coverage and zero missing/duplicate rows; independent release review has no material open findings. Do not substitute local focused passes for full release evidence. |
 
-See [certificate matrix](../reviews/2026-10-24-rc-certificate-status.md),
-[dependency triage](../reviews/2026-10-24-maproom-dependency-triage.md), and
+See [certificate matrix](../../history/foundation-capabilities.md "archived: docs/work/reviews/2026-10-24-rc-certificate-status.md"),
+[dependency triage](../../history/maproom-and-product.md "archived: docs/work/reviews/2026-10-24-maproom-dependency-triage.md"), and
 [oracle pin policy](../../research/combat-verification-pin-maintenance.md).
 Earlier packet review allowance exhausted3/3. User subsequently requested full
-PR review, explicitly extending to instance4of4: [full review](../reviews/2026-10-24-pr329-full-review.md)
+PR review, explicitly extending to instance4of4: [full review](../../history/foundation-capabilities.md "archived: docs/work/reviews/2026-10-24-pr329-full-review.md")
 returned Ready with non-blocking follow-ups for bounded merge scope, conditional
 on documentation correction and final-head CI. No public release approval.
 
@@ -113,7 +113,7 @@ MVP-GATE-07 note: superseded 2026-11-19 by PR #444 (Phase C4 of #439), which con
 
 Matruh and 6th NZ printed conflicts have a bounded independent transcription;
 working interpretations and the full scenario source/rights review remain open.
-The [setup reconciliation](2026-11-13-graziani-setup-reconciliation.md) records
+The [setup reconciliation](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-13-graziani-setup-reconciliation.md") records
 supply and ruling boundaries, and a [blind supply packet](graziani-supply-review/README.md)
 awaits a second reading, as does the [truck-row packet](graziani-truck-review/README.md).
 The [six-turn arrival packet](graziani-arrival-review/README.md) and the
@@ -128,7 +128,7 @@ journal path, with native preamble bytes in versioned records and replay,
 backward-compatibility and retry checks. It closes no playable-RC gate:
 normal campaign admission, native successor events, public player actions and
 observations, historical content and full privacy checks remain open. The
-[session handoff](2026-11-13-rc-session-handoff.md#synthetic-world6-durable-journal-checkpoint)
+[session handoff](../../history/foundation-capabilities.md "archived: docs/work/plans/2026-11-13-rc-session-handoff.md")
 records the scope and evidence.
 
 The production content model now represents a source-linked scheduled arrival
@@ -234,7 +234,7 @@ New PR regressions must be fixed before merge.
    propose an implementation task graph. Use that inventory to prioritize remaining
    work against the playable RC; gate acceptance retains the roadmap's dependencies.
    Start with the [working inventory and execution map](2026-11-12-graziani-playable-rc-inventory.md)
-   and [next work order](2026-11-12-graziani-rc-work-order.md).
+   and [next work order](../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-rc-work-order.md").
 3. Close remaining integrated durable-flow proofs and release-head oracle coverage;
    refresh dependency inventory and remediation in separately scoped packets.
 4. Close original/public certificate and Runner evidence gates; freeze exact RC
@@ -267,14 +267,14 @@ Pass criteria and evidence:
 - [x] Final independent review9/9: Ready, no actionable findings.
 - [x] PR335 all48 checks passed at `1cac9de8`; merged as `72a167f7`. New packets need their own exact-head CI.
 
-[Evidence and validation scope](../reviews/2026-10-27-snapshot-evidence-reconciliation.md)
+[Evidence and validation scope](../../history/ci-capacity-and-hardening.md "archived: docs/work/reviews/2026-10-27-snapshot-evidence-reconciliation.md")
 records source rationale, preservation and exact selected/unrun checks.
 No public certificate, Outward runtime acceptance or release-readiness claim follows.
 
 ## Repeated Custody abrupt-process recovery
 
 Retained bounded #330 Host packet: actual two-paid, repeated captured-lot Custody.
-[Boundary and evidence](../reviews/2026-10-27-custody-crash-recovery.md).
+[Boundary and evidence](../../history/combat-delivery.md "archived: docs/work/reviews/2026-10-27-custody-crash-recovery.md").
 All14 selected tests, Host Release build and changed-file format passed.
 Initial coordinator review retained; combined independent review10 is Ready.
 PR336 passed all 48 checks on PR head `687e80bb` and merged as `0f8a828a`.
@@ -292,7 +292,7 @@ No public admission or power-loss claim. Required-Retreat packet follows below.
 ## Repeated required-Retreat abrupt-process recovery
 
 Current #330 Host packet uses genuine seed4 two-paid history requiring Retreat;
-[proof and scope](../reviews/2026-10-27-retreat-crash-recovery.md).
+[proof and scope](../../history/combat-delivery.md "archived: docs/work/reviews/2026-10-27-retreat-crash-recovery.md").
 
 - [x] Calibrated precommit OS kill preserves original journal; new process applies
   System refusal exactly once.
@@ -305,7 +305,7 @@ Current #330 Host packet uses genuine seed4 two-paid history requiring Retreat;
 
 All16 selected tests, Host build and changed-file format passed.
 Combined fresh-context review10: Ready, no actionable findings.
-[Review report](../reviews/2026-10-27-crash-recovery-independent-review.md).
+[Review report](../../history/foundation-capabilities.md "archived: docs/work/reviews/2026-10-27-crash-recovery-independent-review.md").
 PR336 passed all 48 checks on PR head `687e80bb` and merged as `0f8a828a`:
 [hosted run](https://github.com/dills122/sandtable/actions/runs/40619680565).
 Broader crash/certification obligations and release-head validation remain open.

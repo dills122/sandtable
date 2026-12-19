@@ -3,7 +3,7 @@
 **Status:** implemented and tested for synthetic rules-laboratory inputs only.
 This contract defines an immutable, internal lookup index. It does not admit the
 Graziani scenario, create a content format, change existing setup hashes, advance
-a phase, or authorize a player-facing action. [Source handoff](../work/plans/2026-11-12-graziani-arrival-authority-handoff.md)
+a phase, or authorize a player-facing action. [Source handoff](../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-12-graziani-arrival-authority-handoff.md")
 records the remaining source, scenario, command/event, state and replay gates.
 
 ## Data and invariants

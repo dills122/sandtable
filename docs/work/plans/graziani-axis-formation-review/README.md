@@ -3,7 +3,7 @@
 **November 17 independent review:** fresh [member](reading-independent.json)
 and [relationship](relationship-reading-independent.json) entries, plus raw
 [member](comparison-independent.json) and [relationship](relationship-comparison-independent.json)
-comparisons, are retained. See [disposition](../2026-11-17-graziani-independent-reviews.md)
+comparisons, are retained. See [disposition](../../../history/scenario-data-and-rulings.md "archived: docs/work/plans/2026-11-17-graziani-independent-reviews.md")
 for locator, spacing and ordinal differences and remaining scope.
 
 **Status:** existing researcher's reading and blind template, not independent
