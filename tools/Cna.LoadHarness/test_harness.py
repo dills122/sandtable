@@ -650,6 +650,7 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             fixture = json.loads(gzip.decompress(output.read_bytes()))
             self.assertEqual(fixture['status'], 'step-limit')
+            self.assertIn('step-limit after 1 owner steps', result.stdout)
 
     def test_record_legality_fixture_preserves_file_created_during_walk(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -678,12 +679,13 @@ class HarnessTests(unittest.TestCase):
             self.assertNotEqual(bad.returncode, 0)
             self.assertFalse(output.exists())
             result = subprocess.run(['dotnet', str(DLL), '--record-legality-fixture', 'wells-v2', '66', 'stage2', 'advance',
-                                     '200', str(output)], capture_output=True, text=True, timeout=600)
+                                     '19', str(output)], capture_output=True, text=True, timeout=600)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             fixture = json.loads(gzip.decompress(output.read_bytes()))
             self.assertEqual((fixture['format'], fixture['setupId'], fixture['seed'], fixture['policy'], fixture['status']),
                              (1, 'tp.race-to-the-wells.v2', 66, 'advance', 'stage2'))
             rows = fixture['rows']
+            self.assertIn('stage2 after 19 owner steps', result.stdout)
             self.assertGreater(len(rows), 20)
             # Accepted canonical records only: kind, acting element (owner steps), and four payloads.
             self.assertTrue(all(len(row) == 6 and row[0] and all(base64.b64decode(cell) for cell in row[2:]) for row in rows))

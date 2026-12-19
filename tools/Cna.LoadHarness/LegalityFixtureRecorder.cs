@@ -48,11 +48,11 @@ internal static class LegalityFixtureRecorder
         var (creation, _) = InProcessDriver.Creation(config, id);
         var random = seed ^ 0x9e3779b97f4a7c15UL;
         var steps = 0;
-        var status = "step-limit";
+        string status;
         await using var driver = new InProcessDriver(config);
         await driver.StartAsync(CancellationToken.None);
         var seats = await driver.CreateAsync(id);
-        for (; steps < limit; steps++)
+        while (true)
         {
             var offers = new List<(CampaignSeatCredential Seat, string Opening, string Action, string Element)>();
             try
@@ -96,6 +96,12 @@ internal static class LegalityFixtureRecorder
                 status = until;
                 break;
             }
+            // Limit owner submissions only. The final head still needs discovery and System steps.
+            if (steps == limit)
+            {
+                status = "step-limit";
+                break;
+            }
             var candidates = Enumerable.Range(0, cut.PublicActionRefs.Length).ToList();
             if (policy == "advance") candidates = [AdvanceChoice(chosen.Opening, cut.VisibleBytes, cut.PublicActionRefs.Length)];
             var accepted = false;
@@ -108,11 +114,8 @@ internal static class LegalityFixtureRecorder
             }
             if (!accepted)
                 throw new InvalidOperationException($"No option of {chosen.Opening}/{chosen.Element} was accepted after {steps} steps.");
+            steps++;
         }
-
-        // The last permitted submission can end the game before discovery runs again.
-        if (steps == limit && CampaignHostAdapter.QueryTerminal(await driver.LiveSessionAsync(id)) is not null)
-            status = "game-end";
 
         using var copy = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = ":memory:" }.ConnectionString);
         copy.Open();
