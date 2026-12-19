@@ -642,6 +642,15 @@ class HarnessTests(unittest.TestCase):
         usage = next(line for line in help_text.splitlines() if '--record-legality-fixture' in line)
         self.assertIn('game-end', usage)
 
+    def test_record_legality_fixture_nonterminal_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = pathlib.Path(tmp) / 'walk.json.gz'
+            result = subprocess.run(['dotnet', str(DLL), '--record-legality-fixture', 'wells-v2', '66', 'game-end',
+                                     'advance', '1', str(output)], capture_output=True, text=True, timeout=600)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            fixture = json.loads(gzip.decompress(output.read_bytes()))
+            self.assertEqual(fixture['status'], 'step-limit')
+
     def test_record_legality_fixture_preserves_file_created_during_walk(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = pathlib.Path(tmp) / 'walk.json.gz'

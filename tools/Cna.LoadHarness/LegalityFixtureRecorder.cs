@@ -110,6 +110,10 @@ internal static class LegalityFixtureRecorder
                 throw new InvalidOperationException($"No option of {chosen.Opening}/{chosen.Element} was accepted after {steps} steps.");
         }
 
+        // The last permitted submission can end the game before discovery runs again.
+        if (steps == limit && CampaignHostAdapter.QueryTerminal(await driver.LiveSessionAsync(id)) is not null)
+            status = "game-end";
+
         using var copy = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = ":memory:" }.ConnectionString);
         copy.Open();
         await driver.CopyPrefixAsync(id, copy, CancellationToken.None);
