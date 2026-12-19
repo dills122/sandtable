@@ -1,3 +1,4 @@
+import { terminalResult } from './terminal-result';
 import {
   Audience,
   ActionOutcome,
@@ -10,6 +11,7 @@ import {
   SeatCredential,
   SeatGrant,
 } from './types';
+import { inlineScenario, ownStrength } from '../hot-seat/layout-provider';
 
 export const CONTRACT_VERSION = 2;
 /** Generous bound for one visible cut; the Host caps request bodies at 8 KiB but not responses. */
@@ -170,6 +172,7 @@ export function parseObservation(raw: unknown, credential: SeatCredential): Obse
       elementId: str(element, 'elementId'),
       currentLocationId: str(element, 'currentLocationId'),
       displayLabel: str(element, 'displayLabel'),
+      strength: ownStrength(element['strength']),
       parentFormationId:
         element['parentFormationId'] === undefined ? undefined : str(element, 'parentFormationId'),
     };
@@ -183,10 +186,11 @@ export function parseObservation(raw: unknown, credential: SeatCredential): Obse
     new Set(visibleLocations.map((l) => l.locationId)).size !== visibleLocations.length
   )
     return fail('observation duplicate identities');
-  return {
+  const observation: ObservationView = {
     campaignId,
     audience: seat,
     observationRevision,
+    terminal: terminalResult(o['terminal']),
     position,
     deadline,
     worldAvailable,
@@ -194,6 +198,7 @@ export function parseObservation(raw: unknown, credential: SeatCredential): Obse
     apparentContacts,
     visibleLocations,
   };
+  return { ...observation, scenario: inlineScenario(o, observation) };
 }
 
 export function parseOpeningKinds(raw: unknown): OpeningKindsView {

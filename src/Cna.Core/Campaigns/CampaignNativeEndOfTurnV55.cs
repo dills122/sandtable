@@ -14,13 +14,16 @@ internal sealed record CampaignNativeEndOfTurnV55(
     internal const int LastRolloverTurn = Cna1979Weather.MaxGameTurn - 1;
     internal long StateVersion => checked(PriorStateVersion + 1);
 
+    internal static bool CanRollOver(int gameTurn, int scenarioEndGameTurn) =>
+        gameTurn < Math.Min(scenarioEndGameTurn, Cna1979Weather.MaxGameTurn);
+
     // V42 has no turn stamp. The caller must derive gameTurn from accepted history.
     internal static CampaignNativeEndOfTurnV55 Create(
         CampaignNativePostCombatPassV42 predecessor, int gameTurn, long contactVersion, int scenarioEndGameTurn)
     {
         ArgumentNullException.ThrowIfNull(predecessor);
         ArgumentOutOfRangeException.ThrowIfLessThan(gameTurn, 1);
-        if (gameTurn >= Math.Min(scenarioEndGameTurn, Cna1979Weather.MaxGameTurn))
+        if (!CanRollOver(gameTurn, scenarioEndGameTurn))
             throw new CampaignRuleNotImplementedException("End of Turn is not implemented at or beyond the terminal turn.");
         if (contactVersion != predecessor.StateVersion)
             throw new InvalidOperationException("End of Turn belongs to the current cut.");

@@ -372,7 +372,8 @@ jobs:
     # Testcontainers Postgres. orleans_partition.py proves per shard that every planned row ran and
     # passed, and the `verify` job proves all shards share one plan whose allocation is disjoint and
     # complete. The script streams row lifecycle diagnostics, bounds individual rows at 6m,
-    # retries once only on a 3m pre-row timeout, and retains the 18m hard per-attempt cap.
+    # shares one retry between a 3m pre-row timeout and an assertion-free SIGSEGV (#721),
+    # and retains the 18m hard per-attempt cap.
     # A failed or report-less run exits non-zero.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -393,6 +394,12 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      - name: Log Orleans shard runtime and hardware
+        run: |
+          echo "SDK $(dotnet --version), kernel $(uname -r), available CPUs $(nproc)"
+          dotnet --list-runtimes | cut -d ' ' -f 1,2
+          LC_ALL=C lscpu | grep -E '^(Model name|Core\(s\) per socket|Socket\(s\)):'
+          grep '^MemTotal:' /proc/meminfo
       - name: Download shared solution build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -410,6 +417,7 @@ jobs:
           python3 .github/scripts/orleans_partition.py execute --shard "$ORLEANS_SHARD" --results artifacts/orleans-results
         env:
           ORLEANS_SHARD: ${{ matrix.shard }}
+          ORLEANS_CRASH_DIR: ${{ runner.temp }}/orleans-crash
       - name: Upload Test Results to Trunk.io
         # orleans_partition.py's execute still only emits --report-xunit-xml (not JUnit) per
         # shard -- same known gap as the `tests` job (see docs/runbooks/local-testing.md).
@@ -430,6 +438,16 @@ jobs:
           path: artifacts/orleans-results
           if-no-files-found: error
           retention-days: 14
+      - name: Retain Orleans native crash evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-crash-orleans-${{ github.sha }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/orleans-crash/console-attempt-*.dmp
+            ${{ runner.temp }}/orleans-crash/console-attempt-*.txt
+          if-no-files-found: ignore
+          retention-days: 3
 
   verify:
     needs: [changes, prepare, tests, format, orleans]

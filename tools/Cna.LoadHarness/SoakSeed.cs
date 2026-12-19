@@ -217,6 +217,7 @@ internal static class SoakSeed
         "turn2-movement-complete" => turn == 2 && position == "land.position.operation-1.first-player.movement-and-combat.breakdown-determination",
         "turn2-stage2-preamble-complete" => turn == 2 && position == "land.position.operation-2.first-player.reserve-designation",
         "turn2-first-side-complete" => turn == 2 && position == "land.position.operation-1.second-player.reserve-designation",
+        "turn2-complete" => turn == 3 && position == "land.position.operation-1.initiative-declaration",
         "game-end" => false,
         _ => throw new ArgumentException("Unknown stop point."),
     };

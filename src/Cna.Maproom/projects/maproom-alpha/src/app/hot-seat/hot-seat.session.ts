@@ -20,7 +20,7 @@ import {
   SeatCredential,
 } from '../v2/types';
 
-export type HotSeatPhase = 'setup' | 'locating' | 'handoff' | 'seat';
+export type HotSeatPhase = 'setup' | 'locating' | 'handoff' | 'seat' | 'result';
 
 export interface FoundOpening {
   readonly entry: { title: string; actionStage: string };
@@ -68,6 +68,7 @@ export class HotSeatSession {
   readonly seat = signal<Audience | null>(null);
   readonly openings = signal<readonly FoundOpening[]>([]);
   readonly observation = signal<ObservationView | null>(null);
+  readonly terminal = signal<ObservationView['terminal']>(undefined);
   readonly observationError = signal('');
   /** Action receipt survives automatic rediscovery, not handoff or a new manual lookup. */
   readonly receipt = signal<ActionOutcome | null>(null);
@@ -142,6 +143,7 @@ export class HotSeatSession {
   private wipe(): void {
     clearTimeout(this.#poll);
     this.#generation++;
+    this.terminal.set(undefined);
     this.singleAdvertised.set(false);
     this.advanceNotes.set([]);
     this.openings.set([]);
@@ -385,7 +387,19 @@ export class HotSeatSession {
         observation.audience !== credential.audience
       )
         return;
+      if (observation.terminal) {
+        // Invalidate this scan and discard both credentials before showing the shared result.
+        this.wipe();
+        this.#seats = {};
+        this.terminal.set(observation.terminal);
+        this.phase.set('result');
+        return;
+      }
       this.observation.set(observation);
+      if (observation.scenario) {
+        this.scenario.set(observation.scenario);
+        return;
+      }
       try {
         const response = await this.layoutProvider.load(observation, credential);
         if (generation !== this.#generation || this.observation() !== observation) return;

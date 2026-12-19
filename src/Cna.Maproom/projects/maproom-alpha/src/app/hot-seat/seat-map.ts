@@ -37,7 +37,7 @@ interface Intent {
       </header>
       <mr-hex-map
         [layout]="layout()"
-        [ridgeLabel]="wellsPreview() ? 'The Ledge (escarpment as ridge)' : 'Ridge'"
+        [ridgeLabel]="wellsPreview() ? 'The Ledge (escarpment as ridge)' : 'Ridge (escarpment)'"
         [ownSide]="audience()"
         [selectedUnitId]="selected()"
         [allowedDestinations]="destinations()"
