@@ -41,7 +41,7 @@ internal sealed class CampaignCycleControlOwnerCutV28
     internal static CampaignCycleControlOwnerCutV28 Project(
         CampaignNativeReserveReleaseStateV27 release,
         CampaignContentContext context,
-        CampaignContactJournal contacts, LandSide side, IReadOnlyList<object>? history = null)
+        CampaignContactJournal contacts, LandSide side, IReadOnlyList<object>? history = null, bool retained = false)
     {
         ArgumentNullException.ThrowIfNull(release);
         ArgumentNullException.ThrowIfNull(context);
@@ -54,7 +54,9 @@ internal sealed class CampaignCycleControlOwnerCutV28
             choices.Add(CampaignNativeCycleControlChoiceV28.Repeat);
         choices.Add(CampaignNativeCycleControlChoiceV28.Finish);
         return new(release.CampaignId, side, release.CycleOrdinal, choices,
-            repeatSupported: CampaignNativeCycleControlV28.SupportsRepeatRole(release, history));
+            // Import of accepted history (#789) also admits a Repeat that was accepted before #784.
+            repeatSupported: CampaignNativeCycleControlV28.SupportsRepeatRole(release, history)
+                || retained && CampaignNativeCycleControlV28.AcceptedRepeatRoleBeforeNarrowing(release, history));
     }
 
     private byte[] SerializeVisible(bool lowercaseSide, IReadOnlyList<CampaignNativeCycleControlChoiceV28> choices)

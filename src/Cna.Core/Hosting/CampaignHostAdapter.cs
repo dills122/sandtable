@@ -2938,7 +2938,12 @@ public static class CampaignHostAdapter
     }
 
     public static ExerciseStepResult SubmitNativeCycleControl(
-        ExerciseSession session, CampaignActionSubmission submission)
+        ExerciseSession session, CampaignActionSubmission submission) =>
+        SubmitNativeCycleControl(session, submission, retained: false);
+
+    // retained: re-adjudication of an accepted step during import. New submissions pass false.
+    private static ExerciseStepResult SubmitNativeCycleControl(
+        ExerciseSession session, CampaignActionSubmission submission, bool retained)
     {
         CampaignNativeReserveReleaseStateV27 release;
         CampaignCycleControlOwnerCutV28 cut;
@@ -2952,7 +2957,7 @@ public static class CampaignHostAdapter
                 _ => throw new InvalidOperationException("Cycle control needs an owner side."),
             };
             cut = CampaignCycleControlOwnerCutV28.Project(release,
-                session.Context, session.CurrentContacts, side, session.CurrentHistory);
+                session.Context, session.CurrentContacts, side, session.CurrentHistory, retained);
         }
         catch (Exception exception) when (exception is ArgumentException
             or InvalidOperationException)
@@ -2975,7 +2980,7 @@ public static class CampaignHostAdapter
             return ExerciseStepResult.Rejected(
                 CampaignActionSubmissionRejectionReason.ActionNotLegal);
         return CampaignExercises.SubmitNativeCycleControl(session,
-            submission.Audience, cut.Choices[ordinal], submission.ActionId);
+            submission.Audience, cut.Choices[ordinal], submission.ActionId, retained);
     }
 
     public static CampaignHostRepeatMovementOwnerDraft QueryNativeRepeatMovementOwnerDraft(
@@ -3967,8 +3972,9 @@ public static class CampaignHostAdapter
                 CampaignHostAcceptedStep.ContactReserveReleaseChoiceKind =>
                     SubmitNativeReserveReleaseChoice(session, submission,
                         step.ActingElementId!),
+                // Accepted history: also admits a Repeat that was accepted before #784 (#789).
                 CampaignHostAcceptedStep.ContactCycleControlKind =>
-                    SubmitNativeCycleControl(session, submission),
+                    SubmitNativeCycleControl(session, submission, retained: true),
                 CampaignHostAcceptedStep.ContactTruckConvoyPassKind =>
                     SubmitTruckConvoyPass(session, submission),
                 CampaignHostAcceptedStep.ContactPostCombatPassKind =>
