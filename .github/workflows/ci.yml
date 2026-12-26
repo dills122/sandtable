@@ -168,7 +168,7 @@ jobs:
       - name: Upload Test Results to Trunk.io
         if: ${{ !cancelled() }}  # Upload the results even if the tests fail
         continue-on-error: true  # don't fail this job if the upload fails
-        uses: trunk-io/analytics-uploader@6bc623e3c4b7a80d7a35badde2a8e8be1e78605d # v3
+        uses: trunk-io/analytics-uploader@c0ad426226d6f3fe31f1e26f400ee9a7b470882a # v3
         with:
           junit-paths: artifacts/architecture-tests/*.junit.xml
           org-slug: ${{ vars.TRUNK_ORG_URL_SLUG }}
@@ -340,7 +340,7 @@ jobs:
       - name: Upload Test Results to Trunk.io
         if: ${{ !cancelled() }}  # Upload the results even if the tests fail
         continue-on-error: true  # don't fail this job if the upload fails
-        uses: trunk-io/analytics-uploader@6bc623e3c4b7a80d7a35badde2a8e8be1e78605d # v3
+        uses: trunk-io/analytics-uploader@c0ad426226d6f3fe31f1e26f400ee9a7b470882a # v3
         with:
           junit-paths: artifacts/local-parallel-check/**/results/*.junit.xml
           org-slug: ${{ vars.TRUNK_ORG_URL_SLUG }}
@@ -424,7 +424,7 @@ jobs:
         # This step is a harmless no-op until that script also emits a .junit.xml report.
         if: ${{ !cancelled() }}  # Upload the results even if the tests fail
         continue-on-error: true  # don't fail this job if the upload fails
-        uses: trunk-io/analytics-uploader@6bc623e3c4b7a80d7a35badde2a8e8be1e78605d # v3
+        uses: trunk-io/analytics-uploader@c0ad426226d6f3fe31f1e26f400ee9a7b470882a # v3
         with:
           junit-paths: artifacts/orleans-results/*.junit.xml
           org-slug: ${{ vars.TRUNK_ORG_URL_SLUG }}
