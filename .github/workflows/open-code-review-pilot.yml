@@ -30,7 +30,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: alibaba/open-code-review@30b060606ce57d6e4bf83348f18cf165ea5b2847 # v1.14.10
+      - uses: alibaba/open-code-review@6b811e1eb01efb9dc5512e2c879af69ae5db1af3 # v1.15.6
         env:
           OCR_NO_UPDATE: '1'
         with:
